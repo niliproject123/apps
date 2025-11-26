@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 
-const MapComparisonSlider = ({ imageBefore, imageAfter, labelBefore, labelAfter }) => {
+const MapComparisonSlider = ({ imageBefore, imageAfter, labelBefore, labelAfter, description }) => {
   const [sliderPosition, setSliderPosition] = useState(50);
   const [isDragging, setIsDragging] = useState(false);
   const containerRef = useRef(null);
@@ -65,10 +65,6 @@ const MapComparisonSlider = ({ imageBefore, imageAfter, labelBefore, labelAfter 
 
   return (
     <div className="map-comparison-wrapper">
-      <div className="map-comparison-title">
-        השוואת מפות: {labelBefore} ← {labelAfter}
-      </div>
-
       <div
         ref={containerRef}
         className="map-comparison-container"
@@ -81,6 +77,23 @@ const MapComparisonSlider = ({ imageBefore, imageAfter, labelBefore, labelAfter 
           height: '400px'
         }}
       >
+        {/* Current map indicator */}
+        <div style={{
+          position: 'absolute',
+          top: '10px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          backgroundColor: 'rgba(0, 0, 0, 0.6)',
+          color: 'white',
+          padding: '8px 12px',
+          borderRadius: '4px',
+          fontSize: '14px',
+          fontWeight: '600',
+          zIndex: '11',
+          pointerEvents: 'none'
+        }}>
+          {sliderPosition > 50 ? labelBefore : labelAfter}
+        </div>
         {/* Before image (background) */}
         <img
           src={imageBefore}
@@ -109,6 +122,19 @@ const MapComparisonSlider = ({ imageBefore, imageAfter, labelBefore, labelAfter 
         <span>{labelAfter}</span>
         <span>{labelBefore}</span>
       </div>
+
+      {description && (
+        <div style={{
+          padding: '12px 24px',
+          fontSize: '14px',
+          lineHeight: '1.6',
+          color: '#666',
+          textAlign: 'center',
+          fontStyle: 'italic'
+        }}>
+          {description}
+        </div>
+      )}
     </div>
   );
 };

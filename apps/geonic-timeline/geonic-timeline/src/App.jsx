@@ -37,154 +37,171 @@ function App() {
     e.target.classList.add('loaded');
   };
 
-  // Render section blocks - intelligently combines images with text
-  const renderSectionBlocks = (blocks) => {
-    const renderedBlocks = [];
-    let i = 0;
+  // Render rich-text content with mixed text and images
+  const renderRichTextContent = (content) => {
+    const elements = [];
+    let textBuffer = [];
 
-    while (i < blocks.length) {
-      const block = blocks[i];
-      const nextBlock = blocks[i + 1];
-      const prevBlock = i > 0 ? blocks[i - 1] : null;
-
-      // Case 1: Image at start + text after it
-      if (i === 0 && block.type === 'image' && nextBlock?.type === 'text') {
-        renderedBlocks.push(
-          <div key={`combined-${i}`} className="timeline-card">
-            <div className="card-image-container">
-              <img
-                src={block.src}
-                alt={block.alt}
-                className="card-image"
-                onLoad={handleImageLoad}
-              />
-            </div>
-            <div className="card-content">
-              {nextBlock.content.split('\n\n').map((paragraph, pIndex) => (
-                <p key={pIndex}>{paragraph}</p>
-              ))}
-            </div>
+    const flushTextBuffer = () => {
+      if (textBuffer.length > 0) {
+        elements.push(
+          <div key={`text-${elements.length}`} className="rich-text-section">
+            {textBuffer.map((text, idx) => (
+              <p key={idx}>{text}</p>
+            ))}
           </div>
         );
-        i += 2; // Skip next block as it's already rendered
+        textBuffer = [];
       }
-      // Case 2: Text + image in middle (image not at start, not at end)
-      else if (block.type === 'text' && nextBlock?.type === 'image' && i + 2 < blocks.length) {
-        renderedBlocks.push(
-          <div key={`combined-${i}`} className="timeline-card">
-            <div className="card-content">
-              {block.content.split('\n\n').map((paragraph, pIndex) => (
-                <p key={pIndex}>{paragraph}</p>
-              ))}
-            </div>
-            <div className="card-image-container">
-              <img
-                src={nextBlock.src}
-                alt={nextBlock.alt}
-                className="card-image"
-                onLoad={handleImageLoad}
-              />
-            </div>
-          </div>
-        );
-        i += 2; // Skip next block as it's already rendered
-      }
-      // Case 3: Text + image at end of section
-      else if (block.type === 'text' && nextBlock?.type === 'image' && i + 2 >= blocks.length) {
-        renderedBlocks.push(
-          <div key={`combined-${i}`} className="timeline-card">
-            <div className="card-content">
-              {block.content.split('\n\n').map((paragraph, pIndex) => (
-                <p key={pIndex}>{paragraph}</p>
-              ))}
-            </div>
-            <div className="card-image-container">
-              <img
-                src={nextBlock.src}
-                alt={nextBlock.alt}
-                className="card-image"
-                onLoad={handleImageLoad}
-              />
-            </div>
-          </div>
-        );
-        i += 2; // Skip next block as it's already rendered
-      }
-      // Default: Render block normally
-      else {
-        renderedBlocks.push(renderBlock(block, i));
-        i++;
-      }
-    }
+    };
 
-    return renderedBlocks;
-  };
-
-  // Render different block types
-  const renderBlock = (block, blockIndex) => {
-    switch (block.type) {
-      case 'text':
-        return (
-          <div key={blockIndex} className="timeline-card">
-            <div className="card-content">
-              {block.content.split('\n\n').map((paragraph, pIndex) => (
-                <p key={pIndex}>{paragraph}</p>
-              ))}
-            </div>
-          </div>
-        );
-
-      case 'image':
-        return (
-          <div key={blockIndex} className="timeline-card">
-            <div className="card-image-container">
-              <img
-                src={block.src}
-                alt={block.alt}
-                className="card-image"
-                onLoad={handleImageLoad}
-              />
-            </div>
-          </div>
-        );
-
-      case 'slider':
-        return (
-          <MapComparisonSlider
-            key={blockIndex}
-            imageBefore={block.before.src}
-            imageAfter={block.after.src}
-            labelBefore={block.titleBefore}
-            labelAfter={block.titleAfter}
+    content.forEach((item, idx) => {
+      if (item.type === 'paragraph') {
+        // Split by double newlines to preserve paragraph breaks
+        const paragraphs = item.text.split('\n\n').filter(p => p.trim());
+        textBuffer.push(...paragraphs);
+      } else if (item.type === 'image') {
+        flushTextBuffer();
+        const positionClass = `image-${item.position || 'full'}`;
+        elements.push(
+          <img
+            key={`img-${idx}`}
+            src={item.src}
+            alt={item.alt}
+            className={`rich-image ${positionClass}`}
+            onLoad={handleImageLoad}
           />
         );
-
-      case 'quote':
-        return (
-          <div key={blockIndex} className="timeline-card">
-            <div className="card-content">
-              <p style={{
-                fontStyle: 'italic',
-                padding: '16px',
-                background: 'rgba(212, 165, 116, 0.1)',
-                borderRight: '3px solid var(--accent-gold)',
-                margin: '16px 0'
-              }}>
-                {block.content}
-              </p>
-            </div>
-          </div>
+      } else if (item.type === 'image-group') {
+        flushTextBuffer();
+        elements.push(
+          <MapComparisonSlider
+            key={`slider-${idx}`}
+            imageBefore={item.images[0].src}
+            imageAfter={item.images[1].src}
+            labelBefore={item.images[0].label}
+            labelAfter={item.images[1].label}
+            description={item.description}
+          />
         );
+      } else if (item.type === 'quote') {
+        flushTextBuffer();
+        elements.push(
+          <p
+            key={`quote-${idx}`}
+            className="rich-quote"
+            style={{
+              fontStyle: 'italic',
+              padding: '16px',
+              background: 'rgba(212, 165, 116, 0.1)',
+              borderRight: '3px solid var(--accent-gold)',
+              margin: '16px 0'
+            }}
+          >
+            {item.text}
+          </p>
+        );
+      }
+    });
 
-      default:
-        return null;
-    }
+    flushTextBuffer();
+    return elements;
   };
+
+  // Render section blocks - intelligently combines images with text
+  const renderSectionBlocks = (blocks) => {
+    return blocks.map((block, blockIndex) => {
+      switch (block.type) {
+        case 'rich-text':
+          return (
+            <div key={blockIndex} className="timeline-card rich-text-card">
+              <div className="card-content">
+                {renderRichTextContent(block.content)}
+              </div>
+            </div>
+          );
+
+        case 'text':
+          return (
+            <div key={blockIndex} className="timeline-card">
+              <div className="card-content">
+                {block.content.split('\n\n').map((paragraph, pIndex) => (
+                  <p key={pIndex}>{paragraph}</p>
+                ))}
+              </div>
+            </div>
+          );
+
+        case 'image':
+          return (
+            <div key={blockIndex} className="timeline-card">
+              <div className="card-image-container">
+                <img
+                  src={block.src}
+                  alt={block.alt}
+                  className="card-image"
+                  onLoad={handleImageLoad}
+                />
+              </div>
+            </div>
+          );
+
+        case 'slider':
+          return (
+            <MapComparisonSlider
+              key={blockIndex}
+              imageBefore={block.before.src}
+              imageAfter={block.after.src}
+              labelBefore={block.titleBefore}
+              labelAfter={block.titleAfter}
+            />
+          );
+
+        case 'quote':
+          return (
+            <div key={blockIndex} className="timeline-card">
+              <div className="card-content">
+                <p style={{
+                  fontStyle: 'italic',
+                  padding: '16px',
+                  background: 'rgba(212, 165, 116, 0.1)',
+                  borderRight: '3px solid var(--accent-gold)',
+                  margin: '16px 0'
+                }}>
+                  {block.content}
+                </p>
+              </div>
+            </div>
+          );
+
+        default:
+          return null;
+      }
+    });
+  };
+
 
   return (
     <div className="timeline-container">
       {/* Timeline vertical line */}
       <div className="timeline-line" />
+
+      {/* Intro Section */}
+      {content.intro && (
+        <div className="timeline-card intro-card">
+          <div className="card-content">
+            <p style={{
+              fontSize: '16px',
+              fontStyle: 'italic',
+              color: 'rgba(0, 0, 0, 0.7)',
+              textAlign: 'center',
+              marginBottom: '24px'
+            }}>
+              {content.intro.text}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Title Section */}
       <div className="timeline-card">

@@ -93,7 +93,9 @@ body {
   box-shadow: 0 2px 8px var(--shadow-subtle);
   position: relative;
   z-index: 2;
-  white-space: nowrap;
+  white-space: normal;
+  max-width: 400px;
+  line-height: 1.3;
 }
 
 .timeline-badge-pill::after {
@@ -287,6 +289,83 @@ body {
   font-size: 14px;
   font-weight: 600;
   color: #666;
+}
+
+/* Rich-text card with mixed content */
+.rich-text-card {
+  padding: 0;
+}
+
+.rich-text-section {
+  padding: var(--card-padding);
+}
+
+.rich-text-section p {
+  margin-bottom: 16px;
+  opacity: 0;
+  animation: textReveal 0.6s ease forwards;
+}
+
+.rich-text-section p:nth-child(1) { animation-delay: 0.1s; }
+.rich-text-section p:nth-child(2) { animation-delay: 0.2s; }
+.rich-text-section p:nth-child(3) { animation-delay: 0.3s; }
+.rich-text-section p:nth-child(4) { animation-delay: 0.4s; }
+.rich-text-section p:nth-child(5) { animation-delay: 0.5s; }
+.rich-text-section p:nth-child(n+6) { animation-delay: 0.6s; }
+
+.rich-text-section p:last-child {
+  margin-bottom: 0;
+}
+
+/* Rich-text images with position variants */
+.rich-image {
+  width: 100%;
+  height: auto;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.rich-image.loaded {
+  opacity: 1;
+}
+
+/* Image at start - blends with card top */
+.image-start {
+  margin: 0 0 var(--card-padding) 0;
+  border-radius: 16px 16px 0 0;
+  display: block;
+}
+
+/* Image in middle - full width, surrounded by text */
+.image-middle {
+  width: 100%;
+  margin: var(--card-padding) 0;
+  border-radius: 8px;
+}
+
+/* Image at end - blends with card bottom */
+.image-end {
+  margin: var(--card-padding) 0 0 0;
+  border-radius: 0 0 16px 16px;
+  display: block;
+}
+
+/* Full width image (default) */
+.image-full {
+  margin: var(--card-padding) 0;
+  border-radius: 8px;
+}
+
+/* Rich quote styling */
+.rich-quote {
+  font-style: italic;
+  padding: 16px;
+  background: rgba(212, 165, 116, 0.1);
+  border-right: 3px solid var(--accent-gold);
+  margin: 16px 0;
+  opacity: 0;
+  animation: textReveal 0.6s ease forwards;
 }
 
 /* Animations */
