@@ -52,24 +52,11 @@ body {
   max-width: var(--max-width);
   width: 100%;
   position: relative;
-  padding-right: 60px; /* Space for timeline on right (RTL) */
 }
 
 /* Vertical timeline line */
 .timeline-line {
-  position: absolute;
-  right: 24px;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    var(--accent-gold) 5%,
-    var(--accent-gold) 95%,
-    transparent 100%
-  );
-  z-index: 1;
+  display: none;
 }
 
 /* Timeline badge (year/title markers) */
@@ -99,16 +86,7 @@ body {
 }
 
 .timeline-badge-pill::after {
-  content: '';
-  position: absolute;
-  right: -15px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 12px;
-  height: 12px;
-  background: var(--accent-gold);
-  border-radius: 50%;
-  border: 3px solid var(--bg-cream);
+  display: none;
 }
 
 .timeline-year {

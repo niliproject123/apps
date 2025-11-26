@@ -37,6 +37,18 @@ function App() {
     e.target.classList.add('loaded');
   };
 
+  // Parse markdown bold syntax (**text**) into React elements
+  const parseBoldText = (text) => {
+    if (!text) return text;
+    const parts = text.split(/(\*\*[^*]+\*\*)/);
+    return parts.map((part, idx) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return <strong key={idx}>{part.slice(2, -2)}</strong>;
+      }
+      return part;
+    });
+  };
+
   // Render rich-text content with mixed text and images
   const renderRichTextContent = (content) => {
     const elements = [];
@@ -59,7 +71,7 @@ function App() {
       if (item.type === 'paragraph') {
         // Split by double newlines to preserve paragraph breaks
         const paragraphs = item.text.split('\n\n').filter(p => p.trim());
-        textBuffer.push(...paragraphs);
+        textBuffer.push(...paragraphs.map(p => parseBoldText(p)));
       } else if (item.type === 'image') {
         flushTextBuffer();
         const positionClass = `image-${item.position || 'full'}`;
@@ -98,7 +110,7 @@ function App() {
               margin: '16px 0'
             }}
           >
-            {item.text}
+            {parseBoldText(item.text)}
           </p>
         );
       }
@@ -126,7 +138,7 @@ function App() {
             <div key={blockIndex} className="timeline-card">
               <div className="card-content">
                 {block.content.split('\n\n').map((paragraph, pIndex) => (
-                  <p key={pIndex}>{paragraph}</p>
+                  <p key={pIndex}>{parseBoldText(paragraph)}</p>
                 ))}
               </div>
             </div>
