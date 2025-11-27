@@ -167,13 +167,9 @@ export function parseMarkdown(markdown) {
       const line = section.content[j].trim();
 
       if (line === '') {
-        // Flush text buffer on empty line
+        // Empty line - add newline to preserve line breaks
         if (textBuffer.length > 0) {
-          const text = textBuffer.join('\n').trim();
-          if (text) {
-            richTextContent.push({ type: 'paragraph', text });
-          }
-          textBuffer = [];
+          textBuffer.push('\n');
         }
         continue;
       }
@@ -300,7 +296,8 @@ export function parseMarkdown(markdown) {
 
     // Flush remaining text
     if (textBuffer.length > 0) {
-      const text = textBuffer.join('\n').trim();
+      // Join lines with newlines preserved
+      let text = textBuffer.join('\n').trim();
       if (text) {
         richTextContent.push({ type: 'paragraph', text });
       }

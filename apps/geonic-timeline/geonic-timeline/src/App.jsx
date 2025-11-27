@@ -40,15 +40,26 @@ function App() {
     e.target.classList.add('loaded');
   };
 
-  // Parse markdown bold syntax (**text**) into React elements
+  // Parse markdown bold syntax (**text**) and newlines into React elements
   const parseBoldText = (text) => {
     if (!text) return text;
-    const parts = text.split(/(\*\*[^*]+\*\*)/);
-    return parts.map((part, idx) => {
-      if (part.startsWith('**') && part.endsWith('**')) {
-        return <strong key={idx}>{part.slice(2, -2)}</strong>;
+    // First split by newlines to preserve them
+    const lines = text.split('\n');
+    return lines.flatMap((line, lineIdx) => {
+      // Then handle bold text in each line
+      const parts = line.split(/(\*\*[^*]+\*\*)/);
+      const elements = parts.map((part, partIdx) => {
+        if (part.startsWith('**') && part.endsWith('**')) {
+          return <strong key={`${lineIdx}-${partIdx}`}>{part.slice(2, -2)}</strong>;
+        }
+        return part;
+      });
+
+      // Add <br /> after each line except the last
+      if (lineIdx < lines.length - 1) {
+        elements.push(<br key={`${lineIdx}-br`} />);
       }
-      return part;
+      return elements;
     });
   };
 
@@ -72,9 +83,8 @@ function App() {
 
     content.forEach((item, idx) => {
       if (item.type === 'paragraph') {
-        // Split by double newlines to preserve paragraph breaks
-        const paragraphs = item.text.split('\n\n').filter(p => p.trim());
-        textBuffer.push(...paragraphs.map(p => parseBoldText(p)));
+        // parseBoldText handles both bold syntax and newlines
+        textBuffer.push(parseBoldText(item.text));
       } else if (item.type === 'image') {
         flushTextBuffer();
         const positionClass = `image-${item.position || 'full'}`;
@@ -140,9 +150,7 @@ function App() {
           return (
             <div key={blockIndex} className="timeline-card">
               <div className="card-content">
-                {block.content.split('\n\n').map((paragraph, pIndex) => (
-                  <p key={pIndex}>{parseBoldText(paragraph)}</p>
-                ))}
+                <p>{parseBoldText(block.content)}</p>
               </div>
             </div>
           );
