@@ -63,7 +63,7 @@ body {
 .timeline-badge {
   position: relative;
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
   align-items: center;
   margin-bottom: var(--card-gap);
   padding-right: 10px;

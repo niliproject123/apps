@@ -38,10 +38,10 @@ function processImageLine(line) {
     let src = match[2];
     const alt = match[1] || '';
 
-    // Normalize path to /images/ format
-    if (!src.startsWith('/images/')) {
+    // Normalize path to /geonim/ format
+    if (!src.startsWith('/geonim/')) {
       const filename = src.split('/').pop();
-      src = `../resources/geonim/images/${filename}`;
+      src = `/geonim/${filename}`;
     }
 
     return { src, alt };
