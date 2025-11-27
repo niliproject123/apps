@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 import MapComparisonSlider from './components/MapComparisonSlider';
-import { content } from './data/content';
+import textMd from '../resources/geonim/text.md?raw';
+import { parseMarkdown } from './utils/markdownParser';
+
+const content = parseMarkdown(textMd);
 
 function App() {
   const observerRef = useRef(null);
@@ -207,7 +210,7 @@ function App() {
               fontStyle: 'italic',
               color: 'rgba(0, 0, 0, 0.7)',
               textAlign: 'center',
-              marginBottom: '24px'
+              margin: '0'
             }}>
               {content.intro.text}
             </p>
@@ -221,7 +224,7 @@ function App() {
           <h1 style={{
             fontSize: '28px',
             fontWeight: 700,
-            marginBottom: '16px',
+            margin: '0',
             textAlign: 'center'
           }}>
             {content.title}
