@@ -5,6 +5,18 @@ const MapComparisonSlider = ({ imageBefore, imageAfter, labelBefore, labelAfter,
   const [isDragging, setIsDragging] = useState(false);
   const containerRef = useRef(null);
 
+  // Parse markdown bold syntax (**text**) into React elements
+  const parseBoldText = (text, whiteColor = false) => {
+    if (!text) return text;
+    const parts = text.split(/(\*\*[^*]+\*\*)/);
+    return parts.map((part, idx) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return <strong key={idx} style={whiteColor ? { color: 'white' } : {}}>{part.slice(2, -2)}</strong>;
+      }
+      return part;
+    });
+  };
+
   const handleMove = useCallback((clientX) => {
     if (!containerRef.current) return;
 
@@ -92,7 +104,7 @@ const MapComparisonSlider = ({ imageBefore, imageAfter, labelBefore, labelAfter,
           zIndex: '11',
           pointerEvents: 'none'
         }}>
-          {sliderPosition > 50 ? labelBefore : labelAfter}
+          {parseBoldText(sliderPosition > 50 ? labelBefore : labelAfter, true)}
         </div>
         {/* Before image (background) */}
         <img
@@ -119,8 +131,8 @@ const MapComparisonSlider = ({ imageBefore, imageAfter, labelBefore, labelAfter,
       </div>
 
       <div className="map-labels">
-        <span>{labelAfter}</span>
-        <span>{labelBefore}</span>
+        <span>{parseBoldText(labelAfter)}</span>
+        <span>{parseBoldText(labelBefore)}</span>
       </div>
 
       {description && (
@@ -132,7 +144,7 @@ const MapComparisonSlider = ({ imageBefore, imageAfter, labelBefore, labelAfter,
           textAlign: 'center',
           fontStyle: 'italic'
         }}>
-          {description}
+          {parseBoldText(description)}
         </div>
       )}
     </div>
