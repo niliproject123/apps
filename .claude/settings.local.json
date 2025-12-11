@@ -17,7 +17,10 @@
       "Bash(git add:*)",
       "Bash(git commit:*)",
       "Bash(npm run build:*)",
-      "Bash(timeout 10 npm run dev:*)"
+      "Bash(timeout 10 npm run dev:*)",
+      "Bash(dir:*)",
+      "Bash(robocopy:*)",
+      "Bash(powershell -Command \"Copy-Item -Path ''geonic-timeline\\*'' -Destination ''.'' -Recurse -Force\")"
     ],
     "deny": [],
     "ask": []
