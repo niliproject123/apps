@@ -64,3 +64,20 @@ Railway account (Hobby), Anthropic key + credits, OpenAI key + credits, app pass
 5. Viewer: zoom + lasso + ask.
 6. Text selection + ask.
 7. Chat streaming + follow-up crops.
+
+## Status (built)
+- Working end to end with Claude: login, nested folders, camera/gallery upload, background transcription (overlapping strips), page reader (zoom, freehand mark, page strip), text selection, quick questions (הקשר / ראשי תיבות / מונח קבלי), streamed answers, follow-ups with extra crops, notes as context, move/rename/delete with undo.
+- Changes from the plan: the client is the mock's plain-TypeScript UI (no React); photos are served through `/api/images/:id` behind the login cookie instead of signed URLs; ChatGPT is not wired yet (needs an OpenAI key to test).
+
+## Run locally
+```
+npm install
+# Postgres: postgres://book:book@localhost:5432/book (or set DATABASE_URL)
+npm run build && APP_PASSWORD=... ANTHROPIC_API_KEY=... npm start   # http://localhost:3000
+# dev: npm run dev:server  +  npm run dev:client (Vite proxies /api)
+```
+
+## Deploy on Railway
+1. New project → Deploy from GitHub repo (this repo/branch). Add a **Postgres** database and a **Bucket**.
+2. Service variables: `APP_PASSWORD`, `COOKIE_SECRET` (random, 32+ chars), `ANTHROPIC_API_KEY`, `DATABASE_URL=${{Postgres.DATABASE_URL}}`, and the bucket's values as `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `NODE_ENV=production`.
+3. Build `npm run build`, start `npm start`, health check `/api/health` (in `railway.json`). Migrations run on start.
