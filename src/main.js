@@ -1,0 +1,5 @@
+const el = document.getElementById('status')
+fetch('/api/health')
+  .then((r) => r.json())
+  .then((d) => (el.textContent = `API ok · ${d.time}`))
+  .catch(() => (el.textContent = 'API unreachable'))
