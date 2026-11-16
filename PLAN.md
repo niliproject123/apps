@@ -3,6 +3,7 @@
 Mobile web app (phone browser, nothing to install), Hebrew UI, single user.
 Photograph a Hebrew page (incl. Gemara) → transcribe → draw on the photo or select text → ask → chat.
 Visual version: https://claude.ai/artifact/7ySoBrXRvyFddMnMXsAPDT
+Clickable mock (Hebrew, mocked AI): https://claude.ai/artifact/8Zkb5cTQrMRLb3rKTi3zEZ
 
 ## Hosting: Railway
 - **app**: Node 22 + Fastify (TypeScript), serves the React build and `/api`, runs transcription jobs in-process.
@@ -27,7 +28,7 @@ shared/   zod types used by both
 ```
 
 ## Data model
-- `folders` id, **parent_id → folders | null** (user-controlled nesting, any depth), name, notes, position
+- `folders` id, **parent_id → folders | null** (user-controlled nesting, any depth), name, notes, position, last_page_id, last_opened_at
 - `pages` id, folder_id, title, notes, position, active_transcription_id
 - `images` id, page_id, kind (original|display|crop), key, width, height, polygon, source_image_id
 - `transcriptions` id, page_id, image_id, provider, model, text, edited_text, status, error (history kept)
@@ -44,6 +45,9 @@ Context for every question: notes of all ancestor folders + page notes + active 
 - API keys from console.anthropic.com and platform.openai.com (separate from Claude.ai / ChatGPT Plus subscriptions).
 
 ## UX principles
+- Images first: a page opens as a full-screen photo reader. Swipe to the next/previous page in the same folder, page strip at the bottom, "page 3 of 12" in the header.
+- Home = "continue learning": each book/chapter you studied, with its last page, sorted by last opened. One tap returns to that exact page.
+- Shoot many pages in a row; when done, the reader opens on the first new page.
 - Camera button on every folder screen; shoot several pages in a row.
 - Draw/select → one tap on **הסבר** (chips: הסבר, תרגם, פשט, מקורות, or type).
 - Answer opens as a sheet over the page; home shows "continue where you stopped".
