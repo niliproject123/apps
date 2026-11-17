@@ -217,18 +217,30 @@ textarea.edit{font-family:var(--f-text);font-size:18px;line-height:1.7;min-heigh
 #toast > div{pointer-events:auto;background:var(--toast-bg);color:var(--toast-fg);border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:16px;align-items:center;box-shadow:var(--shadow);font-size:15px;max-width:100%}
 #toast button{color:var(--toast-fg);font-weight:700;text-decoration:underline;padding:4px}
 /* reader: page strip, counter, swipe */
-/* full screen: the photo fills the screen; the menus come back over it (tap the photo or the ☰ button) */
-.fs-btn{display:none;position:absolute;top:calc(10px + env(safe-area-inset-top,0px));inset-inline-end:12px;z-index:7;opacity:.85}
-#app.full .fs-btn{display:grid}
-#app.full.chrome .fs-btn{display:none}
-#app.full .bar,#app.full .tabs,#app.full .strip,#app.full .banner,#app.full .tools,#app.full .float-top{display:none}
-#app.full.chrome .bar{display:flex;position:absolute;top:0;inset-inline:0;z-index:6;box-shadow:var(--shadow)}
-#app.full.chrome .tabs{display:flex;position:absolute;top:58px;inset-inline:0;z-index:6;box-shadow:var(--shadow)}
-#app.full.chrome .tools{display:flex;z-index:6}
-#app.full.chrome .float-top{display:flex;top:120px}
-#app.full.chrome .strip{display:flex;position:absolute;bottom:0;inset-inline:0;z-index:6;box-shadow:var(--shadow)}
-#app.full.chrome .pane:has(.strip) .tools{bottom:112px}
-#app.full .viewer{background:#111}
+/* reader: the page fills the screen; the menus float over it as see-through chips, and hide while reading */
+.reader{position:absolute;inset:0}
+.reader > .vwrap{position:absolute;inset:0}
+.reader > main.scroll{position:absolute;inset:0;padding-top:calc(var(--top-h,124px) + 8px)}
+.glass,.ovl-top .icon-btn,.ovl-top .cnt,.ovl-top h1,.ovl-top .tabs,.ovl-top .banner,.ovl-bot .mark-btn,.ovl-bot .round,.ovl-bot .strip,.rtoggle{background:color-mix(in srgb,var(--surface) 76%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);box-shadow:0 2px 12px rgba(0,0,0,.14)}
+.ovl-bot .mark-btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.ovl-top{position:absolute;top:0;inset-inline:0;z-index:6;display:flex;flex-direction:column;gap:8px;padding:8px max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px));pointer-events:none}
+.ovl-top > *,.ovl-bot > *{pointer-events:auto}
+.ovl-top .bar{background:none!important;border:0!important;box-shadow:none!important;min-height:0;padding:0 0 0 0;padding-inline-end:52px;gap:6px}
+.ovl-top .icon-btn{border-radius:12px}
+.ovl-top h1{flex:0 1 auto;margin-inline-end:auto;border-radius:12px;padding:9px 12px;font-size:17px;line-height:1.3}
+.ovl-top .cnt{border-radius:12px;min-height:44px;color:var(--ink)}
+.ovl-top .cnt[aria-pressed="true"]{color:var(--accent)}
+.ovl-top .tabs{margin:0;align-self:center;width:min(100%,380px)}
+.ovl-top .banner{border-radius:12px}
+.ovl-top .float-top{position:static;padding:0;pointer-events:none}
+.ovl-bot{position:absolute;bottom:0;inset-inline:0;z-index:6;display:flex;flex-direction:column;gap:10px;padding:0 0 12px;pointer-events:none}
+.ovl-bot .tools{position:static}
+.ovl-bot .askbar{position:static;margin-inline:12px}
+.ovl-bot .strip{margin-inline:10px;border-radius:14px;padding:8px}
+.rtoggle{position:absolute;top:8px;inset-inline-end:max(10px,env(safe-area-inset-left,0px));z-index:7;width:44px;height:44px;border-radius:12px;display:grid;place-items:center}
+#app.bare .ovl-top > :not(.float-top),#app.bare .ovl-bot > :not(.askbar){display:none}
+#app.bare .rtoggle{opacity:.7}
+#app.reveal .ovl-top > :not(.float-top),#app.reveal .ovl-bot > *{animation:fade .18s}
 /* answer card: the answer to a marked passage opens over the page, so reading continues right after */
 .anscard{position:absolute;inset-inline:0;bottom:0;z-index:8;max-height:58%;display:flex;flex-direction:column;background:var(--surface);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);padding-bottom:env(safe-area-inset-bottom,0px)}
 .anscard .ah{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 6px;border-bottom:1px solid var(--line);flex:none}
@@ -249,7 +261,6 @@ textarea.edit{font-family:var(--f-text);font-size:18px;line-height:1.7;min-heigh
 .cnt{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap;padding:0 8px;min-height:40px;border-radius:10px}
 .cnt .ic{width:18px;height:18px}
 .cnt[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
-.strip ~ .selbar,.pane:has(.strip) .selbar{bottom:110px}
 .pager{display:flex;justify-content:space-between;gap:8px}
 .in-next{animation:inNext .26s ease-out}.in-prev{animation:inPrev .26s ease-out}
 @keyframes inNext{from{transform:translateX(-48px);opacity:.2}}
@@ -1062,14 +1073,12 @@ $("#galIn").onchange = e => { const f = [...e.target.files]; e.target.value = ""
 
 /* ---------- rendering ---------- */
 const screen = $("#screen");
-function setChrome(on) { S.chrome = on; $("#app").classList.toggle("chrome", !!(S.full && on)); }
-function setFull(on) {
-  S.full = on; S.chrome = false;
-  try { if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: "hide" })?.catch?.(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); } catch {}
-  if (VW && S.vs[VW.p.id]) S.vs[VW.p.id].fitted = true; // re-fit to the new size
-  render();
+function setBare(on) { // reader: hide/show the floating menus without re-rendering the page
+  on = !!on; if (!!S.bare === on) return; S.bare = on;
+  const a = $("#app"); a.classList.toggle("bare", on);
+  if (!on) { a.classList.add("reveal"); setTimeout(() => a.classList.remove("reveal"), 250); }
+  const t = $(".rtoggle"); if (t) { t.innerHTML = ic(on ? "menu" : "fit"); t.setAttribute("aria-label", on ? "הצג תפריטים" : "הסתר תפריטים"); }
 }
-document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && S.full) setFull(false); }); // the phone's back gesture leaves full screen
 addEventListener("resize", () => { if (S.view.name === "page" && VW && S.vs[VW.p.id]?.fitted && document.contains(VW.img)) VW.fit(); });
 /* in-app history: the phone's back button/gesture moves back between screens instead of leaving the app */
 const sameScreen = (a, b) => a && b && a.name === b.name && a.id === b.id;
@@ -1085,9 +1094,8 @@ addEventListener("popstate", e => {
 });
 function render() {
   const v = S.view;
-  const full = S.full && v.name === "page" && (v.tab || "image") === "image";
-  if (S.full && !full) { S.full = false; S.chrome = false; try { if (document.fullscreenElement) document.exitFullscreen(); } catch {} }
-  $("#app").classList.toggle("full", full); $("#app").classList.toggle("chrome", full && !!S.chrome);
+  if (v.name !== "page") S.bare = false;
+  $("#app").classList.toggle("bare", !!S.bare);
   if (S.pick && !(v.name === "folder" && v.id === S.pick.folder)) S.pick = null;
   if (S.ans && !(v.name === "page" && v.id === S.ans.pageId && db.chats[S.ans.chatId])) S.ans = null;
   if (v.name === "folder" && !db.folders[v.id]) v.id = "root";
@@ -1199,41 +1207,49 @@ function renderPage(id, tab) {
   db.lastPageId = id; S.uploadTo = p.folderId; save();
   const nChats = chatsOf(id).length, ps = pagesIn(p.folderId), idx = ps.indexOf(p);
   const strip = !S.stripOpen ? "" : `<nav class="strip" aria-label="הדפים בתיקייה">${ps.map((q, i) => `<button class="sth${q.id === id ? " on" : ""}" data-act="open-page" data-keep-tab="1" data-id="${q.id}" aria-label="${esc(q.title)}"><img ${pic(q)} alt="" loading="lazy"><span>${i + 1}</span></button>`).join("")}<button class="sth add" data-act="camera" aria-label="צלם עוד דפים לתיקייה">${ic("camera")}</button></nav>`;
-  let h = `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${p.folderId}" aria-label="חזרה לתיקייה">${ic("back")}</button><h1>${esc(p.title)}</h1><button class="cnt" data-act="toggle-strip" aria-pressed="${!!S.stripOpen}" aria-label="הצג את כל הדפים">${ic("pages")}<span>${idx + 1} מתוך ${ps.length}</span></button><button class="icon-btn" data-act="page-menu" data-id="${id}" aria-label="אפשרויות לדף">${ic("more")}</button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`;
+  let h = `<div class="ovl-top"><header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${p.folderId}" aria-label="חזרה לתיקייה">${ic("back")}</button><h1>${esc(p.title)}</h1><button class="icon-btn" data-act="page-menu" data-id="${id}" aria-label="אפשרויות לדף">${ic("more")}</button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`;
   if (S.attach) h += `<div class="banner"><span>סמן קטע בדף כדי להוסיף אותו לשיחה</span><button data-act="cancel-attach">ביטול</button></div>`;
+  const counter = `<button class="mark-btn" data-act="toggle-strip" aria-pressed="${!!S.stripOpen}" aria-label="הצג את כל הדפים">${ic("pages")}<span dir="ltr">${idx + 1}/${ps.length}</span></button>`;
+  const tog = `<button class="rtoggle" data-act="bare" aria-label="${S.bare ? "הצג תפריטים" : "הסתר תפריטים"}">${ic(S.bare ? "menu" : "fit")}</button>`;
   h += `<div class="tabs" role="tablist">
     <button role="tab" aria-selected="${tab === "image"}" data-act="tab" data-tab="image">תמונה</button>
     <button role="tab" aria-selected="${tab === "text"}" data-act="tab" data-tab="text">טקסט</button>
-    <button role="tab" aria-selected="${tab === "chats"}" data-act="tab" data-tab="chats">שיחות${nChats ? ` · ${nChats}` : ""}</button></div>`;
+    <button role="tab" aria-selected="${tab === "chats"}" data-act="tab" data-tab="chats">שיחות${nChats ? ` · ${nChats}` : ""}</button></div>${tab === "image" ? `<div class="float-top" id="topPill">${hintPill(p)}</div>` : ""}</div>`;
+  const top = h; h = "";
   if (tab === "image") {
     const dk = dispK(p), dw = Math.round(p.w * dk), dh = Math.round(p.h * dk);
-    h += `<div class="pane"><div class="vwrap"><div class="viewer" id="viewer"><div class="stage" id="stage" style="width:${dw}px;height:${dh}px">
+    h += `<div class="pane reader"><div class="vwrap"><div class="viewer" id="viewer"><div class="stage" id="stage" style="width:${dw}px;height:${dh}px">
         <img id="pageImg" ${pic(p, true)} width="${dw}" height="${dh}" alt="צילום הדף" decoding="async">
-        <svg viewBox="0 0 ${p.w} ${p.h}" width="${dw}" height="${dh}"><path id="shade" class="shade" fill-rule="evenodd"/><path id="lassoPath" class="lasso" vector-effect="non-scaling-stroke"/></svg></div></div>
-      <div class="float-top" id="topPill">${hintPill(p)}</div>
-      <div class="askbar" id="askbar" hidden></div>
+        <svg viewBox="0 0 ${p.w} ${p.h}" width="${dw}" height="${dh}"><path id="shade" class="shade" fill-rule="evenodd"/><path id="lassoPath" class="lasso" vector-effect="non-scaling-stroke"/></svg></div></div></div>
+      ${top}<div class="ovl-bot"><div class="askbar" id="askbar" hidden></div>
       <div class="tools">
-        <button class="mark-btn" data-act="toggle-strip" aria-pressed="${!!S.stripOpen}" aria-label="הצג את כל הדפים">${ic("pages")}<span dir="ltr">${idx + 1}/${ps.length}</span></button>
+        ${counter}
         <button class="mark-btn" data-act="toggle-draw" aria-pressed="${vs.mode === "draw"}">${ic("lasso")}סמן</button>
         <button class="round" data-act="clear-lasso" aria-label="נקה סימון">${ic("undo")}</button>
-        <button class="round" data-act="rotate" data-dir="1" data-id="${p.id}" aria-label="סובב את התמונה">${ic("rotate")}</button>
-        <button class="round" data-act="fullscreen" aria-label="${S.full ? "יציאה ממסך מלא" : "מסך מלא"}">${ic(S.full ? "shrink" : "fit")}</button></div>
-      <button class="round fs-btn" data-act="fs-chrome" aria-label="הצג תפריטים">${ic("menu")}</button>${ansCard()}</div>${strip}</div>`;
+        <button class="round" data-act="rotate" data-dir="1" data-id="${p.id}" aria-label="סובב את התמונה">${ic("rotate")}</button></div>
+      ${strip}</div>${tog}${ansCard()}</div>`;
   } else if (tab === "text") {
-    h += `<div class="pane"><main class="scroll" style="padding-bottom:140px">
+    h += `<div class="pane reader"><main class="scroll" style="padding-bottom:170px">
       ${p.notes ? `<section class="notes"><div class="h"><b>רקע לדף</b><button data-act="edit-notes" data-kind="page" data-id="${id}">ערוך</button></div><p>${esc(p.notes)}</p></section>` : `<button class="notes empty" data-act="edit-notes" data-kind="page" data-id="${id}">+ הוסף רקע לדף</button>`}
       <section class="doc" id="docBox">${docInner(p)}</section>
       </main>
-      <div class="askbar selbar" id="selbar" hidden><div class="top"><span class="q" id="selq"></span></div><div class="chips">${chipBtns("sel")}<button class="chip" data-act="ask-more" data-src="sel">שאלה אחרת…</button></div></div>${ansCard()}${strip}</div>`;
+      ${top}<div class="ovl-bot"><div class="askbar selbar" id="selbar" hidden><div class="top"><span class="q" id="selq"></span></div><div class="chips">${chipBtns("sel")}<button class="chip" data-act="ask-more" data-src="sel">שאלה אחרת…</button></div></div>
+      <div class="tools"><button class="round" data-act="page-step" data-d="-1" aria-label="הדף הקודם"${idx ? "" : " disabled"}>${ic("back")}</button>${counter}<button class="round" data-act="page-step" data-d="1" aria-label="הדף הבא"${idx < ps.length - 1 ? "" : " disabled"}>${ic("chev")}</button></div>
+      ${strip}</div>${tog}${ansCard()}</div>`;
   } else {
     const cs = chatsOf(id);
-    h += `<div class="pane"><main class="scroll">
+    h += `<div class="pane reader"><main class="scroll">
       ${cs.length ? `<div class="list">${cs.map(c => { const ms = db.messages[c.id] || [], la = [...ms].reverse().find(m => m.role === "assistant" && m.content); return `<button class="row chatrow" data-act="open-chat" data-id="${c.id}"><span class="fi">${ic("chat")}</span><span class="tx"><div class="n">${esc(c.title)}</div><div class="prev">${esc((la?.content || "").replace(/\*\*/g, ""))}</div></span></button>`; }).join("")}</div>`
         : `<div class="empty-state">עוד אין שיחות על הדף הזה.<br>סמן קטע בתמונה או בטקסט ולחץ ״הקשר״.</div>`}
-      <button class="btn" data-act="ask-more" data-src="none">${ic("plus")}שאלה כללית על הדף</button></main></div>`;
+      <button class="btn" data-act="ask-more" data-src="none">${ic("plus")}שאלה כללית על הדף</button></main>${top}${tog}</div>`;
   }
   screen.innerHTML = h;
-  screen.querySelector(".pane")?.classList.toggle("has-ans", !!S.ans);
+  const pane = screen.querySelector(".pane"), ot = screen.querySelector(".ovl-top");
+  if (ot && !S.bare) S.topH = ot.offsetHeight - (screen.querySelector("#topPill")?.offsetHeight || 0);
+  pane?.style.setProperty("--top-h", (S.topH || 116) + "px");
+  pane?.classList.toggle("has-ans", !!S.ans);
+  const sc = screen.querySelector(".reader > main.scroll");
+  if (sc) { let y0 = 0; sc.addEventListener("scroll", () => { const y = sc.scrollTop, d = y - y0; if (Math.abs(d) < 14) return; y0 = y; setBare(d > 0 && y > 60); }, { passive: true }); } // reading down hides the menus, scrolling back up brings them
   if (S.slide) { screen.querySelector(".pane")?.classList.add(S.slide > 0 ? "in-next" : "in-prev"); S.slide = 0; }
   if (tab === "image") mountViewer(p);
   screen.querySelector(".sth.on")?.scrollIntoView({ inline: "center", block: "nearest" });
@@ -1281,7 +1297,7 @@ function mountViewer(p) {
   const vp = $("#viewer"), stage = $("#stage"), img = $("#pageImg"), vs = S.vs[p.id];
   const W = p.w, H = p.h, K = dispK(p), DW = W * K, DH = H * K; // poly in photo pixels; the stage is drawn at display size
   const apply = () => { stage.style.transform = `translate(${vs.tx}px,${vs.ty}px) scale(${vs.s})`; };
-  const fit = () => { const r = vp.getBoundingClientRect(); vs.s = vs.fitS = Math.min(r.width / DW, (r.height - 70) / DH) * 0.96; vs.tx = (r.width - DW * vs.s) / 2; vs.ty = Math.max(8, (r.height - 70 - DH * vs.s) / 2); vs.fitted = true; apply(); };
+  const fit = () => { const r = vp.getBoundingClientRect(); vs.s = vs.fitS = Math.min(r.width / DW, r.height / DH) * 0.97; vs.tx = (r.width - DW * vs.s) / 2; vs.ty = Math.max(0, (r.height - DH * vs.s) / 2); vs.fitted = true; apply(); };
   if (!vs.s || vs.fitted) fit(); else apply();
   const pts = new Map(); let draw = null, pinch = null, pan = null, swipe = null, tap = null, lastTap = 0, tapTimer = 0;
   const local = e => { const r = vp.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -1318,11 +1334,12 @@ function mountViewer(p) {
       const d = Math.hypot(a.x - b.x, a.y - b.y), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const s = Math.min(8, Math.max(0.08, pinch.s * d / pinch.d));
       const ix = (pinch.mid.x - pinch.tx) / pinch.s, iy = (pinch.mid.y - pinch.ty) / pinch.s;
-      vs.s = s; vs.tx = mid.x - ix * s; vs.ty = mid.y - iy * s; vs.fitted = false; apply();
+      vs.s = s; vs.tx = mid.x - ix * s; vs.ty = mid.y - iy * s; vs.fitted = false; apply(); setBare(true);
     } else if (draw) {
       const ip = toImg(q), l = draw[draw.length - 1];
       if (Math.hypot(ip.x - l.x, ip.y - l.y) > 2.5 / vs.s / K) { draw.push(ip); paint(); }
     } else if (pan) {
+      if (!tap || Math.hypot(q.x - tap.x, q.y - tap.y) > 12) setBare(true);
       vs.tx += q.x - pan.x; if (!swipe?.atFit) vs.ty += q.y - pan.y; pan = q; vs.fitted = false; apply(); // whole page visible: slide sideways only, like turning a page
     }
   };
@@ -1337,7 +1354,7 @@ function mountViewer(p) {
         lastTap = 0;
         if (vs.fitted || vs.s <= vs.fitS * 1.05) { const s = vs.s * 2.5; vs.tx = q.x - (q.x - vs.tx) * 2.5; vs.ty = q.y - (q.y - vs.ty) * 2.5; vs.s = s; vs.fitted = false; apply(); }
         else fit();
-      } else { lastTap = now; if (S.full) tapTimer = setTimeout(() => setChrome(!S.chrome), 330); }
+      } else { lastTap = now; tapTimer = setTimeout(() => setBare(!S.bare), 330); }
     }
     if (pts.size === 0) {
       pan = null; vp.classList.remove("moving");
@@ -1722,8 +1739,8 @@ const A = {
   "toggle-draw": el => { const vs = S.vs[S.view.id]; vs.mode = vs.mode === "draw" ? "move" : "draw"; el.setAttribute("aria-pressed", vs.mode === "draw"); const tp = $("#topPill"); if (tp) tp.innerHTML = hintPill(db.pages[S.view.id]); },
   "clear-lasso": () => { S.vs[S.view.id].poly = null; VW?.paint(); },
   fit: () => VW?.fit(),
-  fullscreen: () => setFull(!S.full),
-  "fs-chrome": () => setChrome(!S.chrome),
+  bare: () => setBare(!S.bare),
+  "page-step": el => goPage(+el.dataset.d),
   "t-stop": el => { stopTranscribe(el.dataset.id); toast("התמלול נעצר"); },
   "t-stop-all": () => { const n = stopAllTranscribe(); toast(n === 1 ? "התמלול נעצר" : `${n} תמלולים נעצרו`); },
   "pick-start": () => { S.pick = { folder: S.view.id, set: new Set() }; render(); },
