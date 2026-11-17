@@ -684,7 +684,7 @@ const NO_AI = new Set(["not_granted", "sampling_disabled", "capability_disabled"
 const KEY_ISSUE = { no_key: "חסר מפתח Claude בשרת", bad_key: "מפתח Claude בשרת לא תקף או פג תוקף" };
 const keyIssue = () => (db.settings.realAI && KEY_ISSUE[AI_STATUS]) || "";
 const noteAI = e => { if (KEY_ISSUE[e?.code]) AI_STATUS = e.code; };
-const ERR = { rotated: "הצילום נראה מסובב ולא הצלחתי ליישר אותו. סובב את התמונה בכפתור הסיבוב ונסה שוב.",
+const ERR = {
   offline: "אין חיבור לשרת. בדוק את האינטרנט ונסה שוב.",
   bad_request: "הבקשה לא תקינה.",
   not_granted: "לא אושר שימוש ב-Claude בדף הזה, אז הבקשה לא נשלחה.",
@@ -701,10 +701,6 @@ const errCopy = c => ERR[c] || "משהו השתבש. נסה שוב.";
 
 const CHAT_RULES = "אתה עוזר לימוד שעונה בעברית בלבד. המשתמש לומד מדף שצילם (לרוב גמרא או ספר תורני).\n" +
   "כללים: ענה בעברית ברורה ופשוטה, קצר וממוקד (עד כ-180 מילים) אלא אם התבקש יותר. בלי הקדמות. השתמש ב**הדגשה** למונחים מרכזיים. כשאתה מביא מקור, ציין אותו במדויק; אם אינך בטוח, אמור זאת. אם השאלה מבקשת תשובה קצרה או רק מילים, ענה בדיוק כך, בלי תוספות.";
-/* a sideways photo: Claude answers only with a rotate tag; the app turns the image and asks again */
-const ROT_RULE = "אם התמונה מסובבת (הטקסט בה לא עומד ישר), אל תנסה לקרוא אותה ואל תכתוב שום דבר אחר: החזר רק [[ROTATE:N]], כאשר N הוא כמה מעלות בכיוון השעון צריך לסובב את התמונה כדי שהטקסט יעמוד ישר (90, 180 או 270).";
-const rotTag = t => { const m = /^\s*\[\[ROTATE:(90|180|270)\]\]/.exec(t || ""); return m ? +m[1] / 90 : 0; }; // quarter turns clockwise
-const tagging = t => /^\s*\[(\[|$)/.test(t || "");
 const transcribePrompt = n => `מצורפים ${n} חלקים חופפים של צילום דף אחד מספר בעברית, לפי הסדר מלמעלה למטה. החפיפה ביניהם קטנה: אל תכפיל שורות שמופיעות בשני חלקים.\n` +
   "תמלל את כל הטקסט בדף במדויק, אות באות, בלי לתקן ובלי להוסיף ניקוד או הסברים. שמור על קיצורים וראשי תיבות כפי שהם.\n" +
   "אל תשבור שורה בסוף כל שורה מודפסת: כתוב כל פסקה ברצף אחד, ושורה ריקה רק בין פסקאות או קטעים. מילה שנחתכה בסוף שורה – חבר אותה.\n" +
@@ -712,7 +708,7 @@ const transcribePrompt = n => `מצורפים ${n} חלקים חופפים של 
   "אם זה ספר אחר: כותרת ## לכל חלק ברור בדף, ופסקאות כמו במקור.\n" +
   "שורה ראשונה: הכותרת הרצה ומספר העמוד, בצורה \"## <כותרת> · <עמוד>\".\n" +
   "אל תכלול: מילת־הקשר בתחתית העמוד (המילה הראשונה של העמוד הבא), סימני גיליון (כמו \"כט\" בתחתית), כתב יד או מדבקות, וטקסט חתוך מהעמוד הסמוך בצילום. הערות שוליים של הספר עצמו: בסוף, תחת \"## הערות\".\n" +
-  "מילה שאינה קריאה: כתוב [?]. החזר רק את התמלול.\n" + ROT_RULE;
+  "מילה שאינה קריאה: כתוב [?]. החזר רק את התמלול.";
 
 /* every real call to Claude is kept (last 40, text only) so it can be exported as a file */
 async function logAI(entry) { try { const L = (await kvGet("log")) || []; L.push(entry); await kvSet("log", L.slice(-40)); } catch {} }
@@ -729,7 +725,7 @@ function contextFor(page) {
 function userTurn(m, withImage) {
   let s = "";
   if (m.sel) s += `הטקסט שסימנתי בדף:\n"""${m.sel}"""\n\n`;
-  if (m.crop) s += withImage ? "מצורפת תמונה של קטע שסימנתי בצילום הדף. " + ROT_RULE + "\n\n" : "(בהודעה הזו צירפתי תמונה של קטע מסומן מהדף. היא לא נשלחת שוב; התשובה שאחריה מתייחסת אליה.)\n\n";
+  if (m.crop) s += withImage ? "מצורפת תמונה של קטע שסימנתי בצילום הדף.\n\n" : "(בהודעה הזו צירפתי תמונה של קטע מסומן מהדף. היא לא נשלחת שוב; התשובה שאחריה מתייחסת אליה.)\n\n";
   return s + (m.sel || m.crop ? "שאלה: " : "") + m.content;
 }
 function dataURLtoBlob(u) {
@@ -873,21 +869,9 @@ async function answer(chatId) {
         else if (m.content) turns.push({ role: "assistant", content: m.content });
       });
       const opts = { cache: false, signal: ctl.signal, onText: ({ text }) => onText(text) };
-      opts.onText = ({ text }) => { if (!tagging(text)) onText(text); };
+      if (needImg) opts.images = [dataURLtoBlob(lastUser.crop)];
       const entry = { at: Date.now(), kind: "שאלה", via: s.server ? "server" : "claude.ai", page: page.title, images: needImg ? 1 : 0, messages: turns.map(t => ({ role: t.role, content: clipLog(t.content) })) };
-      try {
-        for (let turn = 0; ; turn++) {
-          if (needImg) opts.images = [dataURLtoBlob(lastUser.crop)];
-          const { text } = await s(turns, opts); logAI({ ...entry, answer: clipLog(text) });
-          const q = needImg ? rotTag(text) : 0;
-          if (!q) { a.content = text; break; }
-          if (turn >= 2) { a.content = "התמונה נראית מסובבת ולא הצלחתי ליישר אותה. סובב את הדף בכפתור הסיבוב, סמן שוב ושאל."; break; }
-          const { c } = await turnImage(dataURLtoBlob(lastUser.crop), q);
-          lastUser.crop = c.toDataURL("image/jpeg", 0.9); save(); refreshChat(chatId);
-          onText("_הקטע היה מסובב. סובבתי אותו ושואל שוב…_");
-          await rotatePage(page.id, q); // the whole photo is sideways too: fix it for the next marks
-        }
-      }
+      try { const { text } = await s(turns, opts); a.content = text; logAI({ ...entry, answer: clipLog(text) }); }
       catch (e) {
         logAI({ ...entry, error: e?.code || "failed", answer: clipLog(e?.text) });
         if (!NO_AI.has(e?.code)) throw e;
@@ -956,20 +940,14 @@ async function transcribe(id, signal) {
   if (signal?.aborted) return stopped();
   if (!s || !lim?.images) return mockTranscribe(p, signal, stopped);
   try {
-    for (let turn = 0; ; turn++) {
-      const blob = p.imageKey.startsWith("gen:") ? GEN[p.imageKey.slice(4)].blob : await kvGet(p.imageKey);
-      const n = Math.max(1, Math.min(lim.images.maxCount || 1, p.h > p.w * 1.2 ? 3 : 2));
-      const parts = await tiles(blob, n);
-      const prompt = transcribePrompt(parts.length);
-      const o = { images: parts, signal, onText: ({ text }) => { if (!signal?.aborted && !tagging(text)) { p.transcript = text; livePage(id, true); } } };
-      const entry = { at: Date.now(), kind: "תמלול", via: s.server ? "server" : "claude.ai", page: p.title, images: parts.length, messages: [{ role: "user", content: prompt }] };
-      const { text } = await s(prompt, s.server ? { ...o, kind: "transcribe" } : o);
-      logAI({ ...entry, answer: clipLog(text) });
-      const q = rotTag(text);
-      if (q && turn < 2 && !signal?.aborted && await rotatePage(id, q)) { toast(`"${p.title}" צולם מסובב. סובבתי אותו ומתמלל שוב`); p.status = "transcribing"; p.transcript = ""; livePage(id); continue; }
-      if (q) throw { code: "rotated" };
-      p.transcript = text; p.status = "ready"; break;
-    }
+    const blob = p.imageKey.startsWith("gen:") ? GEN[p.imageKey.slice(4)].blob : await kvGet(p.imageKey);
+    const n = Math.max(1, Math.min(lim.images.maxCount || 1, p.h > p.w * 1.2 ? 3 : 2));
+    const parts = await tiles(blob, n);
+    const prompt = transcribePrompt(parts.length);
+    const o = { images: parts, signal, onText: ({ text }) => { if (!signal?.aborted) { p.transcript = text; livePage(id, true); } } };
+    const entry = { at: Date.now(), kind: "תמלול", via: s.server ? "server" : "claude.ai", page: p.title, images: parts.length, messages: [{ role: "user", content: prompt }] };
+    const { text } = await s(prompt, s.server ? { ...o, kind: "transcribe" } : o);
+    p.transcript = text; p.status = "ready"; logAI({ ...entry, answer: clipLog(text) });
   } catch (e) {
     if (signal?.aborted || e?.code === "cancelled") return stopped();
     logAI({ at: Date.now(), kind: "תמלול", page: p.title, error: e?.code || "failed", messages: [] });
@@ -1029,27 +1007,21 @@ async function gcImages() {
   } catch {}
 }
 /* ---------- rotate a page photo by 90° (the transcript stays) ---------- */
-async function turnImage(blob, q) { // q quarter turns clockwise (negative = counter-clockwise)
-  q = ((q % 4) + 4) % 4;
-  const img = await loadImg(URL.createObjectURL(blob)), w = img.naturalWidth, h = img.naturalHeight;
-  const c = document.createElement("canvas"); c.width = q % 2 ? h : w; c.height = q % 2 ? w : h;
-  const g = c.getContext("2d"); g.translate(c.width / 2, c.height / 2); g.rotate(q * Math.PI / 2); g.drawImage(img, -w / 2, -h / 2);
-  return { c, blob: await new Promise(r => c.toBlob(r, "image/jpeg", 0.92)) };
-}
-const rotBusy = new Set();
 async function rotatePage(id, dir) {
-  const p = db.pages[id]; if (!p || rotBusy.has(id)) return false; rotBusy.add(id); let ok = true;
+  const p = db.pages[id]; if (!p || S.rotating) return; S.rotating = true;
   try {
     const blob = p.imageKey.startsWith("gen:") ? GEN[p.imageKey.slice(4)]?.blob : await kvGet(p.imageKey);
-    const { c, blob: out } = await turnImage(blob, dir);
+    const img = await loadImg(URL.createObjectURL(blob));
+    const c = document.createElement("canvas"); c.width = img.naturalHeight; c.height = img.naturalWidth;
+    const g = c.getContext("2d"); g.translate(c.width / 2, c.height / 2); g.rotate(dir * Math.PI / 2); g.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+    const out = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
     const old = p.imageKey, key = "img-" + uid(); await kvSet(key, out); urls[key] = URL.createObjectURL(out);
     const oldThumb = p.thumbKey; p.thumbKey = await makeThumb(out).catch(() => undefined);
     p.imageKey = key; p.w = c.width; p.h = c.height; S.vs[id] = { mode: "move", poly: null, s: 0 }; save();
     if (oldThumb) { try { const d = await idb(); d.transaction("kv", "readwrite").objectStore("kv").delete(oldThumb); } catch {} }
     if (!old.startsWith("gen:")) { try { const d = await idb(); d.transaction("kv", "readwrite").objectStore("kv").delete(old); } catch {} }
-  } catch { ok = false; toast("לא הצלחתי לסובב את התמונה"); }
-  rotBusy.delete(id); if (S.view.name === "page" && S.view.id === id) render();
-  return ok;
+  } catch { toast("לא הצלחתי לסובב את התמונה"); }
+  S.rotating = false; if (S.view.name === "page" && S.view.id === id) render();
 }
 
 /* ---------- uploads ---------- */
