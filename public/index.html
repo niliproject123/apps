@@ -205,6 +205,16 @@ textarea.edit{font-family:var(--f-text);font-size:18px;line-height:1.7;min-heigh
 #toast > div{pointer-events:auto;background:var(--toast-bg);color:var(--toast-fg);border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:16px;align-items:center;box-shadow:var(--shadow);font-size:15px;max-width:100%}
 #toast button{color:var(--toast-fg);font-weight:700;text-decoration:underline;padding:4px}
 /* reader: page strip, counter, swipe */
+/* full screen: the photo fills the screen; the menus come back over it (tap the photo or the ☰ button) */
+.fs-btn{display:none;position:absolute;top:calc(10px + env(safe-area-inset-top,0px));inset-inline-end:12px;z-index:7;opacity:.85}
+#app.full .fs-btn{display:grid}
+#app.full.chrome .fs-btn{display:none}
+#app.full .bar,#app.full .tabs,#app.full .strip,#app.full .banner,#app.full .tools,#app.full .float-top{display:none}
+#app.full.chrome .bar{display:flex;position:absolute;top:0;inset-inline:0;z-index:6;box-shadow:var(--shadow)}
+#app.full.chrome .tabs{display:flex;position:absolute;top:58px;inset-inline:0;z-index:6;box-shadow:var(--shadow)}
+#app.full.chrome .tools{display:flex;z-index:6}
+#app.full.chrome .float-top{display:flex;top:120px}
+#app.full .viewer{background:#111}
 .vwrap{position:relative;flex:1;min-height:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .strip{flex:none;display:flex;gap:8px;overflow-x:auto;padding:8px max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));background:var(--surface);border-top:1px solid var(--line);scrollbar-width:none}
 .strip::-webkit-scrollbar{display:none}
@@ -283,6 +293,8 @@ const ICONS = {
   lasso: '<path d="M12 4c5 0 8 2.5 8 5.5S16.5 15 12 15 4 12.5 4 9.5 7 4 12 4z"/><path d="M7.5 14.5c-1 2 0 3.5 1.8 3.5s1.7 1.8.7 3"/>',
   undo: '<path d="M9 8h6a5 5 0 0 1 0 10H8"/><path d="M12 5L9 8l3 3"/>',
   fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  shrink: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   send: '<path d="M19 12H5m6-6l-6 6 6 6"/>',
   scissors: '<circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8.2 8.4L20 18M8.2 15.6L20 6"/>',
   chat: '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17A2.5 2.5 0 0 1 4 14.5z"/>',
@@ -556,6 +568,33 @@ const chatsOf = id => Object.values(db.chats).filter(c => c.pageId === id).sort(
 function path(fid) { const out = []; let f = db.folders[fid]; while (f) { out.unshift(f); f = db.folders[f.parentId]; } return out; }
 function isUnder(fid, ancestorId) { let f = db.folders[fid]; while (f) { if (f.id === ancestorId) return true; f = db.folders[f.parentId]; } return false; }
 const imgURL = p => p.imageKey.startsWith("gen:") ? (GEN[p.imageKey.slice(4)]?.url || "") : (urls[p.imageKey] || "");
+/* <img> attributes: previews use the small thumbnail; a stored photo is read from IndexedDB only when its <img> is on screen */
+function pic(p, full) {
+  if (p.imageKey.startsWith("gen:")) return `src="${GEN[p.imageKey.slice(4)]?.url || ""}"`;
+  const k = full ? p.imageKey : (p.thumbKey || p.imageKey);
+  return urls[k] ? `src="${urls[k]}"` : `data-k="${k}"`;
+}
+const loadingK = new Set();
+async function hydrateImg(img) {
+  const k = img.dataset.k; if (!k) return; img.removeAttribute("data-k");
+  if (!urls[k] && !loadingK.has(k)) { loadingK.add(k); const b = await kvGet(k); if (b) urls[k] = URL.createObjectURL(b); loadingK.delete(k); }
+  while (!urls[k] && loadingK.has(k)) await sleep(30);
+  if (urls[k]) img.src = urls[k];
+}
+new MutationObserver(() => document.querySelectorAll("img[data-k]").forEach(hydrateImg)).observe(document.body, { childList: true, subtree: true });
+async function makeThumb(blob) {
+  const img = await loadImg(URL.createObjectURL(blob)), k = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  const t = await new Promise(r => c.toBlob(r, "image/jpeg", 0.8)), key = "th-" + uid();
+  await kvSet(key, t); urls[key] = URL.createObjectURL(t); return key;
+}
+async function backfillThumbs() { // pages saved before previews existed
+  for (const p of Object.values(db.pages)) {
+    if (p.thumbKey || p.imageKey.startsWith("gen:")) continue;
+    try { const b = await kvGet(p.imageKey); if (b && db.pages[p.id]) { p.thumbKey = await makeThumb(b); save(); } } catch {}
+  }
+}
 const startOfDay = t => { const x = new Date(t); x.setHours(0, 0, 0, 0); return x.getTime(); };
 function ago(t) { const d = Math.round((startOfDay(Date.now()) - startOfDay(t)) / 864e5); return d <= 0 ? "היום" : d === 1 ? "אתמול" : d < 7 ? `לפני ${d} ימים` : new Date(t).toLocaleDateString("he-IL"); }
 function uniqueTitle(t, fid, selfId) { let n = 1, out = t; while (pagesIn(fid).some(p => p.id !== selfId && p.title === out)) out = `${t} (${++n})`; return out; }
@@ -898,9 +937,9 @@ async function exportPrompts() {
 
 async function gcImages() {
   try {
-    const used = new Set(Object.values(db.pages).map(p => p.imageKey)), d = await idb();
+    const used = new Set(Object.values(db.pages).flatMap(p => [p.imageKey, p.thumbKey])), d = await idb();
     const keys = await new Promise((res, rej) => { const q = d.transaction("kv").objectStore("kv").getAllKeys(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
-    const gone = keys.filter(k => typeof k === "string" && k.startsWith("img-") && !used.has(k));
+    const gone = keys.filter(k => typeof k === "string" && /^(img|th)-/.test(k) && !used.has(k));
     if (gone.length) { const t = d.transaction("kv", "readwrite"); gone.forEach(k => t.objectStore("kv").delete(k)); }
   } catch {}
 }
@@ -914,7 +953,9 @@ async function rotatePage(id, dir) {
     const g = c.getContext("2d"); g.translate(c.width / 2, c.height / 2); g.rotate(dir * Math.PI / 2); g.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
     const out = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
     const old = p.imageKey, key = "img-" + uid(); await kvSet(key, out); urls[key] = URL.createObjectURL(out);
+    const oldThumb = p.thumbKey; p.thumbKey = await makeThumb(out).catch(() => undefined);
     p.imageKey = key; p.w = c.width; p.h = c.height; S.vs[id] = { mode: "move", poly: null, s: 0 }; save();
+    if (oldThumb) { try { const d = await idb(); d.transaction("kv", "readwrite").objectStore("kv").delete(oldThumb); } catch {} }
     if (!old.startsWith("gen:")) { try { const d = await idb(); d.transaction("kv", "readwrite").objectStore("kv").delete(old); } catch {} }
   } catch { toast("לא הצלחתי לסובב את התמונה"); }
   S.rotating = false; if (S.view.name === "page" && S.view.id === id) render();
@@ -940,13 +981,15 @@ async function addPhoto(file, folderId) {
   let img;
   try { img = await loadImg(URL.createObjectURL(file)); }
   catch { toast("לא הצלחתי לפתוח את התמונה. נסה לצלם שוב או לבחור קובץ JPEG."); return null; }
-  const W = img.naturalWidth, H = img.naturalHeight, k = Math.min(1, Math.sqrt(16e6 / (W * H))); // 16 MP cap (iPhone canvas limit)
+  // compressed (default): up to 3840 px on the long side (~8 MP) — tested as accurate as the original; original: up to 16 MP (iPhone canvas limit)
+  const W = img.naturalWidth, H = img.naturalHeight, k = Math.min(1, Math.sqrt(16e6 / (W * H)), db.settings.photo === "original" ? 1 : 3840 / Math.max(W, H));
   const c = document.createElement("canvas"); c.width = Math.round(W * k); c.height = Math.round(H * k);
   c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
   const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
   const key = "img-" + uid(); await kvSet(key, blob); urls[key] = URL.createObjectURL(blob);
+  const thumbKey = await makeThumb(blob).catch(() => undefined);
   const siblings = pagesIn(folderId);
-  const p = { id: "p" + uid(), folderId, kind: "upload", title: `דף ${siblings.length + 1}`, notes: "", imageKey: key, w: c.width, h: c.height, status: "new", transcript: "", createdAt: Date.now(), pos: siblings.length + 1 };
+  const p = { id: "p" + uid(), folderId, kind: "upload", title: `דף ${siblings.length + 1}`, notes: "", imageKey: key, thumbKey, w: c.width, h: c.height, status: "new", transcript: "", createdAt: Date.now(), pos: siblings.length + 1 };
   db.pages[p.id] = p; save();
   return p;
 }
@@ -967,6 +1010,15 @@ $("#galIn").onchange = e => { const f = [...e.target.files]; e.target.value = ""
 
 /* ---------- rendering ---------- */
 const screen = $("#screen");
+function setChrome(on) { S.chrome = on; $("#app").classList.toggle("chrome", !!(S.full && on)); }
+function setFull(on) {
+  S.full = on; S.chrome = false;
+  try { if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: "hide" })?.catch?.(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); } catch {}
+  if (VW && S.vs[VW.p.id]) S.vs[VW.p.id].fitted = true; // re-fit to the new size
+  render();
+}
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && S.full) setFull(false); }); // the phone's back gesture leaves full screen
+addEventListener("resize", () => { if (S.view.name === "page" && VW && S.vs[VW.p.id]?.fitted && document.contains(VW.img)) VW.fit(); });
 /* in-app history: the phone's back button/gesture moves back between screens instead of leaving the app */
 const sameScreen = (a, b) => a && b && a.name === b.name && a.id === b.id;
 function go(v, replace) {
@@ -981,6 +1033,9 @@ addEventListener("popstate", e => {
 });
 function render() {
   const v = S.view;
+  const full = S.full && v.name === "page" && (v.tab || "image") === "image";
+  if (S.full && !full) { S.full = false; S.chrome = false; try { if (document.fullscreenElement) document.exitFullscreen(); } catch {} }
+  $("#app").classList.toggle("full", full); $("#app").classList.toggle("chrome", full && !!S.chrome);
   if (v.name === "folder" && !db.folders[v.id]) v.id = "root";
   if (v.name === "page" && !db.pages[v.id]) return go({ name: "folder", id: "root" }, true);
   if (v.name === "chat" && !db.chats[v.id]) return go({ name: "folder", id: "root" }, true);
@@ -1011,7 +1066,7 @@ function renderFolder(id) {
     if (recent.length) h += `<section><h2 class="sec-label">ממשיכים ללמוד</h2><div class="list">${recent.map(x => {
       const p = db.pages[x.lastPageId], ps = pagesIn(x.id), i = ps.indexOf(p) + 1;
       const trail = path(x.id).filter(y => y.id !== "root" && y.id !== x.id).map(y => y.name).join(" › ");
-      return `<button class="row cont" data-act="open-page" data-id="${p.id}"><span class="ct">${imgURL(p) ? `<img src="${imgURL(p)}" alt="">` : ""}</span><span class="tx"><div class="n">${esc(x.name)}</div>${trail ? `<div class="m">${esc(trail)}</div>` : ""}<div class="m"><b>${esc(p.title)}</b> · דף ${i} מתוך ${ps.length} · ${ago(x.lastAt)}</div></span><span class="chev">${ic("chev")}</span></button>`;
+      return `<button class="row cont" data-act="open-page" data-id="${p.id}"><span class="ct"><img ${pic(p)} alt=""></span><span class="tx"><div class="n">${esc(x.name)}</div>${trail ? `<div class="m">${esc(trail)}</div>` : ""}<div class="m"><b>${esc(p.title)}</b> · דף ${i} מתוך ${ps.length} · ${ago(x.lastAt)}</div></span><span class="chev">${ic("chev")}</span></button>`;
     }).join("")}</div></section>`;
   } else if (db.pages[f.lastPageId]?.folderId === id) {
     const lp = db.pages[f.lastPageId];
@@ -1027,7 +1082,7 @@ function renderFolder(id) {
   }).join("")}</div></section>`;
   if (pages.length) h += `<section><h2 class="sec-label">דפים</h2><div class="grid">${pages.map(p => `
     <div class="card"><button data-act="open-page" data-id="${p.id}" style="display:flex;flex-direction:column;gap:6px;text-align:start">
-      <div class="thumb">${imgURL(p) ? `<img src="${imgURL(p)}" alt="" loading="lazy">` : ""}</div>
+      <div class="thumb"><img ${pic(p)} alt="" loading="lazy"></div>
       <div class="t">${esc(p.title)}</div><div class="m">${pageBadge(p)}</div></button>
       <button class="more" data-act="page-menu" data-id="${p.id}" aria-label="אפשרויות לדף">${ic("more")}</button></div>`).join("")}</div></section>`;
   if (!subs.length && !pages.length) h += `<div class="empty-state">התיקייה ריקה.<br>צלם דף, או צור תת־תיקייה (למשל פרק).</div>`;
@@ -1077,7 +1132,7 @@ function renderPage(id, tab) {
   const fo = db.folders[p.folderId]; if (fo) { fo.lastPageId = id; fo.lastAt = Date.now(); }
   db.lastPageId = id; S.uploadTo = p.folderId; save();
   const nChats = chatsOf(id).length, ps = pagesIn(p.folderId), idx = ps.indexOf(p);
-  const strip = !S.stripOpen ? "" : `<nav class="strip" aria-label="הדפים בתיקייה">${ps.map((q, i) => `<button class="sth${q.id === id ? " on" : ""}" data-act="open-page" data-keep-tab="1" data-id="${q.id}" aria-label="${esc(q.title)}"><img src="${imgURL(q)}" alt="" loading="lazy"><span>${i + 1}</span></button>`).join("")}<button class="sth add" data-act="camera" aria-label="צלם עוד דפים לתיקייה">${ic("camera")}</button></nav>`;
+  const strip = !S.stripOpen ? "" : `<nav class="strip" aria-label="הדפים בתיקייה">${ps.map((q, i) => `<button class="sth${q.id === id ? " on" : ""}" data-act="open-page" data-keep-tab="1" data-id="${q.id}" aria-label="${esc(q.title)}"><img ${pic(q)} alt="" loading="lazy"><span>${i + 1}</span></button>`).join("")}<button class="sth add" data-act="camera" aria-label="צלם עוד דפים לתיקייה">${ic("camera")}</button></nav>`;
   let h = `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${p.folderId}" aria-label="חזרה לתיקייה">${ic("back")}</button><h1>${esc(p.title)}</h1><button class="cnt" data-act="toggle-strip" aria-pressed="${!!S.stripOpen}" aria-label="הצג את כל הדפים">${ic("pages")}<span>${idx + 1} מתוך ${ps.length}</span></button><button class="icon-btn" data-act="page-menu" data-id="${id}" aria-label="אפשרויות לדף">${ic("more")}</button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`;
   if (S.attach) h += `<div class="banner"><span>סמן קטע בדף כדי להוסיף אותו לשיחה</span><button data-act="cancel-attach">ביטול</button></div>`;
   h += `<div class="tabs" role="tablist">
@@ -1087,7 +1142,7 @@ function renderPage(id, tab) {
   if (tab === "image") {
     const dk = dispK(p), dw = Math.round(p.w * dk), dh = Math.round(p.h * dk);
     h += `<div class="pane"><div class="vwrap"><div class="viewer" id="viewer"><div class="stage" id="stage" style="width:${dw}px;height:${dh}px">
-        <img id="pageImg" src="${imgURL(p)}" width="${dw}" height="${dh}" alt="צילום הדף" decoding="async">
+        <img id="pageImg" ${pic(p, true)} width="${dw}" height="${dh}" alt="צילום הדף" decoding="async">
         <svg viewBox="0 0 ${p.w} ${p.h}" width="${dw}" height="${dh}"><path id="shade" class="shade" fill-rule="evenodd"/><path id="lassoPath" class="lasso" vector-effect="non-scaling-stroke"/></svg></div></div>
       <div class="float-top" id="topPill">${hintPill(p)}</div>
       <div class="askbar" id="askbar" hidden></div>
@@ -1096,7 +1151,8 @@ function renderPage(id, tab) {
         <button class="mark-btn" data-act="toggle-draw" aria-pressed="${vs.mode === "draw"}">${ic("lasso")}סמן</button>
         <button class="round" data-act="clear-lasso" aria-label="נקה סימון">${ic("undo")}</button>
         <button class="round" data-act="rotate" data-dir="1" data-id="${p.id}" aria-label="סובב את התמונה">${ic("rotate")}</button>
-        <button class="round" data-act="fit" aria-label="הצג דף שלם">${ic("fit")}</button></div></div>${strip}</div>`;
+        <button class="round" data-act="fullscreen" aria-label="${S.full ? "יציאה ממסך מלא" : "מסך מלא"}">${ic(S.full ? "shrink" : "fit")}</button></div>
+      <button class="round fs-btn" data-act="fs-chrome" aria-label="הצג תפריטים">${ic("menu")}</button></div>${strip}</div>`;
   } else if (tab === "text") {
     h += `<div class="pane"><main class="scroll" style="padding-bottom:140px">
       ${p.notes ? `<section class="notes"><div class="h"><b>רקע לדף</b><button data-act="edit-notes" data-kind="page" data-id="${id}">ערוך</button></div><p>${esc(p.notes)}</p></section>` : `<button class="notes empty" data-act="edit-notes" data-kind="page" data-id="${id}">+ הוסף רקע לדף</button>`}
@@ -1159,7 +1215,7 @@ function mountViewer(p) {
   const apply = () => { stage.style.transform = `translate(${vs.tx}px,${vs.ty}px) scale(${vs.s})`; };
   const fit = () => { const r = vp.getBoundingClientRect(); vs.s = vs.fitS = Math.min(r.width / DW, (r.height - 70) / DH) * 0.96; vs.tx = (r.width - DW * vs.s) / 2; vs.ty = Math.max(8, (r.height - 70 - DH * vs.s) / 2); vs.fitted = true; apply(); };
   if (!vs.s || vs.fitted) fit(); else apply();
-  const pts = new Map(); let draw = null, pinch = null, pan = null, swipe = null;
+  const pts = new Map(); let draw = null, pinch = null, pan = null, swipe = null, tap = null, lastTap = 0, tapTimer = 0;
   const local = e => { const r = vp.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const toImg = q => ({ x: (q.x - vs.tx) / vs.s / K, y: (q.y - vs.ty) / vs.s / K });
   const dpath = a => a.map((q, i) => `${i ? "L" : "M"}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join("");
@@ -1181,6 +1237,7 @@ function mountViewer(p) {
       const [a, b] = [...pts.values()];
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: vs.s, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, tx: vs.tx, ty: vs.ty };
     } else if (pts.size === 1) {
+      tap = { t: Date.now(), ...local(e) };
       if (vs.mode === "draw") { draw = [toImg(local(e))]; vs.poly = null; $("#topPill").innerHTML = statusPill(p); }
       else { pan = local(e); swipe = null; }
     }
@@ -1205,6 +1262,15 @@ function mountViewer(p) {
     if (!pts.has(e.pointerId)) return;
     const q = local(e); pts.delete(e.pointerId);
     if (pts.size < 2) pinch = null;
+    if (pts.size >= 1) tap = null;
+    if (pts.size === 0 && tap && vs.mode === "move" && Date.now() - tap.t < 300 && Math.hypot(q.x - tap.x, q.y - tap.y) < 10) {
+      const now = Date.now(); tap = null; clearTimeout(tapTimer);
+      if (now - lastTap < 320) { // double tap
+        lastTap = 0;
+        if (vs.fitted || vs.s <= vs.fitS * 1.05) { const s = vs.s * 2.5; vs.tx = q.x - (q.x - vs.tx) * 2.5; vs.ty = q.y - (q.y - vs.ty) * 2.5; vs.s = s; vs.fitted = false; apply(); }
+        else fit();
+      } else { lastTap = now; if (S.full) tapTimer = setTimeout(() => setChrome(!S.chrome), 330); }
+    }
     if (pts.size === 0) {
       pan = null; vp.classList.remove("moving");
       if (swipe) {
@@ -1239,7 +1305,8 @@ function showAskbar(p) {
 }
 async function cropNow() {
   const { img, p } = VW, poly = S.vs[p.id].poly;
-  if (!img.complete) await new Promise(r => (img.onload = r));
+  if (img.dataset.k) await hydrateImg(img);
+  if (!img.complete || !img.naturalWidth) await new Promise(r => { img.onload = r; img.onerror = r; });
   const xs = poly.map(q => q.x), ys = poly.map(q => q.y), pad = 10;
   const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), y0 = Math.max(0, Math.floor(Math.min(...ys) - pad));
   const x1 = Math.min(p.w, Math.ceil(Math.max(...xs) + pad)), y1 = Math.min(p.h, Math.ceil(Math.max(...ys) + pad));
@@ -1318,7 +1385,7 @@ function renderCamera() {
     <div class="cam-top"><button class="cam-btn" data-act="cam-done" aria-label="סגור">${ic("x")}</button><span>${n ? (n === 1 ? "דף אחד צולם" : n + " דפים צולמו") : "כוון את המצלמה לדף"} · ל״${esc((db.folders[c.folder] || db.folders.root).name)}״</span><button class="cam-link" data-act="cam-real">מצלמה אמיתית</button></div>
     <div class="cam-view"><div class="cam-ok">הדף בפוקוס · ${KIND_LABEL[c.kind]}</div><div class="cam-page"><img src="${GEN[genKey(c.kind, camN())]?.url || ""}" alt=""></div><div class="cam-flash" id="flash" hidden></div></div>
     <div class="cam-kinds" role="group" aria-label="מה מונח מול המצלמה">${KINDS.map(k => `<button data-act="cam-kind" data-k="${k}" aria-pressed="${k === c.kind}">${KIND_LABEL[k]}</button>`).join("")}</div>
-    <div class="cam-bottom"><button class="cam-thumb" data-act="cam-done" aria-label="סיום">${last ? `<img src="${imgURL(last)}" alt=""><b>${n}</b>` : ""}</button><button class="shutter" data-act="shutter" aria-label="צלם"></button><button class="cam-done" data-act="cam-done">${n ? "סיום" : "ביטול"}</button></div></div>`;
+    <div class="cam-bottom"><button class="cam-thumb" data-act="cam-done" aria-label="סיום">${last ? `<img ${pic(last)} alt=""><b>${n}</b>` : ""}</button><button class="shutter" data-act="shutter" aria-label="צלם"></button><button class="cam-done" data-act="cam-done">${n ? "סיום" : "ביטול"}</button></div></div>`;
 }
 function renderShots() {
   const c = S.cam, ps = c.shots.map(id => db.pages[id]).filter(Boolean), n = ps.length, f = db.folders[c.folder] || db.folders.root;
@@ -1329,7 +1396,7 @@ function renderShots() {
     <p style="margin:0;color:var(--muted);font-size:15px">אפשר לצלם עוד, או לפתוח דף וללמוד כבר עכשיו.${autoT() ? " התמלול רץ ברקע." : ""}</p>
     ${ps.some(p => p.status === "new") ? `<button class="btn" data-act="shots-transcribe">${ic("refresh")}תמלל את ${ps.filter(p => p.status === "new").length === 1 ? "הדף" : ps.filter(p => p.status === "new").length + " הדפים"}</button>` : ""}
     ${n || busy ? `<div class="grid">${ps.map((p, i) => `<div class="card"><button data-act="open-page" data-id="${p.id}" style="display:flex;flex-direction:column;gap:6px;text-align:start">
-      <div class="thumb">${imgURL(p) ? `<img src="${imgURL(p)}" alt="">` : ""}</div><div class="t">${i + 1}. ${esc(p.title)}</div><div class="m">${pageBadge(p)}</div></button>
+      <div class="thumb"><img ${pic(p)} alt=""></div><div class="t">${i + 1}. ${esc(p.title)}</div><div class="m">${pageBadge(p)}</div></button>
       <button class="more" data-act="delete" data-kind="page" data-id="${p.id}" aria-label="מחק את ${esc(p.title)}">${ic("trash")}</button></div>`).join("")}${busy}</div>`
       : '<div class="empty-state">עוד לא צולם דף.<br>לחץ ״צלם דף״ כדי לפתוח את המצלמה.</div>'}</main>
     <footer class="dock"><button class="btn" data-act="shots-gal" aria-label="הוסף מהגלריה">${ic("image")}</button>
@@ -1392,6 +1459,8 @@ function settingsSheet() {
       <div class="list">${chips().map((c, i) => `<div class="row" style="min-height:52px;padding:8px 12px"><span class="tx"><div class="n" style="font-size:16px">${esc(c.label)}</div><div class="m" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.q)}</div></span>
         <button class="icon-btn" data-act="chip-edit" data-i="${i}" aria-label="ערוך ${esc(c.label)}">${ic("pencil")}</button><button class="icon-btn" data-act="chip-del" data-i="${i}" aria-label="מחק ${esc(c.label)}">${ic("trash")}</button></div>`).join("")}</div>
       <div class="row-end" style="margin-top:8px">${db.settings.chips ? '<button class="btn small" data-act="chip-reset">שחזר ברירת מחדל</button>' : ""}<button class="btn small primary" style="flex:none" data-act="chip-edit" data-i="-1">${ic("plus")}כפתור חדש</button></div></div>
+    <div><div class="sec-label">איכות התמונות</div><div class="opt"><button data-act="set-photo" data-v="compressed" aria-pressed="${db.settings.photo !== "original"}">דחוס (מומלץ)</button><button data-act="set-photo" data-v="original" aria-pressed="${db.settings.photo === "original"}">מקורי</button></div>
+      <p class="hint" style="margin-top:8px">${db.settings.photo === "original" ? "מקורי: עד 16 מגה־פיקסל, כ-4–5MB לדף." : "דחוס: עד 3840 פיקסלים בצד הארוך (כ-8 מגה־פיקסל, כ-2MB לדף). בבדיקה התמלול היה מדויק כמו במקור."} חל על צילומים חדשים.</p></div>
     <div><div class="sec-label">תמלול דפים חדשים</div><div class="opt"><button data-act="set-auto" data-v="0" aria-pressed="${!db.settings.autoTranscribe}">רק כשאני מבקש</button><button data-act="set-auto" data-v="1" aria-pressed="${!!db.settings.autoTranscribe}">אוטומטי</button></div>
       <p class="hint" style="margin-top:8px">כל תמלול הוא קריאה ל-Claude. ב״רק כשאני מבקש״ לוחצים ״תמלל״ בדף.</p></div>
     <button class="btn" data-act="export-prompts">${ic("note")}ייצוא הפרומפטים לקובץ</button>
@@ -1428,6 +1497,7 @@ const A = {
   "shots-transcribe": () => { S.cam?.shots.forEach(id => { if (db.pages[id]?.status === "new") queueTranscribe(id); }); renderShots(); },
   rotate: el => { closeSheet(); rotatePage(el.dataset.id, +el.dataset.dir); },
   "export-prompts": () => exportPrompts(),
+  "set-photo": el => { db.settings.photo = el.dataset.v; save(); settingsSheet(); },
   "set-auto": el => { db.settings.autoTranscribe = el.dataset.v === "1"; save(); settingsSheet(); },
   "shots-gal": () => $("#galIn").click(),
   "cam-kind": el => { S.cam.kind = el.dataset.k; renderCamera(); },
@@ -1567,6 +1637,8 @@ const A = {
   "toggle-draw": el => { const vs = S.vs[S.view.id]; vs.mode = vs.mode === "draw" ? "move" : "draw"; el.setAttribute("aria-pressed", vs.mode === "draw"); const tp = $("#topPill"); if (tp) tp.innerHTML = hintPill(db.pages[S.view.id]); },
   "clear-lasso": () => { S.vs[S.view.id].poly = null; VW?.paint(); },
   fit: () => VW?.fit(),
+  fullscreen: () => setFull(!S.full),
+  "fs-chrome": () => setChrome(!S.chrome),
   "quick-ask": async el => {
     const c = chips()[+el.dataset.i], pid = S.view.id;
     if (el.dataset.src === "sel") { getSelection().removeAllRanges(); startChat(pid, c.q, { sel: S.lastSel }, c.label); }
@@ -1608,7 +1680,7 @@ document.addEventListener("click", e => {
   try { navigator.storage?.persist?.(); } catch {} // ask the browser not to evict the local data
   gcImages();
   render(); try { history.replaceState({ v: S.view }, ""); } catch {}
-  for (const p of Object.values(db.pages)) if (!p.imageKey.startsWith("gen:")) { const b = await kvGet(p.imageKey); if (b) urls[p.imageKey] = URL.createObjectURL(b); }
+  setTimeout(backfillThumbs, 1500);
   for (const n of [0, 1, 2]) { for (const k of KINDS) GEN[genKey(k, n)] = await genPage(k, n); if (S.view.name !== "camera") render(); }
 })();
 </script>
