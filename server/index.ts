@@ -52,6 +52,12 @@ const clients: Record<Kind, Anthropic | null> = {
 };
 
 const PAGE = path.resolve("public/index.html");
+// public/index.html is written like a claude.ai artifact (no <head>), so the server adds the document shell a phone needs.
+const SHELL_HEAD = '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">' +
+  '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
+  '<meta name="theme-color" content="#F3F5F8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0D121A" media="(prefers-color-scheme: dark)">' +
+  '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="לומד הדף">' +
+  '<style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0}</style></head><body>';
 
 /* ---------- small helpers ---------- */
 const json = (res: http.ServerResponse, code: number, body: unknown) => {
@@ -155,7 +161,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith("/api/")) return json(res, 404, { error: "not_found" });
     if (req.method !== "GET" && req.method !== "HEAD") return json(res, 405, { error: "method" });
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
-    fs.createReadStream(PAGE).pipe(res);
+    res.end(SHELL_HEAD + fs.readFileSync(PAGE, "utf8") + "</body></html>");
   } catch (e) {
     console.error(e);
     if (!res.headersSent) json(res, 500, { error: "failed" }); else res.end();
