@@ -87,6 +87,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .badge.err{color:var(--danger)}
 .card .more{position:absolute;top:6px;inset-inline-start:6px;width:36px;height:36px;border-radius:10px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center}
 .card .more .ic{width:18px;height:18px}
+.row.target{border:1.5px solid var(--accent);border-radius:14px;background:var(--accent-soft)}
+.row.target .n{font-size:19px;font-weight:700}
+.row.target .chg{color:var(--accent);font-weight:700;font-size:15px;padding:0 4px}
 .empty-state{color:var(--muted);text-align:center;padding:28px 12px;border:1.5px dashed var(--line);border-radius:14px;font-size:15px}
 
 /* dock */
@@ -893,6 +896,14 @@ async function exportPrompts() {
   if (await saveFile(name, new Blob([out.join("\n")], { type: "text/markdown" }))) toast("הקובץ נשמר. אפשר לשלוח אותו לי.");
 }
 
+async function gcImages() {
+  try {
+    const used = new Set(Object.values(db.pages).map(p => p.imageKey)), d = await idb();
+    const keys = await new Promise((res, rej) => { const q = d.transaction("kv").objectStore("kv").getAllKeys(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+    const gone = keys.filter(k => typeof k === "string" && k.startsWith("img-") && !used.has(k));
+    if (gone.length) { const t = d.transaction("kv", "readwrite"); gone.forEach(k => t.objectStore("kv").delete(k)); }
+  } catch {}
+}
 /* ---------- rotate a page photo by 90° (the transcript stays) ---------- */
 async function rotatePage(id, dir) {
   const p = db.pages[id]; if (!p || S.rotating) return; S.rotating = true;
@@ -1304,7 +1315,7 @@ const camN = () => (pagesIn(S.cam.folder).filter(p => p.kind === S.cam.kind).len
 function renderCamera() {
   const c = S.cam, last = c.shots.length ? db.pages[c.shots[c.shots.length - 1]] : null, n = c.shots.length;
   screen.innerHTML = `<div class="cam">
-    <div class="cam-top"><button class="cam-btn" data-act="cam-done" aria-label="סגור">${ic("x")}</button><span>${n ? (n === 1 ? "דף אחד צולם" : n + " דפים צולמו") : "כוון את המצלמה לדף"}</span><button class="cam-link" data-act="cam-real">מצלמה אמיתית</button></div>
+    <div class="cam-top"><button class="cam-btn" data-act="cam-done" aria-label="סגור">${ic("x")}</button><span>${n ? (n === 1 ? "דף אחד צולם" : n + " דפים צולמו") : "כוון את המצלמה לדף"} · ל״${esc((db.folders[c.folder] || db.folders.root).name)}״</span><button class="cam-link" data-act="cam-real">מצלמה אמיתית</button></div>
     <div class="cam-view"><div class="cam-ok">הדף בפוקוס · ${KIND_LABEL[c.kind]}</div><div class="cam-page"><img src="${GEN[genKey(c.kind, camN())]?.url || ""}" alt=""></div><div class="cam-flash" id="flash" hidden></div></div>
     <div class="cam-kinds" role="group" aria-label="מה מונח מול המצלמה">${KINDS.map(k => `<button data-act="cam-kind" data-k="${k}" aria-pressed="${k === c.kind}">${KIND_LABEL[k]}</button>`).join("")}</div>
     <div class="cam-bottom"><button class="cam-thumb" data-act="cam-done" aria-label="סיום">${last ? `<img src="${imgURL(last)}" alt=""><b>${n}</b>` : ""}</button><button class="shutter" data-act="shutter" aria-label="צלם"></button><button class="cam-done" data-act="cam-done">${n ? "סיום" : "ביטול"}</button></div></div>`;
@@ -1313,10 +1324,13 @@ function renderShots() {
   const c = S.cam, ps = c.shots.map(id => db.pages[id]).filter(Boolean), n = ps.length, f = db.folders[c.folder] || db.folders.root;
   const busy = c.adding ? Array.from({ length: c.adding }, () => '<div class="card"><div class="thumb"></div><div class="m"><span class="badge busy">שומר…</span></div></div>').join("") : "";
   screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="cam-done" aria-label="סיום">${ic("x")}</button><h1>${n ? (n === 1 ? "דף אחד צולם" : n + " דפים צולמו") : "צילום דפים"}</h1><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>
-    <main class="scroll"><p style="margin:0;color:var(--muted);font-size:15px">נשמר בתיקייה ״${esc(f.name)}״. אפשר לצלם עוד, או לפתוח דף וללמוד כבר עכשיו.${autoT() ? " התמלול רץ ברקע." : ""}</p>
+    <main class="scroll">
+    <button class="row target" data-act="shots-folder" aria-label="שנה את התיקייה שאליה נשמרים הדפים"><span class="fi">${ic("folder")}</span><span class="tx"><div class="m">הדפים נשמרים בתיקייה</div><div class="n">${esc(f.name)}</div>${path(f.id).length > 1 ? `<div class="m">${path(f.id).map(x => esc(x.name)).join(" › ")}</div>` : ""}</span><span class="chg">שנה</span></button>
+    <p style="margin:0;color:var(--muted);font-size:15px">אפשר לצלם עוד, או לפתוח דף וללמוד כבר עכשיו.${autoT() ? " התמלול רץ ברקע." : ""}</p>
     ${ps.some(p => p.status === "new") ? `<button class="btn" data-act="shots-transcribe">${ic("refresh")}תמלל את ${ps.filter(p => p.status === "new").length === 1 ? "הדף" : ps.filter(p => p.status === "new").length + " הדפים"}</button>` : ""}
     ${n || busy ? `<div class="grid">${ps.map((p, i) => `<div class="card"><button data-act="open-page" data-id="${p.id}" style="display:flex;flex-direction:column;gap:6px;text-align:start">
-      <div class="thumb">${imgURL(p) ? `<img src="${imgURL(p)}" alt="">` : ""}</div><div class="t">${i + 1}. ${esc(p.title)}</div><div class="m">${pageBadge(p)}</div></button></div>`).join("")}${busy}</div>`
+      <div class="thumb">${imgURL(p) ? `<img src="${imgURL(p)}" alt="">` : ""}</div><div class="t">${i + 1}. ${esc(p.title)}</div><div class="m">${pageBadge(p)}</div></button>
+      <button class="more" data-act="delete" data-kind="page" data-id="${p.id}" aria-label="מחק את ${esc(p.title)}">${ic("trash")}</button></div>`).join("")}${busy}</div>`
       : '<div class="empty-state">עוד לא צולם דף.<br>לחץ ״צלם דף״ כדי לפתוח את המצלמה.</div>'}</main>
     <footer class="dock"><button class="btn" data-act="shots-gal" aria-label="הוסף מהגלריה">${ic("image")}</button>
       ${n ? `<button class="btn" data-act="cam-done">ללמוד</button>` : ""}
@@ -1347,14 +1361,14 @@ function nameSheet(title, value, btn, onOk) {
   });
 }
 function moveSheet(kind, id) {
-  const cur = kind === "folder" ? db.folders[id].parentId : db.pages[id].folderId;
+  const cur = kind === "folder" ? db.folders[id].parentId : kind === "shots" ? S.cam.folder : db.pages[id].folderId;
   const rows = [];
   (function walk(fid, depth) {
     const f = db.folders[fid], bad = kind === "folder" && isUnder(fid, id);
     rows.push(`<button data-act="move-to" data-kind="${kind}" data-id="${id}" data-to="${fid}" ${bad || fid === cur ? "disabled" : ""} style="padding-inline-start:${8 + depth * 22}px">${ic("folder")}<span>${esc(f.name)}</span>${fid === cur ? '<span class="cur">כאן עכשיו</span>' : ""}</button>`);
     if (!(kind === "folder" && fid === id)) kids(fid).forEach(k => walk(k.id, depth + 1));
   })("root", 0);
-  openSheet(`<h2>להעביר לאן?</h2><div class="tree">${rows.join("")}</div>`);
+  openSheet(`<h2>${kind === "shots" ? "לאיזו תיקייה לשמור את הדפים?" : "להעביר לאן?"}</h2><div class="tree">${rows.join("")}</div>`);
 }
 function askSheet(pageId, att) {
   S.pendingAsk = { pageId, att };
@@ -1410,6 +1424,7 @@ const A = {
     go({ name: "shots" }); $("#camIn").click();
   },
   "shots-cam": () => $("#camIn").click(),
+  "shots-folder": () => moveSheet("shots", "shots"),
   "shots-transcribe": () => { S.cam?.shots.forEach(id => { if (db.pages[id]?.status === "new") queueTranscribe(id); }); renderShots(); },
   rotate: el => { closeSheet(); rotatePage(el.dataset.id, +el.dataset.dir); },
   "export-prompts": () => exportPrompts(),
@@ -1519,6 +1534,12 @@ const A = {
   move: el => moveSheet(el.dataset.kind, el.dataset.id),
   "move-to": el => {
     const { kind, id, to } = el.dataset;
+    if (kind === "shots") { // change where the photos go; pages already taken move along
+      const c = S.cam; if (!c) return closeSheet();
+      c.folder = to; c.kind = guessKind(to);
+      c.shots.forEach(pid => { const p = db.pages[pid]; if (p) { p.folderId = to; p.pos = pagesIn(to).length + 1; } });
+      save(); closeSheet(); render(); return toast(`הדפים יישמרו ב״${db.folders[to].name}״`);
+    }
     if (kind === "folder") { db.folders[id].parentId = to; db.folders[id].pos = kids(to).length + 1; }
     else { db.pages[id].folderId = to; db.pages[id].pos = pagesIn(to).length + 1; }
     save(); closeSheet(); render(); toast(`הועבר אל ״${db.folders[to].name}״`);
@@ -1585,6 +1606,7 @@ document.addEventListener("click", e => {
   Object.values(db.messages).flat().forEach(m => { if (m.pending) { m.pending = false; if (!m.content) m.error = "התשובה נקטעה."; } });
   Object.values(db.pages).forEach(p => { if (p.status === "transcribing") { p.status = "error"; p.error = "התמלול נקטע."; p.phase = null; } });
   try { navigator.storage?.persist?.(); } catch {} // ask the browser not to evict the local data
+  gcImages();
   render(); try { history.replaceState({ v: S.view }, ""); } catch {}
   for (const p of Object.values(db.pages)) if (!p.imageKey.startsWith("gen:")) { const b = await kvGet(p.imageKey); if (b) urls[p.imageKey] = URL.createObjectURL(b); }
   for (const n of [0, 1, 2]) { for (const k of KINDS) GEN[genKey(k, n)] = await genPage(k, n); if (S.view.name !== "camera") render(); }
