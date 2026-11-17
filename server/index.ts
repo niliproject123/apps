@@ -5,7 +5,24 @@ import fs from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 
-const env = process.env;
+// Railway variables like "limud-chat" contain a hyphen; `sh` (used by `npm start`) silently drops such names.
+// Recover them from the environment of the parent processes (PID 1 still has the original set).
+function fullEnv(): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {};
+  try {
+    for (let pid = process.ppid, n = 0; pid > 0 && n < 8; n++) {
+      for (const kv of fs.readFileSync(`/proc/${pid}/environ`, "utf8").split("\0")) {
+        const i = kv.indexOf("="); if (i > 0 && !(kv.slice(0, i) in out)) out[kv.slice(0, i)] = kv.slice(i + 1);
+      }
+      pid = Number(fs.readFileSync(`/proc/${pid}/stat`, "utf8").replace(/^.*\)\s+\S+\s+/, "").split(" ")[0]);
+    }
+    for (const kv of fs.readFileSync("/proc/1/environ", "utf8").split("\0")) {
+      const i = kv.indexOf("="); if (i > 0 && !(kv.slice(0, i) in out)) out[kv.slice(0, i)] = kv.slice(i + 1);
+    }
+  } catch { /* not Linux, or not readable */ }
+  return { ...out, ...process.env };
+}
+const env = fullEnv();
 const PORT = Number(env.PORT || 8080);
 const MODEL = env.CLAUDE_MODEL || "claude-opus-5-5";
 const RATE_PER_HOUR = Number(env.RATE_PER_HOUR || 150); // per IP, protects the key since there is no login
@@ -14,10 +31,17 @@ const MAX_IMAGES = 4;
 
 type Kind = "transcribe" | "chat";
 type Effort = "low" | "medium" | "high";
-const keyOf: Record<Kind, string> = {
-  transcribe: env["limud-transcript"] || env.ANTHROPIC_API_KEY || "",
-  chat: env["limud-chat"] || env.ANTHROPIC_API_KEY || "",
+// Key names are matched loosely (limud-transcript, LIMUD_TRANSCRIPT, …); each purpose falls back to the other key, then ANTHROPIC_API_KEY.
+const norm = (k: string) => k.toLowerCase().replace(/[^a-z0-9]/g, "");
+const pick = (...names: string[]) => {
+  const want = names.map(norm);
+  for (const w of want) for (const [k, v] of Object.entries(env)) if (norm(k) === w && v?.trim()) return v.trim();
+  return "";
 };
+const general = pick("ANTHROPIC_API_KEY", "CLAUDE_API_KEY", "limud", "limud-key");
+const tKey = pick("limud-transcript", "limud-transcription", "limud-transcribe");
+const cKey = pick("limud-chat");
+const keyOf: Record<Kind, string> = { transcribe: tKey || general || cKey, chat: cKey || general || tKey };
 const effortOf: Record<Kind, Effort> = {
   transcribe: (env.TRANSCRIBE_EFFORT as Effort) || "medium",
   chat: (env.CHAT_EFFORT as Effort) || "medium",
@@ -82,7 +106,7 @@ function buildMessages(body: unknown): { kind: Kind; messages: Anthropic.Beta.Me
 
 function errorCode(e: unknown): string {
   if (e instanceof Anthropic.RateLimitError) return "rate_limited";
-  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return "ai_off";
+  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return "bad_key";
   if (e instanceof Anthropic.BadRequestError) return /too large|too long|exceed/i.test(e.message) ? "prompt_too_large" : /image/i.test(e.message) ? "image_rejected" : "failed";
   if (e instanceof Anthropic.APIUserAbortError) return "cancelled";
   return "failed";
@@ -126,7 +150,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   try {
     if (url.pathname === "/api/health") return json(res, 200, { ok: true });
-    if (url.pathname === "/api/ai" && req.method === "GET") return json(res, 200, { on: !!(clients.chat && clients.transcribe), maxImages: MAX_IMAGES });
+    if (url.pathname === "/api/ai" && req.method === "GET") return json(res, 200, { on: !!(clients.chat && clients.transcribe), maxImages: MAX_IMAGES, reason: clients.chat ? undefined : "no_key" });
     if (url.pathname === "/api/ai" && req.method === "POST") return await ai(req, res);
     if (url.pathname.startsWith("/api/")) return json(res, 404, { error: "not_found" });
     if (req.method !== "GET" && req.method !== "HEAD") return json(res, 405, { error: "method" });
@@ -139,4 +163,5 @@ const server = http.createServer(async (req, res) => {
 });
 server.requestTimeout = 0; // long transcriptions stream for minutes
 server.listen(PORT, "0.0.0.0", () =>
-  console.log(`book-study on :${PORT} · model=${MODEL} · transcribeKey=${keyOf.transcribe ? "ok" : "MISSING"} · chatKey=${keyOf.chat ? "ok" : "MISSING"}`));
+  console.log(`book-study on :${PORT} · model=${MODEL} · transcribeKey=${keyOf.transcribe ? "ok" : "MISSING"} · chatKey=${keyOf.chat ? "ok" : "MISSING"}` +
+    ` · key-like variables seen: ${Object.keys(env).filter(k => /limud|anthropic_api|api_?key/i.test(k)).join(", ") || "none"}`));

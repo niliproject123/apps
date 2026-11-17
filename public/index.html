@@ -552,11 +552,11 @@ function uniqueTitle(t, fid, selfId) { let n = 1, out = t; while (pagesIn(fid).s
 const count = (n, one, many) => n === 1 ? one : `${n} ${many}`;
 
 /* ---------- Claude: inside claude.ai (sample capability) → the app's own server (/api/ai) → demo ---------- */
-let sampleP = null, limitsP = null;
+let sampleP = null, limitsP = null, AI_STATUS = "";
 async function getSample() {
   if (!db.settings.realAI) return null;
   if (!sampleP) sampleP = (async () => {
-    try { const s = window.claude?.use ? await window.claude.use("sample") : null; if (s) return s; } catch {}
+    try { const s = window.claude?.use ? await window.claude.use("sample") : null; if (s) { AI_STATUS = "account"; return s; } } catch {}
     return serverAI();
   })();
   return sampleP;
@@ -564,7 +564,7 @@ async function getSample() {
 async function serverAI() {
   try {
     const r = await fetch("/api/ai", { cache: "no-store" }); if (!r.ok) return null;
-    const st = await r.json(); if (!st?.on) return null;
+    const st = await r.json(); AI_STATUS = st?.on ? "server" : st?.reason === "no_key" ? "no_key" : AI_STATUS; if (!st?.on) return null;
     const f = (input, opts) => callServer(input, opts);
     f.server = true; f.limits = async () => ({ images: { maxCount: st.maxImages || 4 } });
     return f;
@@ -600,7 +600,10 @@ async function getLimits() {
   if (!limitsP) limitsP = s.limits().catch(() => null);
   return limitsP;
 }
-const NO_AI = new Set(["not_granted", "sampling_disabled", "capability_disabled", "session_expired", "images_unavailable", "ai_off"]);
+const NO_AI = new Set(["not_granted", "sampling_disabled", "capability_disabled", "session_expired", "images_unavailable", "ai_off", "bad_key"]);
+const KEY_ISSUE = { no_key: "חסר מפתח Claude בשרת", bad_key: "מפתח Claude בשרת לא תקף או פג תוקף" };
+const keyIssue = () => (db.settings.realAI && KEY_ISSUE[AI_STATUS]) || "";
+const noteAI = e => { if (KEY_ISSUE[e?.code]) AI_STATUS = e.code; };
 const ERR = {
   offline: "אין חיבור לשרת. בדוק את האינטרנט ונסה שוב.",
   bad_request: "הבקשה לא תקינה.",
@@ -777,7 +780,7 @@ async function answer(chatId) {
       try { const { text } = await s(turns, opts); a.content = text; }
       catch (e) {
         if (!NO_AI.has(e?.code)) throw e;
-        a.demo = true; a.content = "";
+        noteAI(e); a.demo = true; a.content = "";
         await fakeStream(mockAnswer(page, msgs.slice(0, -1)), onText, ctl.signal);
       }
     }
@@ -825,7 +828,7 @@ async function transcribe(id) {
     const { text } = await s(prompt, s.server ? { ...o, kind: "transcribe" } : o);
     p.transcript = text; p.status = "ready";
   } catch (e) {
-    if (NO_AI.has(e?.code)) return mockTranscribe(p);
+    if (NO_AI.has(e?.code)) { noteAI(e); return mockTranscribe(p); }
     p.status = "error"; p.error = errCopy(e?.code); if (e?.text) p.transcript = e.text;
   }
   save(); livePage(id);
@@ -895,16 +898,27 @@ $("#galIn").onchange = e => { const f = [...e.target.files]; e.target.value = ""
 
 /* ---------- rendering ---------- */
 const screen = $("#screen");
-function go(v) { S.view = v; closeSheet(); render(); }
+/* in-app history: the phone's back button/gesture moves back between screens instead of leaving the app */
+const sameScreen = (a, b) => a && b && a.name === b.name && a.id === b.id;
+function go(v, replace) {
+  const prev = S.view; S.view = v; closeSheet(); render();
+  try { (replace || sameScreen(prev, S.view) ? history.replaceState : history.pushState).call(history, { v: S.view }, ""); } catch {}
+}
+addEventListener("popstate", e => {
+  if (!$("#sheetWrap").hidden) { closeSheet(); try { history.pushState({ v: S.view }, ""); } catch {} return; } // back closes an open sheet first
+  const v = e.state?.v; if (!v) return;
+  S.view = v; S.editing = null; render();
+  try { history.replaceState({ v: S.view }, ""); } catch {}
+});
 function render() {
   const v = S.view;
   if (v.name === "folder" && !db.folders[v.id]) v.id = "root";
-  if (v.name === "page" && !db.pages[v.id]) return go({ name: "folder", id: "root" });
-  if (v.name === "chat" && !db.chats[v.id]) return go({ name: "folder", id: "root" });
+  if (v.name === "page" && !db.pages[v.id]) return go({ name: "folder", id: "root" }, true);
+  if (v.name === "chat" && !db.chats[v.id]) return go({ name: "folder", id: "root" }, true);
   if (v.name === "folder") renderFolder(v.id);
   else if (v.name === "page") renderPage(v.id, v.tab || "image");
-  else if (v.name === "camera") { if (!S.cam) return go({ name: "folder", id: "root" }); renderCamera(); }
-  else if (v.name === "shots") { if (!S.cam) return go({ name: "folder", id: "root" }); renderShots(); }
+  else if (v.name === "camera") { if (!S.cam) return go({ name: "folder", id: "root" }, true); renderCamera(); }
+  else if (v.name === "shots") { if (!S.cam) return go({ name: "folder", id: "root" }, true); renderShots(); }
   else renderChat(v.id);
 }
 
@@ -919,7 +933,7 @@ function renderFolder(id) {
   S.uploadTo = id;
   let h = root
     ? `<header class="bar"><h1 class="brand">הלימוד שלי</h1><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`
-    : `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${f.parentId}" aria-label="חזרה">${ic("back")}</button><h1>${esc(f.name)}</h1><button class="icon-btn" data-act="folder-menu" data-id="${id}" aria-label="אפשרויות לתיקייה">${ic("more")}</button></header>
+    : `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${f.parentId}" aria-label="חזרה">${ic("back")}</button><h1>${esc(f.name)}</h1><button class="icon-btn" data-act="folder-menu" data-id="${id}" aria-label="אפשרויות לתיקייה">${ic("more")}</button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>
        <nav class="crumbs" aria-label="מיקום">${path(id).map((x, i, a) => i === a.length - 1 ? `<span class="here">${esc(x.name)}</span>` : `<button data-act="open-folder" data-id="${x.id}">${esc(x.name)}</button><span>›</span>`).join("")}</nav>`;
   h += `<main class="scroll">`;
   if (root) {
@@ -979,7 +993,7 @@ function renderPage(id, tab) {
   db.lastPageId = id; S.uploadTo = p.folderId; save();
   const nChats = chatsOf(id).length, ps = pagesIn(p.folderId), idx = ps.indexOf(p);
   const strip = !S.stripOpen ? "" : `<nav class="strip" aria-label="הדפים בתיקייה">${ps.map((q, i) => `<button class="sth${q.id === id ? " on" : ""}" data-act="open-page" data-keep-tab="1" data-id="${q.id}" aria-label="${esc(q.title)}"><img src="${imgURL(q)}" alt="" loading="lazy"><span>${i + 1}</span></button>`).join("")}<button class="sth add" data-act="camera" aria-label="צלם עוד דפים לתיקייה">${ic("camera")}</button></nav>`;
-  let h = `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${p.folderId}" aria-label="חזרה לתיקייה">${ic("back")}</button><h1>${esc(p.title)}</h1><button class="cnt" data-act="toggle-strip" aria-pressed="${!!S.stripOpen}" aria-label="הצג את כל הדפים">${ic("pages")}<span>${idx + 1} מתוך ${ps.length}</span></button><button class="icon-btn" data-act="page-menu" data-id="${id}" aria-label="אפשרויות לדף">${ic("more")}</button></header>`;
+  let h = `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${p.folderId}" aria-label="חזרה לתיקייה">${ic("back")}</button><h1>${esc(p.title)}</h1><button class="cnt" data-act="toggle-strip" aria-pressed="${!!S.stripOpen}" aria-label="הצג את כל הדפים">${ic("pages")}<span>${idx + 1} מתוך ${ps.length}</span></button><button class="icon-btn" data-act="page-menu" data-id="${id}" aria-label="אפשרויות לדף">${ic("more")}</button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`;
   if (S.attach) h += `<div class="banner"><span>סמן קטע בדף כדי להוסיף אותו לשיחה</span><button data-act="cancel-attach">ביטול</button></div>`;
   h += `<div class="tabs" role="tablist">
     <button role="tab" aria-selected="${tab === "image"}" data-act="tab" data-tab="image">תמונה</button>
@@ -1029,7 +1043,7 @@ function goPage(d) {
 }
 function docInner(p) {
   if (S.editing === p.id) return `<textarea class="field edit" id="editArea" aria-label="עריכת התמלול">${esc(p.transcript)}</textarea><div class="row-end" style="margin-top:10px"><button class="btn small" data-act="cancel-edit">ביטול</button><button class="btn small primary" style="flex:none" data-act="save-edit" data-id="${p.id}">שמור</button></div>`;
-  const meta = p.status === "transcribing" ? `מתמלל…${p.progress ? " " + p.progress + "%" : ""}` : `תומלל ע״י ${MODEL[db.settings.transcribe]}${p.demo ? " (מדומה)" : ""}`;
+  const meta = p.status === "transcribing" ? `מתמלל…${p.progress ? " " + p.progress + "%" : ""}` : `תומלל ע״י ${MODEL[db.settings.transcribe]}${p.demo ? (keyIssue() ? ` (מדומה: ${keyIssue()})` : " (מדומה)") : ""}`;
   return `<div class="tools-row"><span class="meta">${meta} · סמן טקסט כדי לשאול</span>${p.status === "ready" ? `<button class="btn small" data-act="edit-text" data-id="${p.id}">${ic("pencil")}ערוך</button>` : ""}</div>
     ${p.status === "error" ? `<div class="errbox"><span>${esc(p.error)}</span><button class="btn small" data-act="retranscribe" data-id="${p.id}">נסה שוב</button></div>` : ""}
     <div class="transcript" id="transcript">${p.transcript ? md(p.transcript) : ""}${p.status === "transcribing" ? '<span class="caret"></span>' : ""}</div>`;
@@ -1165,13 +1179,13 @@ function bubble(chatId, m, i) {
   let foot = "";
   if (m.pending) foot = `<div class="foot"><button data-act="stop" data-id="${chatId}">${ic("stop")}עצור</button></div>`;
   else if (m.error) foot = `<div class="foot"><span class="e">${esc(m.error)}</span><button data-act="retry" data-id="${chatId}">${ic("refresh")}נסה שוב</button></div>`;
-  else if (m.demo) foot = `<div class="foot">תשובה מדומה</div>`;
+  else if (m.demo) foot = `<div class="foot">${keyIssue() ? "תשובה מדומה: " + keyIssue() : "תשובה מדומה"}</div>`;
   return `<div class="msg ai" data-i="${i}">${body}${foot}</div>`;
 }
 function renderChat(id) {
   const c = db.chats[id], msgs = db.messages[id] || [], d = S.drafts[id] || {};
   const prov = (db.settings.ask === "chatgpt" ? "ChatGPT" : "Claude") + (db.settings.realAI ? (db.settings.ask === "chatgpt" ? " · בפועל Claude" : "") : " · מדומה");
-  screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="back-to-page" data-id="${c.pageId}" aria-label="חזרה לדף">${ic("back")}</button><h1>${esc(c.title)}</h1><span class="model-chip">${prov}</span></header>
+  screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="back-to-page" data-id="${c.pageId}" aria-label="חזרה לדף">${ic("back")}</button><h1>${esc(c.title)}</h1><span class="model-chip">${prov}</span><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>
     <main class="scroll msgs" id="msgs">${msgs.map((m, i) => bubble(id, m, i)).join("")}</main>
     <form class="composer" id="composer">
       ${d.crop ? `<div class="att"><img src="${d.crop}" alt="קטע מצורף"><span style="flex:1">קטע מהדף מצורף</span><button type="button" class="icon-btn" data-act="drop-att" data-id="${id}" aria-label="הסר קטע">${ic("x")}</button></div>` : ""}
@@ -1219,7 +1233,7 @@ function renderCamera() {
 function renderShots() {
   const c = S.cam, ps = c.shots.map(id => db.pages[id]).filter(Boolean), n = ps.length, f = db.folders[c.folder] || db.folders.root;
   const busy = c.adding ? Array.from({ length: c.adding }, () => '<div class="card"><div class="thumb"></div><div class="m"><span class="badge busy">שומר…</span></div></div>').join("") : "";
-  screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="cam-done" aria-label="סיום">${ic("x")}</button><h1>${n ? (n === 1 ? "דף אחד צולם" : n + " דפים צולמו") : "צילום דפים"}</h1></header>
+  screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="cam-done" aria-label="סיום">${ic("x")}</button><h1>${n ? (n === 1 ? "דף אחד צולם" : n + " דפים צולמו") : "צילום דפים"}</h1><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>
     <main class="scroll"><p style="margin:0;color:var(--muted);font-size:15px">נשמר בתיקייה ״${esc(f.name)}״. התמלול רץ ברקע: אפשר לצלם עוד, או לפתוח דף וללמוד כבר עכשיו.</p>
     ${n || busy ? `<div class="grid">${ps.map((p, i) => `<div class="card"><button data-act="open-page" data-id="${p.id}" style="display:flex;flex-direction:column;gap:6px;text-align:start">
       <div class="thumb">${imgURL(p) ? `<img src="${imgURL(p)}" alt="">` : ""}</div><div class="t">${i + 1}. ${esc(p.title)}</div><div class="m">${pageBadge(p)}</div></button></div>`).join("")}${busy}</div>`
@@ -1279,7 +1293,7 @@ function settingsSheet() {
   const real = !!db.settings.realAI;
   openSheet(`<h2>הגדרות</h2>
     <div><div class="sec-label">מקור התשובות והתמלול</div><div class="opt"><button data-act="set-real" data-v="0" aria-pressed="${!real}">מדומה</button><button data-act="set-real" data-v="1" aria-pressed="${real}">Claude אמיתי</button></div>
-    <p class="hint" style="margin-top:8px">${real ? (window.claude ? "שאלות ותמלולים נשלחים ל-Claude דרך החשבון שלך. בפעם הראשונה תתבקש לאשר." : "שאלות ותמלולים נשלחים ל-Claude דרך השרת של האפליקציה. אם Claude לא זמין, יוצגו תשובות מדומות.") : "הכול עובד בלי חיבור: תמלולים ותשובות מוכנים מראש, לפי סוג הדף והכפתור שלחצת."}</p></div>
+    <p class="hint" style="margin-top:8px">${real ? (keyIssue() ? `<b style="color:var(--danger)">Claude לא מחובר: ${keyIssue()} (משתנה limud-transcript / limud-chat ב-Railway). בינתיים מוצגות תשובות מדומות.</b>` : window.claude ? "שאלות ותמלולים נשלחים ל-Claude דרך החשבון שלך. בפעם הראשונה תתבקש לאשר." : "שאלות ותמלולים נשלחים ל-Claude דרך השרת של האפליקציה. אם Claude לא זמין, יוצגו תשובות מדומות.") : "הכול עובד בלי חיבור: תמלולים ותשובות מוכנים מראש, לפי סוג הדף והכפתור שלחצת."}</p></div>
     <div><div class="sec-label">מודל לתמלול</div>${seg("transcribe")}</div><div><div class="sec-label">מודל לשאלות</div>${seg("ask")}</div>
     <p class="hint">כל הדפים, ההערות והשיחות נשמרים רק בטלפון הזה, בדפדפן. מחיקת נתוני האתר מוחקת אותם.</p>
     <button class="btn" data-act="fail-next" ${real ? "hidden" : ""}>${ic("x")}${db.settings.failNext ? "הבקשה הבאה תיכשל" : "הדמה תקלה בבקשה הבאה"}</button>
@@ -1302,7 +1316,7 @@ const A = {
   "open-chat": el => go({ name: "chat", id: el.dataset.id }),
   "back-to-page": el => go({ name: "page", id: el.dataset.id, tab: "chats" }),
   tab: el => { S.editing = null; go({ ...S.view, tab: el.dataset.tab }); },
-  settings: () => settingsSheet(),
+  settings: async () => { settingsSheet(); await getSample(); if (!$("#sheetWrap").hidden && $("[data-act=set-real]")) settingsSheet(); },
   camera: () => {
     startShots();
     if (!db.settings.realAI) return go({ name: "camera" }); // demo: simulated camera with sample pages
@@ -1446,7 +1460,7 @@ document.addEventListener("click", e => {
   Object.values(db.messages).flat().forEach(m => { if (m.pending) { m.pending = false; if (!m.content) m.error = "התשובה נקטעה."; } });
   Object.values(db.pages).forEach(p => { if (p.status === "transcribing") { p.status = "error"; p.error = "התמלול נקטע."; p.phase = null; } });
   try { navigator.storage?.persist?.(); } catch {} // ask the browser not to evict the local data
-  render();
+  render(); try { history.replaceState({ v: S.view }, ""); } catch {}
   for (const p of Object.values(db.pages)) if (!p.imageKey.startsWith("gen:")) { const b = await kvGet(p.imageKey); if (b) urls[p.imageKey] = URL.createObjectURL(b); }
   for (const n of [0, 1, 2]) { for (const k of KINDS) GEN[genKey(k, n)] = await genPage(k, n); if (S.view.name !== "camera") render(); }
 })();
