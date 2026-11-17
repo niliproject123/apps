@@ -221,7 +221,7 @@ textarea.edit{font-family:var(--f-text);font-size:18px;line-height:1.7;min-heigh
 .reader{position:absolute;inset:0}
 .reader > .vwrap{position:absolute;inset:0}
 .reader > main.scroll{position:absolute;inset:0;padding-top:calc(var(--top-h,124px) + 8px)}
-.glass,.upq .uptitle,.upq .upbtn,.upq .uphead .icon-btn,.ovl-top .icon-btn,.ovl-top .cnt,.ovl-top h1,.ovl-top .tabs,.ovl-top .banner,.ovl-bot .mark-btn,.ovl-bot .round,.ovl-bot .strip,.rtoggle{background:color-mix(in srgb,var(--surface) 76%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);box-shadow:0 2px 12px rgba(0,0,0,.14)}
+.glass,.orient .upbtn,.ovl-top .icon-btn,.ovl-top .cnt,.ovl-top h1,.ovl-top .tabs,.ovl-top .banner,.ovl-bot .mark-btn,.ovl-bot .round,.ovl-bot .strip,.rtoggle{background:color-mix(in srgb,var(--surface) 76%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);box-shadow:0 2px 12px rgba(0,0,0,.14)}
 .ovl-bot .mark-btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .ovl-top{position:absolute;top:0;inset-inline:0;z-index:6;display:flex;flex-direction:column;gap:8px;padding:8px max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px));pointer-events:none}
 .ovl-top > *,.ovl-bot > *{pointer-events:auto}
@@ -237,27 +237,20 @@ textarea.edit{font-family:var(--f-text);font-size:18px;line-height:1.7;min-heigh
 .ovl-bot .tools{position:static}
 .ovl-bot .askbar{position:static;margin-inline:12px}
 .ovl-bot .strip{margin-inline:10px;border-radius:14px;padding:8px}
-/* "where is the top?": asked once for each user photo, over the page screen */
-.upq{position:absolute;inset:0;z-index:15;background:var(--bg);display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px max(10px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));touch-action:none;overscroll-behavior:contain}
-.upq .uphead{align-self:stretch;display:flex;align-items:center;gap:8px}
-.upq .uphead .icon-btn{border-radius:12px}
-.upq .uptitle{flex:1;text-align:center;border-radius:14px;padding:8px 12px;margin-inline-end:52px}
-.upq .uptitle b{display:block;font-size:17px;line-height:1.3}
-.upq .uptitle span{display:block;font-size:14px;color:var(--muted);margin-top:2px}
-.upq .upstage{flex:1;align-self:stretch;min-height:0;position:relative;margin:40px 42px;container-type:size;display:grid;place-items:center}
-.upq .upfit{position:relative;width:min(100cqw,100cqh * var(--ar));aspect-ratio:var(--ar);transition:transform .45s cubic-bezier(.3,.7,.3,1)}
-.upq .upfit img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:6px;box-shadow:var(--shadow);background:var(--surface2)}
-.upq .upbtn{position:absolute;width:72px;min-height:64px;padding:6px 4px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:14px;font-weight:700;color:var(--ink);transform:translate(-50%,-50%)}
-.upq .upbtn:active{background:color-mix(in srgb,var(--accent-soft) 88%,transparent)}
-.upq .upbtn svg{width:26px;height:26px;color:var(--accent)}
-.upq .upbtn[data-edge="top"]{left:50%;top:0}
-.upq .upbtn[data-edge="bottom"]{left:50%;top:100%}
-.upq .upbtn[data-edge="left"]{left:0;top:50%}
-.upq .upbtn[data-edge="right"]{left:100%;top:50%}
-.upq .upbtn[data-edge="right"] svg{transform:rotate(90deg)}
-.upq .upbtn[data-edge="bottom"] svg{transform:rotate(180deg)}
-.upq .upbtn[data-edge="left"] svg{transform:rotate(-90deg)}
-.upq.turning .upbtn{opacity:0;pointer-events:none;transition:opacity .15s}
+/* "where is the top?": a sheet with the marked piece and a button on each edge */
+.orient{display:grid;place-items:center;padding:36px 44px}
+.orient .upfit{position:relative;display:grid;place-items:center;min-width:110px;min-height:110px}
+.orient .upfit img{display:block;max-width:100%;max-height:42vh;border-radius:6px;box-shadow:var(--shadow);background:#fff}
+.orient .upbtn{position:absolute;width:64px;min-height:56px;padding:4px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:700;color:var(--ink);transform:translate(-50%,-50%)}
+.orient .upbtn:active{background:color-mix(in srgb,var(--accent-soft) 88%,transparent)}
+.orient .upbtn svg{width:24px;height:24px;color:var(--accent)}
+.orient .upbtn[data-edge="top"]{left:50%;top:0}
+.orient .upbtn[data-edge="bottom"]{left:50%;top:100%}
+.orient .upbtn[data-edge="left"]{left:0;top:50%}
+.orient .upbtn[data-edge="right"]{left:100%;top:50%}
+.orient .upbtn[data-edge="right"] svg{transform:rotate(90deg)}
+.orient .upbtn[data-edge="bottom"] svg{transform:rotate(180deg)}
+.orient .upbtn[data-edge="left"] svg{transform:rotate(-90deg)}
 .rtoggle{position:absolute;top:8px;inset-inline-end:max(10px,env(safe-area-inset-left,0px));z-index:7;width:44px;height:44px;border-radius:12px;display:grid;place-items:center}
 #app.bare .ovl-top > :not(.float-top),#app.bare .ovl-bot > :not(.askbar){display:none}
 #app.bare .rtoggle{opacity:.7}
@@ -1050,31 +1043,32 @@ async function rotatePage(id, q) {
   turningPages.delete(id); if (S.view.name === "page" && S.view.id === id) render();
   return ok;
 }
-/* phones often save book photos sideways and we can't tell reliably: the first time a user photo is opened, ask where its top is */
-const needsUp = p => !!p && p.kind === "upload" && !p.upright && !p.imageKey.startsWith("gen:");
+/* a vertical mark means the photo is probably sideways: before asking, show where-is-the-top once; the answer turns the photo for good */
 const UP_EDGES = [["top", 0, "החלק העליון כבר למעלה"], ["right", -1, "הצד הימני הוא למעלה"], ["bottom", 2, "הצד התחתון הוא למעלה"], ["left", 1, "הצד השמאלי הוא למעלה"]];
-function upPrompt(p) {
-  const t = S.upTurn?.id === p.id ? S.upTurn : null;
-  return `<div class="upq${t ? " turning" : ""}" role="dialog" aria-modal="true" aria-labelledby="upTitle">
-    <div class="uphead"><button class="icon-btn" data-act="open-folder" data-id="${p.folderId}" aria-label="חזרה לתיקייה">${ic("back")}</button>
-      <div class="uptitle"><b id="upTitle">איפה החלק העליון של הדף?</b><span>הקש על הצד שבו מתחיל הדף</span></div></div>
-    <div class="upstage"><div class="upfit" style="--ar:${p.w}/${p.h}">
-      <img ${pic(p, true)} alt="צילום הדף" decoding="async">
-      ${UP_EDGES.map(([e, q, l]) => `<button class="upbtn" data-act="set-up" data-id="${p.id}" data-q="${q}" data-edge="${e}" aria-label="${l}">${ic("up")}<span>למעלה</span></button>`).join("")}
-    </div></div></div>`;
+function vertMark(p) {
+  const poly = S.vs[p?.id]?.poly; if (!poly || p.upright || p.imageKey.startsWith("gen:")) return false;
+  const xs = poly.map(q => q.x), ys = poly.map(q => q.y);
+  return Math.max(...ys) - Math.min(...ys) > 1.3 * (Math.max(...xs) - Math.min(...xs));
 }
-function upTurnLook(box, q) { // show the chosen turn right away while the photo is re-encoded
-  const st = box.parentElement, odd = q % 2 !== 0, k = odd ? Math.min(st.clientWidth / box.offsetHeight, st.clientHeight / box.offsetWidth, 1.6) : 1;
-  box.style.transform = `rotate(${q * 90}deg) scale(${k})`;
+async function upright(then) {
+  const p = db.pages[S.view.id];
+  if (!vertMark(p)) return then();
+  S.upNext = then;
+  const crop = await cropNow();
+  openSheet(`<div class="grip"></div><h2>איפה למעלה?</h2><p class="hint">הסימון לאורך, כנראה שהצילום שוכב. הקש על הצד שהוא למעלה; הדף יסתובב כך מעכשיו.</p>
+    <div class="orient"><div class="upfit"><img src="${crop}" alt="הקטע שסימנת">${UP_EDGES.map(([e, q, l]) => `<button class="upbtn" data-act="set-up" data-q="${q}" data-edge="${e}" aria-label="${l}">${ic("up")}<span>למעלה</span></button>`).join("")}</div></div>`);
 }
-async function setUpright(id, q) {
-  const p = db.pages[id]; if (!needsUp(p) || S.upTurn) return;
+async function setUp(q) {
+  const p = db.pages[S.view.id], then = S.upNext; S.upNext = null; closeSheet(); if (!p) return;
   p.upright = true; save();
-  if (!q) return render();
-  S.upTurn = { id, q, key: p.imageKey }; const box = screen.querySelector(".upq .upfit");
-  screen.querySelector(".upq")?.classList.add("turning"); if (box) upTurnLook(box, q);
-  await Promise.all([rotatePage(id, q), sleep(450)]);
-  S.upTurn = null; if (S.view.name === "page" && S.view.id === id) render();
+  q = ((q % 4) + 4) % 4;
+  if (q) { // turn the photo, and the mark with it
+    const poly = S.vs[p.id].poly, W = p.w, H = p.h;
+    const turn = { 1: a => ({ x: H - a.y, y: a.x }), 2: a => ({ x: W - a.x, y: H - a.y }), 3: a => ({ x: a.y, y: W - a.x }) }[q];
+    if (!await rotatePage(p.id, q)) return;
+    S.vs[p.id].poly = poly.map(turn); render();
+  }
+  then?.();
 }
 
 /* ---------- uploads ---------- */
@@ -1317,11 +1311,8 @@ function renderPage(id, tab) {
         : `<div class="empty-state">עוד אין שיחות על הדף הזה.<br>סמן קטע בתמונה או בטקסט ולחץ ״הקשר״.</div>`}
       <button class="btn" data-act="ask-more" data-src="none">${ic("plus")}שאלה כללית על הדף</button></main>${top}${tog}</div>`;
   }
-  const ask = needsUp(p) || S.upTurn?.id === id;
-  if (ask) h += upPrompt(p);
   screen.innerHTML = h;
   const pane = screen.querySelector(".pane"), ot = screen.querySelector(".ovl-top");
-  if (ask) { pane?.setAttribute("inert", ""); pane?.setAttribute("aria-hidden", "true"); const b = screen.querySelector(".upq .upfit"); if (S.upTurn?.id === id && S.upTurn.key === p.imageKey && b) { b.style.transition = "none"; upTurnLook(b, S.upTurn.q); } }
   if (ot && !S.bare) S.topH = ot.offsetHeight - (screen.querySelector("#topPill")?.offsetHeight || 0);
   pane?.style.setProperty("--top-h", (S.topH || 116) + "px");
   pane?.classList.toggle("has-ans", !!S.ans);
@@ -1675,7 +1666,7 @@ const A = {
   "shots-folder": () => moveSheet("shots", "shots"),
   "shots-transcribe": () => { S.cam?.shots.forEach(id => { if (db.pages[id]?.status === "new") queueTranscribe(id); }); renderShots(); },
   rotate: el => { closeSheet(); rotatePage(el.dataset.id, +el.dataset.dir); },
-  "set-up": el => setUpright(el.dataset.id, +el.dataset.q),
+  "set-up": el => setUp(+el.dataset.q),
   "export-prompts": () => exportPrompts(),
   "set-photo": el => { db.settings.photo = el.dataset.v; save(); settingsSheet(); },
   "set-auto": el => { db.settings.autoTranscribe = el.dataset.v === "1"; save(); settingsSheet(); },
@@ -1847,11 +1838,12 @@ const A = {
   "quick-ask": async el => {
     const c = chips()[+el.dataset.i], pid = S.view.id;
     if (el.dataset.src === "sel") { getSelection().removeAllRanges(); startChat(pid, c.q, { sel: S.lastSel }, c.label); }
-    else startChat(pid, c.q, { crop: await cropNow() }, c.label);
+    else upright(async () => startChat(pid, c.q, { crop: await cropNow() }, c.label));
   },
   "ask-more": async el => {
     const src = el.dataset.src, pid = S.view.id;
-    askSheet(pid, src === "sel" ? { sel: S.lastSel } : src === "crop" ? { crop: await cropNow() } : {});
+    if (src === "crop") return upright(async () => askSheet(pid, { crop: await cropNow() }));
+    askSheet(pid, src === "sel" ? { sel: S.lastSel } : {});
   },
   "sheet-chip": el => { const c = chips()[+el.dataset.i], { pageId, att } = S.pendingAsk; startChat(pageId, c.q, att, c.label); },
   "edit-text": el => { S.editing = el.dataset.id; $("#docBox").innerHTML = docInner(db.pages[el.dataset.id]); },
@@ -1861,7 +1853,7 @@ const A = {
   retry: el => { const ms = db.messages[el.dataset.id]; if (ms[ms.length - 1].role === "assistant") ms.pop(); answer(el.dataset.id); },
   "chat-mark": el => { const c = db.chats[el.dataset.id]; S.attach = { chatId: c.id }; (S.vs[c.pageId] ||= { mode: "draw", poly: null, s: 0 }).mode = "draw"; S.vs[c.pageId].poly = null; go({ name: "page", id: c.pageId, tab: "image" }); },
   "cancel-attach": () => { const id = S.attach.chatId; S.attach = null; go({ name: "chat", id }); },
-  "attach-crop": async () => { const id = S.attach.chatId, crop = await cropNow(); (S.drafts[id] ||= {}).crop = crop; S.attach = null; S.vs[S.view.id].poly = null; go({ name: "chat", id }); },
+  "attach-crop": () => upright(async () => { const id = S.attach.chatId, crop = await cropNow(); (S.drafts[id] ||= {}).crop = crop; S.attach = null; S.vs[S.view.id].poly = null; go({ name: "chat", id }); }),
   "drop-att": el => { S.drafts[el.dataset.id].crop = null; renderChat(el.dataset.id); },
   "set-model": el => { db.settings[el.dataset.k] = el.dataset.m; save(); settingsSheet(); },
   reset: el => {
