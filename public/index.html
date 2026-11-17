@@ -105,7 +105,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .pane{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
 .viewer{position:absolute;inset:0;overflow:hidden;touch-action:none;background:var(--surface2);direction:ltr}
-.stage{position:absolute;top:0;left:0;transform-origin:0 0;will-change:transform}
+.stage{position:absolute;top:0;left:0;transform-origin:0 0}
+.viewer.moving .stage{will-change:transform}
 .stage img{display:block;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none;box-shadow:0 2px 14px rgba(0,0,0,.18)}
 .stage svg{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .shade{fill:var(--shade)}
@@ -288,6 +289,8 @@ const ICONS = {
   trash: '<path d="M4 7h16M10 7V4.5h4V7M6.5 7l1 13h9l1-13"/>',
   move: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M14.5 13.5h-6m2.5-2.5l-2.5 2.5 2.5 2.5"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
+  rotate: '<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
+  rotateL: '<path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/>',
   stop: '<rect x="7" y="7" width="10" height="10" rx="1.5"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -623,12 +626,23 @@ const ERR = {
 };
 const errCopy = c => ERR[c] || "משהו השתבש. נסה שוב.";
 
+const CHAT_RULES = "אתה עוזר לימוד שעונה בעברית בלבד. המשתמש לומד מדף שצילם (לרוב גמרא או ספר תורני).\n" +
+  "כללים: ענה בעברית ברורה ופשוטה, קצר וממוקד (עד כ-180 מילים) אלא אם התבקש יותר. בלי הקדמות. השתמש ב**הדגשה** למונחים מרכזיים. כשאתה מביא מקור, ציין אותו במדויק; אם אינך בטוח, אמור זאת.";
+const transcribePrompt = n => `מצורפים ${n} חלקים חופפים של צילום דף אחד מספר בעברית, לפי הסדר מלמעלה למטה. החפיפה ביניהם קטנה: אל תכפיל שורות שמופיעות בשני חלקים.\n` +
+  "תמלל את כל הטקסט בדף במדויק, אות באות, בלי לתקן ובלי להוסיף ניקוד או הסברים. שמור על קיצורים וראשי תיבות כפי שהם.\n" +
+  "אל תשבור שורה בסוף כל שורה מודפסת: כתוב כל פסקה ברצף אחד, ושורה ריקה רק בין פסקאות או קטעים. מילה שנחתכה בסוף שורה – חבר אותה.\n" +
+  "אם זה דף גמרא: חלק לפי הקטעים, עם כותרת בשורה נפרדת בצורה \"## משנה\", \"## גמרא\", \"## רש״י\", \"## תוספות\" (וכן הלאה לפי מה שיש בדף). רש״י ותוספות כתובים בכתב רש״י; תמלל אותם באותיות רגילות.\n" +
+  "אם זה ספר אחר: כותרת ## לכל חלק ברור בדף, ופסקאות כמו במקור.\n" +
+  "מילה שאינה קריאה: כתוב [?]. החזר רק את התמלול.";
+
+/* every real call to Claude is kept (last 40, text only) so it can be exported as a file */
+async function logAI(entry) { try { const L = (await kvGet("log")) || []; L.push(entry); await kvSet("log", L.slice(-40)); } catch {} }
+const clipLog = t => (t && t.length > 30000 ? t.slice(0, 30000) + "\n…(קוצר)" : t || "");
 function contextFor(page) {
   const trail = path(page.folderId);
   const notes = trail.filter(f => f.notes).map(f => `• ${f.name}: ${f.notes}`);
   if (page.notes) notes.push(`• הדף עצמו: ${page.notes}`);
-  return "אתה עוזר לימוד שעונה בעברית בלבד. המשתמש לומד מדף שצילם (לרוב גמרא או ספר תורני).\n" +
-    "כללים: ענה בעברית ברורה ופשוטה, קצר וממוקד (עד כ-180 מילים) אלא אם התבקש יותר. בלי הקדמות. השתמש ב**הדגשה** למונחים מרכזיים. כשאתה מביא מקור, ציין אותו במדויק; אם אינך בטוח, אמור זאת.\n\n" +
+  return CHAT_RULES + "\n\n" +
     `מיקום הדף: ${trail.filter(f => f.id !== "root").map(f => f.name).join(" › ")} › ${page.title}\n` +
     (notes.length ? `רקע שהמשתמש כתב (מהכללי לפרטי):\n${notes.join("\n")}\n` : "") +
     (page.transcript ? `\nתמלול הדף (ייתכנו טעויות תמלול):\n<<<\n${page.transcript.slice(0, 60000)}\n>>>` : "");
@@ -781,8 +795,10 @@ async function answer(chatId) {
       });
       const opts = { cache: false, signal: ctl.signal, onText: ({ text }) => onText(text) };
       if (needImg) opts.images = [dataURLtoBlob(lastUser.crop)];
-      try { const { text } = await s(turns, opts); a.content = text; }
+      const entry = { at: Date.now(), kind: "שאלה", via: s.server ? "server" : "claude.ai", page: page.title, images: needImg ? 1 : 0, messages: turns.map(t => ({ role: t.role, content: clipLog(t.content) })) };
+      try { const { text } = await s(turns, opts); a.content = text; logAI({ ...entry, answer: clipLog(text) }); }
       catch (e) {
+        logAI({ ...entry, error: e?.code || "failed", answer: clipLog(e?.text) });
         if (!NO_AI.has(e?.code)) throw e;
         noteAI(e); a.demo = true; a.content = "";
         await fakeStream(mockAnswer(page, msgs.slice(0, -1)), onText, ctl.signal);
@@ -823,15 +839,13 @@ async function transcribe(id) {
     const blob = p.imageKey.startsWith("gen:") ? GEN[p.imageKey.slice(4)].blob : await kvGet(p.imageKey);
     const n = Math.max(1, Math.min(lim.images.maxCount || 1, p.h > p.w * 1.2 ? 3 : 2));
     const parts = await tiles(blob, n);
-    const prompt = `מצורפים ${parts.length} חלקים חופפים של צילום דף אחד מספר בעברית, לפי הסדר מלמעלה למטה. החפיפה ביניהם קטנה: אל תכפיל שורות שמופיעות בשני חלקים.\n` +
-      "תמלל את כל הטקסט בדף במדויק, אות באות, בלי לתקן ובלי להוסיף ניקוד או הסברים. שמור על קיצורים וראשי תיבות כפי שהם.\n" +
-      "אם זה דף גמרא: חלק לפי הקטעים, עם כותרת בשורה נפרדת בצורה \"## משנה\", \"## גמרא\", \"## רש״י\", \"## תוספות\" (וכן הלאה לפי מה שיש בדף). רש״י ותוספות כתובים בכתב רש״י; תמלל אותם באותיות רגילות.\n" +
-      "אם זה ספר אחר: כותרת ## לכל חלק ברור בדף, ופסקאות כמו במקור.\n" +
-      "מילה שאינה קריאה: כתוב [?]. החזר רק את התמלול.";
+    const prompt = transcribePrompt(parts.length);
     const o = { images: parts, onText: ({ text }) => { p.transcript = text; livePage(id, true); } };
+    const entry = { at: Date.now(), kind: "תמלול", via: s.server ? "server" : "claude.ai", page: p.title, images: parts.length, messages: [{ role: "user", content: prompt }] };
     const { text } = await s(prompt, s.server ? { ...o, kind: "transcribe" } : o);
-    p.transcript = text; p.status = "ready";
+    p.transcript = text; p.status = "ready"; logAI({ ...entry, answer: clipLog(text) });
   } catch (e) {
+    logAI({ at: Date.now(), kind: "תמלול", page: p.title, error: e?.code || "failed", messages: [] });
     if (NO_AI.has(e?.code)) { noteAI(e); return mockTranscribe(p); }
     p.status = "error"; p.error = errCopy(e?.code); if (e?.text) p.transcript = e.text;
   }
@@ -854,6 +868,45 @@ async function mockTranscribe(p) {
   p.transcript = full; p.status = "ready"; p.demo = true; p.phase = null; p.progress = 100;
   if (META[p.kind] && p.title === "דף חדש") p.title = uniqueTitle(titleOf(p.kind, p.n), p.folderId, p.id);
   save(); livePage(id);
+}
+
+async function saveFile(name, blob) {
+  try { const d = window.claude?.use ? await window.claude.use("downloads") : null; if (d) { await d.save({ filename: name, data: blob }); return true; } } catch (e) { if (e?.code && e.code !== "unavailable") { toast("הקובץ לא נשמר"); return false; } }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000); return true;
+}
+async function exportPrompts() {
+  const L = ((await kvGet("log")) || []).slice().reverse(), F = "~~~~";
+  const when = t => new Date(t).toLocaleString("he-IL");
+  const out = [`# לומד הדף · פרומפטים`, `נוצר: ${when(Date.now())} · מצב: ${db.settings.realAI ? "Claude אמיתי" : "מדומה"}${keyIssue() ? " (" + keyIssue() + ")" : ""}`, "",
+    "## תבנית התמלול", F, transcribePrompt(3), F, "",
+    "## הוראות לשאלות (נשלחות בתחילת כל שיחה, אחריהן מיקום הדף, תיאורי התיקיות והתמלול)", F, CHAT_RULES, F, "",
+    "## כפתורי השאלות", ...chips().map(c => `- **${c.label}**: ${c.q}`), "",
+    "## תיאורי תיקיות", ...Object.values(db.folders).filter(f => f.notes).map(f => `- **${f.name}**: ${f.notes}`), "",
+    `## הבקשות האחרונות ל-Claude (${L.length}, החדשה ראשונה)`];
+  for (const e of L) {
+    out.push("", `### ${when(e.at)} · ${e.kind} · ${e.page || ""}${e.via ? " · דרך " + e.via : ""}${e.error ? " · שגיאה: " + e.error : ""}`, `תמונות מצורפות: ${e.images || 0}`);
+    for (const m of e.messages || []) out.push(`**${m.role === "user" ? "נשלח" : "Claude (קודם)"}:**`, F, m.content, F);
+    if (e.answer) out.push("**תשובה:**", F, e.answer, F);
+  }
+  const name = `limud-prompts-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.md`;
+  if (await saveFile(name, new Blob([out.join("\n")], { type: "text/markdown" }))) toast("הקובץ נשמר. אפשר לשלוח אותו לי.");
+}
+
+/* ---------- rotate a page photo by 90° (the transcript stays) ---------- */
+async function rotatePage(id, dir) {
+  const p = db.pages[id]; if (!p || S.rotating) return; S.rotating = true;
+  try {
+    const blob = p.imageKey.startsWith("gen:") ? GEN[p.imageKey.slice(4)]?.blob : await kvGet(p.imageKey);
+    const img = await loadImg(URL.createObjectURL(blob));
+    const c = document.createElement("canvas"); c.width = img.naturalHeight; c.height = img.naturalWidth;
+    const g = c.getContext("2d"); g.translate(c.width / 2, c.height / 2); g.rotate(dir * Math.PI / 2); g.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+    const out = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+    const old = p.imageKey, key = "img-" + uid(); await kvSet(key, out); urls[key] = URL.createObjectURL(out);
+    p.imageKey = key; p.w = c.width; p.h = c.height; S.vs[id] = { mode: "move", poly: null, s: 0 }; save();
+    if (!old.startsWith("gen:")) { try { const d = await idb(); d.transaction("kv", "readwrite").objectStore("kv").delete(old); } catch {} }
+  } catch { toast("לא הצלחתי לסובב את התמונה"); }
+  S.rotating = false; if (S.view.name === "page" && S.view.id === id) render();
 }
 
 /* ---------- uploads ---------- */
@@ -882,18 +935,19 @@ async function addPhoto(file, folderId) {
   const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
   const key = "img-" + uid(); await kvSet(key, blob); urls[key] = URL.createObjectURL(blob);
   const siblings = pagesIn(folderId);
-  const p = { id: "p" + uid(), folderId, kind: "upload", title: `דף ${siblings.length + 1}`, notes: "", imageKey: key, w: c.width, h: c.height, status: "transcribing", transcript: "", createdAt: Date.now(), pos: siblings.length + 1 };
+  const p = { id: "p" + uid(), folderId, kind: "upload", title: `דף ${siblings.length + 1}`, notes: "", imageKey: key, w: c.width, h: c.height, status: "new", transcript: "", createdAt: Date.now(), pos: siblings.length + 1 };
   db.pages[p.id] = p; save();
   return p;
 }
 /* photos (camera or gallery) land in the "shots" tray: shoot the next page right away, or open any page and start learning */
+const autoT = () => !db.settings.realAI || !!db.settings.autoTranscribe; // real transcription costs money: only when asked, unless turned on in Settings
 function startShots() { const folder = S.uploadTo || "root"; S.cam = { folder, kind: guessKind(folder), shots: [] }; }
 async function addShots(files) {
   if (!S.cam) startShots();
   const c = S.cam; c.adding = (c.adding || 0) + files.length; go({ name: "shots" });
   for (const f of files) {
     const p = await addPhoto(f, c.folder); c.adding--;
-    if (p) { c.shots.push(p.id); queueTranscribe(p.id); }
+    if (p) { c.shots.push(p.id); if (autoT()) queueTranscribe(p.id); }
     if (S.view.name === "shots") renderShots();
   }
 }
@@ -927,6 +981,7 @@ function render() {
 }
 
 function pageBadge(p) {
+  if (p.status === "new") return '<span class="badge">לא תומלל</span>';
   if (p.status === "transcribing") return `<span class="badge busy">${p.phase === "upload" ? "מעלה…" : "מתמלל…"}</span>`;
   if (p.status === "error") return '<span class="badge err">התמלול נכשל</span>';
   const n = chatsOf(p.id).length;
@@ -972,6 +1027,19 @@ function renderFolder(id) {
   screen.innerHTML = h;
 }
 
+/* transcripts: join the printed line breaks into flowing paragraphs; headings and blank lines still break */
+function mdFlow(s) {
+  const out = []; let para = [];
+  const inl = x => x.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  const flush = () => { if (para.length) out.push(`<p>${inl(para.reduce((a, l) => (a.endsWith("-") ? a.slice(0, -1) + l : a ? a + " " + l : l), ""))}</p>`); para = []; };
+  for (const raw of esc(s).split("\n")) {
+    const l = raw.trim();
+    if (!l) flush();
+    else if (/^#{1,4} /.test(l)) { flush(); out.push(`<h4>${inl(l.replace(/^#+ /, ""))}</h4>`); }
+    else para.push(l);
+  }
+  flush(); return out.join("");
+}
 function md(s) {
   return esc(s).split(/\n{2,}/).map(b => {
     const lines = b.split("\n").filter(l => l.trim() !== "");
@@ -989,8 +1057,10 @@ function md(s) {
 function statusPill(p) {
   if (p.status === "transcribing") return `<span class="pill busy">${p.phase === "upload" ? "מעלה את התמונה" : "מתמלל"}${p.progress ? ` · ${p.progress}%` : "…"} · אפשר כבר לסמן</span>`;
   if (p.status === "error") return `<span class="pill">התמלול נכשל · <button data-act="retranscribe" data-id="${p.id}">נסה שוב</button></span>`;
+  if (p.status === "new") return `<span class="pill">הדף לא תומלל · <button data-act="retranscribe" data-id="${p.id}">תמלל</button></span>`;
   return "";
 }
+const dispK = p => Math.min(1, 2400 / Math.max(p.w, p.h));
 function renderPage(id, tab) {
   const p = db.pages[id], vs = (S.vs[id] ||= { mode: "move", poly: null, s: 0 });
   const fo = db.folders[p.folderId]; if (fo) { fo.lastPageId = id; fo.lastAt = Date.now(); }
@@ -1004,15 +1074,17 @@ function renderPage(id, tab) {
     <button role="tab" aria-selected="${tab === "text"}" data-act="tab" data-tab="text">טקסט</button>
     <button role="tab" aria-selected="${tab === "chats"}" data-act="tab" data-tab="chats">שיחות${nChats ? ` · ${nChats}` : ""}</button></div>`;
   if (tab === "image") {
-    h += `<div class="pane"><div class="vwrap"><div class="viewer" id="viewer"><div class="stage" id="stage" style="width:${p.w}px;height:${p.h}px">
-        <img id="pageImg" src="${imgURL(p)}" width="${p.w}" height="${p.h}" alt="צילום הדף">
-        <svg viewBox="0 0 ${p.w} ${p.h}" width="${p.w}" height="${p.h}"><path id="shade" class="shade" fill-rule="evenodd"/><path id="lassoPath" class="lasso" vector-effect="non-scaling-stroke"/></svg></div></div>
+    const dk = dispK(p), dw = Math.round(p.w * dk), dh = Math.round(p.h * dk);
+    h += `<div class="pane"><div class="vwrap"><div class="viewer" id="viewer"><div class="stage" id="stage" style="width:${dw}px;height:${dh}px">
+        <img id="pageImg" src="${imgURL(p)}" width="${dw}" height="${dh}" alt="צילום הדף" decoding="async">
+        <svg viewBox="0 0 ${p.w} ${p.h}" width="${dw}" height="${dh}"><path id="shade" class="shade" fill-rule="evenodd"/><path id="lassoPath" class="lasso" vector-effect="non-scaling-stroke"/></svg></div></div>
       <div class="float-top" id="topPill">${hintPill(p)}</div>
       <div class="askbar" id="askbar" hidden></div>
       <div class="tools">
         <button class="mark-btn" data-act="toggle-strip" aria-pressed="${!!S.stripOpen}" aria-label="הצג את כל הדפים">${ic("pages")}<span dir="ltr">${idx + 1}/${ps.length}</span></button>
         <button class="mark-btn" data-act="toggle-draw" aria-pressed="${vs.mode === "draw"}">${ic("lasso")}סמן</button>
         <button class="round" data-act="clear-lasso" aria-label="נקה סימון">${ic("undo")}</button>
+        <button class="round" data-act="rotate" data-dir="1" data-id="${p.id}" aria-label="סובב את התמונה">${ic("rotate")}</button>
         <button class="round" data-act="fit" aria-label="הצג דף שלם">${ic("fit")}</button></div></div>${strip}</div>`;
   } else if (tab === "text") {
     h += `<div class="pane"><main class="scroll" style="padding-bottom:140px">
@@ -1046,11 +1118,14 @@ function goPage(d) {
   S.slide = d; S.swiped = true; S.editing = null; go({ name: "page", id: ps[j].id, tab: v.tab || "image" });
 }
 function docInner(p) {
+  if (p.status === "new" && S.editing !== p.id) return `<div class="empty-state" style="display:flex;flex-direction:column;gap:12px;align-items:center">הדף עוד לא תומלל.<br>תמלול הוא קריאה ל-Claude ועולה כסף, לכן הוא רץ רק כשתבקש.
+    <button class="btn primary" style="flex:none" data-act="retranscribe" data-id="${p.id}">${ic("refresh")}תמלל את הדף</button>
+    <button class="btn small" data-act="edit-text" data-id="${p.id}">${ic("pencil")}או הקלד טקסט בעצמך</button></div>`;
   if (S.editing === p.id) return `<textarea class="field edit" id="editArea" aria-label="עריכת התמלול">${esc(p.transcript)}</textarea><div class="row-end" style="margin-top:10px"><button class="btn small" data-act="cancel-edit">ביטול</button><button class="btn small primary" style="flex:none" data-act="save-edit" data-id="${p.id}">שמור</button></div>`;
   const meta = p.status === "transcribing" ? `מתמלל…${p.progress ? " " + p.progress + "%" : ""}` : `תומלל ע״י ${MODEL[db.settings.transcribe]}${p.demo ? (keyIssue() ? ` (מדומה: ${keyIssue()})` : " (מדומה)") : ""}`;
   return `<div class="tools-row"><span class="meta">${meta} · סמן טקסט כדי לשאול</span>${p.status === "ready" ? `<button class="btn small" data-act="edit-text" data-id="${p.id}">${ic("pencil")}ערוך</button>` : ""}</div>
     ${p.status === "error" ? `<div class="errbox"><span>${esc(p.error)}</span><button class="btn small" data-act="retranscribe" data-id="${p.id}">נסה שוב</button></div>` : ""}
-    <div class="transcript" id="transcript">${p.transcript ? md(p.transcript) : ""}${p.status === "transcribing" ? '<span class="caret"></span>' : ""}</div>`;
+    <div class="transcript" id="transcript">${p.transcript ? mdFlow(p.transcript) : ""}${p.status === "transcribing" ? '<span class="caret"></span>' : ""}</div>`;
 }
 const chipBtns = src => chips().map((c, i) => `<button class="chip${i === 0 ? " main" : ""}" data-act="quick-ask" data-src="${src}" data-i="${i}">${c.label}</button>`).join("");
 
@@ -1069,13 +1144,13 @@ function livePage(id, light) {
 let VW = null;
 function mountViewer(p) {
   const vp = $("#viewer"), stage = $("#stage"), img = $("#pageImg"), vs = S.vs[p.id];
-  const W = p.w, H = p.h;
+  const W = p.w, H = p.h, K = dispK(p), DW = W * K, DH = H * K; // poly in photo pixels; the stage is drawn at display size
   const apply = () => { stage.style.transform = `translate(${vs.tx}px,${vs.ty}px) scale(${vs.s})`; };
-  const fit = () => { const r = vp.getBoundingClientRect(); vs.s = vs.fitS = Math.min(r.width / W, (r.height - 70) / H) * 0.96; vs.tx = (r.width - W * vs.s) / 2; vs.ty = Math.max(8, (r.height - 70 - H * vs.s) / 2); vs.fitted = true; apply(); };
+  const fit = () => { const r = vp.getBoundingClientRect(); vs.s = vs.fitS = Math.min(r.width / DW, (r.height - 70) / DH) * 0.96; vs.tx = (r.width - DW * vs.s) / 2; vs.ty = Math.max(8, (r.height - 70 - DH * vs.s) / 2); vs.fitted = true; apply(); };
   if (!vs.s || vs.fitted) fit(); else apply();
   const pts = new Map(); let draw = null, pinch = null, pan = null, swipe = null;
   const local = e => { const r = vp.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  const toImg = q => ({ x: (q.x - vs.tx) / vs.s, y: (q.y - vs.ty) / vs.s });
+  const toImg = q => ({ x: (q.x - vs.tx) / vs.s / K, y: (q.y - vs.ty) / vs.s / K });
   const dpath = a => a.map((q, i) => `${i ? "L" : "M"}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join("");
   function paint() {
     const lp = $("#lassoPath"), sh = $("#shade");
@@ -1089,7 +1164,7 @@ function mountViewer(p) {
     e.preventDefault(); // no text-selection drag: it made the browser cancel the next mark
     if (e.isPrimary) { pts.clear(); draw = null; pinch = null; pan = null; swipe = null; try { getSelection().removeAllRanges(); } catch {} } // a new gesture: drop any finger we never saw lift
     try { vp.setPointerCapture(e.pointerId); } catch {}
-    pts.set(e.pointerId, local(e));
+    pts.set(e.pointerId, local(e)); vp.classList.add("moving");
     if (pts.size === 2) {
       draw = null; pan = null; swipe = null; paint();
       const [a, b] = [...pts.values()];
@@ -1110,7 +1185,7 @@ function mountViewer(p) {
       vs.s = s; vs.tx = mid.x - ix * s; vs.ty = mid.y - iy * s; vs.fitted = false; apply();
     } else if (draw) {
       const ip = toImg(q), l = draw[draw.length - 1];
-      if (Math.hypot(ip.x - l.x, ip.y - l.y) > 2.5 / vs.s) { draw.push(ip); paint(); }
+      if (Math.hypot(ip.x - l.x, ip.y - l.y) > 2.5 / vs.s / K) { draw.push(ip); paint(); }
     } else if (pan) {
       vs.tx += q.x - pan.x; if (!swipe?.atFit) vs.ty += q.y - pan.y; pan = q; vs.fitted = false; apply(); // whole page visible: slide sideways only, like turning a page
     }
@@ -1120,7 +1195,7 @@ function mountViewer(p) {
     const q = local(e); pts.delete(e.pointerId);
     if (pts.size < 2) pinch = null;
     if (pts.size === 0) {
-      pan = null;
+      pan = null; vp.classList.remove("moving");
       if (swipe) {
         const dx = q.x - swipe.x, dy = q.y - swipe.y, sw = swipe; swipe = null;
         const dt = Date.now() - sw.t, ax = Math.abs(dx), ay = Math.abs(dy), w = vp.clientWidth;
@@ -1130,7 +1205,7 @@ function mountViewer(p) {
       }
       if (draw) {
         const xs = draw.map(q => q.x), ys = draw.map(q => q.y);
-        const big = Math.max(...xs) - Math.min(...xs) > 18 && Math.max(...ys) - Math.min(...ys) > 18;
+        const big = Math.max(...xs) - Math.min(...xs) > 18 / K && Math.max(...ys) - Math.min(...ys) > 18 / K;
         vs.poly = draw.length > 5 && big ? draw.map(q => ({ x: Math.max(0, Math.min(W, q.x)), y: Math.max(0, Math.min(H, q.y)) })) : null;
         draw = null; paint();
       }
@@ -1238,7 +1313,8 @@ function renderShots() {
   const c = S.cam, ps = c.shots.map(id => db.pages[id]).filter(Boolean), n = ps.length, f = db.folders[c.folder] || db.folders.root;
   const busy = c.adding ? Array.from({ length: c.adding }, () => '<div class="card"><div class="thumb"></div><div class="m"><span class="badge busy">שומר…</span></div></div>').join("") : "";
   screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="cam-done" aria-label="סיום">${ic("x")}</button><h1>${n ? (n === 1 ? "דף אחד צולם" : n + " דפים צולמו") : "צילום דפים"}</h1><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>
-    <main class="scroll"><p style="margin:0;color:var(--muted);font-size:15px">נשמר בתיקייה ״${esc(f.name)}״. התמלול רץ ברקע: אפשר לצלם עוד, או לפתוח דף וללמוד כבר עכשיו.</p>
+    <main class="scroll"><p style="margin:0;color:var(--muted);font-size:15px">נשמר בתיקייה ״${esc(f.name)}״. אפשר לצלם עוד, או לפתוח דף וללמוד כבר עכשיו.${autoT() ? " התמלול רץ ברקע." : ""}</p>
+    ${ps.some(p => p.status === "new") ? `<button class="btn" data-act="shots-transcribe">${ic("refresh")}תמלל את ${ps.filter(p => p.status === "new").length === 1 ? "הדף" : ps.filter(p => p.status === "new").length + " הדפים"}</button>` : ""}
     ${n || busy ? `<div class="grid">${ps.map((p, i) => `<div class="card"><button data-act="open-page" data-id="${p.id}" style="display:flex;flex-direction:column;gap:6px;text-align:start">
       <div class="thumb">${imgURL(p) ? `<img src="${imgURL(p)}" alt="">` : ""}</div><div class="t">${i + 1}. ${esc(p.title)}</div><div class="m">${pageBadge(p)}</div></button></div>`).join("")}${busy}</div>`
       : '<div class="empty-state">עוד לא צולם דף.<br>לחץ ״צלם דף״ כדי לפתוח את המצלמה.</div>'}</main>
@@ -1302,6 +1378,9 @@ function settingsSheet() {
       <div class="list">${chips().map((c, i) => `<div class="row" style="min-height:52px;padding:8px 12px"><span class="tx"><div class="n" style="font-size:16px">${esc(c.label)}</div><div class="m" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.q)}</div></span>
         <button class="icon-btn" data-act="chip-edit" data-i="${i}" aria-label="ערוך ${esc(c.label)}">${ic("pencil")}</button><button class="icon-btn" data-act="chip-del" data-i="${i}" aria-label="מחק ${esc(c.label)}">${ic("trash")}</button></div>`).join("")}</div>
       <div class="row-end" style="margin-top:8px">${db.settings.chips ? '<button class="btn small" data-act="chip-reset">שחזר ברירת מחדל</button>' : ""}<button class="btn small primary" style="flex:none" data-act="chip-edit" data-i="-1">${ic("plus")}כפתור חדש</button></div></div>
+    <div><div class="sec-label">תמלול דפים חדשים</div><div class="opt"><button data-act="set-auto" data-v="0" aria-pressed="${!db.settings.autoTranscribe}">רק כשאני מבקש</button><button data-act="set-auto" data-v="1" aria-pressed="${!!db.settings.autoTranscribe}">אוטומטי</button></div>
+      <p class="hint" style="margin-top:8px">כל תמלול הוא קריאה ל-Claude. ב״רק כשאני מבקש״ לוחצים ״תמלל״ בדף.</p></div>
+    <button class="btn" data-act="export-prompts">${ic("note")}ייצוא הפרומפטים לקובץ</button>
     <div><div class="sec-label">מודל לתמלול</div>${seg("transcribe")}</div><div><div class="sec-label">מודל לשאלות</div>${seg("ask")}</div>
     <p class="hint">כל הדפים, ההערות והשיחות נשמרים רק בטלפון הזה, בדפדפן. מחיקת נתוני האתר מוחקת אותם.</p>
     <button class="btn" data-act="fail-next" ${real ? "hidden" : ""}>${ic("x")}${db.settings.failNext ? "הבקשה הבאה תיכשל" : "הדמה תקלה בבקשה הבאה"}</button>
@@ -1331,6 +1410,10 @@ const A = {
     go({ name: "shots" }); $("#camIn").click();
   },
   "shots-cam": () => $("#camIn").click(),
+  "shots-transcribe": () => { S.cam?.shots.forEach(id => { if (db.pages[id]?.status === "new") queueTranscribe(id); }); renderShots(); },
+  rotate: el => { closeSheet(); rotatePage(el.dataset.id, +el.dataset.dir); },
+  "export-prompts": () => exportPrompts(),
+  "set-auto": el => { db.settings.autoTranscribe = el.dataset.v === "1"; save(); settingsSheet(); },
   "shots-gal": () => $("#galIn").click(),
   "cam-kind": el => { S.cam.kind = el.dataset.k; renderCamera(); },
   shutter: async () => {
@@ -1415,7 +1498,9 @@ const A = {
       <button data-act="edit-notes" data-kind="page" data-id="${p.id}">${ic("note")}רקע לדף</button>
       <button data-act="rename" data-kind="page" data-id="${p.id}">${ic("pencil")}שנה שם</button>
       <button data-act="move" data-kind="page" data-id="${p.id}">${ic("move")}העבר לתיקייה אחרת</button>
-      <button data-act="retranscribe" data-id="${p.id}">${ic("refresh")}תמלל מחדש</button>
+      <button data-act="retranscribe" data-id="${p.id}">${ic("refresh")}${p.status === "new" ? "תמלל" : "תמלל מחדש"}</button>
+      <button data-act="rotate" data-dir="1" data-id="${p.id}">${ic("rotate")}סובב ימינה</button>
+      <button data-act="rotate" data-dir="-1" data-id="${p.id}">${ic("rotateL")}סובב שמאלה</button>
       <button class="danger" data-act="delete" data-kind="page" data-id="${p.id}">${ic("trash")}מחק דף</button></div>`);
   },
   rename: el => {
@@ -1473,7 +1558,7 @@ const A = {
   "sheet-chip": el => { const c = chips()[+el.dataset.i], { pageId, att } = S.pendingAsk; startChat(pageId, c.q, att, c.label); },
   "edit-text": el => { S.editing = el.dataset.id; $("#docBox").innerHTML = docInner(db.pages[el.dataset.id]); },
   "cancel-edit": () => { const id = S.editing; S.editing = null; $("#docBox").innerHTML = docInner(db.pages[id]); },
-  "save-edit": el => { const p = db.pages[el.dataset.id]; p.transcript = $("#editArea").value; S.editing = null; save(); $("#docBox").innerHTML = docInner(p); toast("התמלול עודכן"); },
+  "save-edit": el => { const p = db.pages[el.dataset.id]; p.transcript = $("#editArea").value; if (p.status === "new" && p.transcript.trim()) p.status = "ready"; S.editing = null; save(); $("#docBox").innerHTML = docInner(p); toast("התמלול עודכן"); },
   stop: el => S.running[el.dataset.id]?.abort(),
   retry: el => { const ms = db.messages[el.dataset.id]; if (ms[ms.length - 1].role === "assistant") ms.pop(); answer(el.dataset.id); },
   "chat-mark": el => { const c = db.chats[el.dataset.id]; S.attach = { chatId: c.id }; (S.vs[c.pageId] ||= { mode: "draw", poly: null, s: 0 }).mode = "draw"; S.vs[c.pageId].poly = null; go({ name: "page", id: c.pageId, tab: "image" }); },
