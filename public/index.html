@@ -1040,14 +1040,35 @@ function guessKind(fid) {
   return "gemara";
 }
 function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+/* phone photos are often stored sideways with an EXIF "orientation" note; read it ourselves instead of trusting the browser */
+async function jpegInfo(file) {
+  try {
+    const v = new DataView(await file.slice(0, 256 * 1024).arrayBuffer()); let o = 1, w = 0, h = 0, i = 2;
+    if (v.getUint16(0) !== 0xFFD8) return { o, w, h };
+    while (i + 4 < v.byteLength) {
+      const m = v.getUint16(i), len = v.getUint16(i + 2);
+      if (m === 0xFFE1 && v.getUint32(i + 4) === 0x45786966) { // "Exif"
+        const t = i + 10, le = v.getUint16(t) === 0x4949, ifd = t + v.getUint32(t + 4, le), n = v.getUint16(ifd, le);
+        for (let k = 0; k < n; k++) { const e = ifd + 2 + k * 12; if (v.getUint16(e, le) === 0x0112) o = v.getUint16(e + 8, le); }
+      } else if (m >= 0xFFC0 && m <= 0xFFCF && ![0xFFC4, 0xFFC8, 0xFFCC].includes(m)) { h = v.getUint16(i + 5); w = v.getUint16(i + 7); break; }
+      i += 2 + len;
+    }
+    return { o: o >= 1 && o <= 8 ? o : 1, w, h };
+  } catch { return { o: 1, w: 0, h: 0 }; }
+}
 async function addPhoto(file, folderId) {
   let img;
   try { img = await loadImg(URL.createObjectURL(file)); }
   catch { toast("לא הצלחתי לפתוח את התמונה. נסה לצלם שוב או לבחור קובץ JPEG."); return null; }
   // compressed (default): up to 3840 px on the long side (~8 MP) — tested as accurate as the original; original: up to 16 MP (iPhone canvas limit)
   const W = img.naturalWidth, H = img.naturalHeight, k = Math.min(1, Math.sqrt(16e6 / (W * H)), db.settings.photo === "original" ? 1 : 3840 / Math.max(W, H));
-  const c = document.createElement("canvas"); c.width = Math.round(W * k); c.height = Math.round(H * k);
-  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  const c = document.createElement("canvas"), g = c.getContext("2d"), w = Math.round(W * k), h = Math.round(H * k);
+  const ji = await jpegInfo(file), turn = ji.o >= 5 && ji.w === W && ji.h === H; // the browser showed the raw pixels: turn them as the note says
+  if (turn) {
+    c.width = h; c.height = w;
+    g.setTransform(...{ 5: [0, 1, 1, 0, 0, 0], 6: [0, 1, -1, 0, h, 0], 7: [0, -1, -1, 0, h, w], 8: [0, -1, 1, 0, 0, w] }[ji.o]);
+  } else { c.width = w; c.height = h; }
+  g.drawImage(img, 0, 0, w, h);
   const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
   const key = "img-" + uid(); await kvSet(key, blob); urls[key] = URL.createObjectURL(blob);
   const thumbKey = await makeThumb(blob).catch(() => undefined);
