@@ -106,7 +106,11 @@ function buildMessages(body: unknown): { kind: Kind; messages: Anthropic.Beta.Me
   }
   const last = out[out.length - 1];
   if (!last || last.role !== "user") return null;
-  last.content.unshift(...images.map((data): Block => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: data as string } })));
+  // images go right before the newest text (the question), so the earlier blocks stay identical between turns and can be cached
+  last.content.splice(last.content.length - 1, 0, ...images.map((data): Block => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: data as string } })));
+  // chats resend the page context (instructions + transcript) every turn: cache it so follow-ups within 5 minutes cost ~10% for that part
+  const first = out[0].content[0];
+  if (kind === "chat" && out[0].content.length > 1 && first?.type === "text") (first as Anthropic.Beta.Messages.BetaTextBlockParam).cache_control = { type: "ephemeral" };
   return { kind, messages: out };
 }
 

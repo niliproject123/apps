@@ -511,34 +511,31 @@ async function photoize(key) {
 
 /* ---------- data ---------- */
 let db = null;
+/* keep one example (folder f3 with page p1 and its chat); remove the other demo items, never the user's own pages or folders */
+function trimDemo() {
+  for (const id of ["p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"]) {
+    if (!db.pages[id]?.demo) continue;
+    delete db.pages[id];
+    Object.values(db.chats).filter(c => c.pageId === id).forEach(c => { delete db.chats[c.id]; delete db.messages[c.id]; });
+  }
+  const f3 = db.folders.f3;
+  if (f3 && f3.name === "פרק א׳ · מאימתי") { f3.parentId = "root"; f3.name = "דוגמה · ברכות פרק א׳"; f3.notes = "דף לדוגמה. אפשר למחוק את התיקייה הזו."; f3.lastPageId = "p1"; }
+  const seedF = ["f4", "f2", "f1", "f9", "f8", "f7", "f6", "f11", "f10"]; // children before parents
+  for (const id of seedF) if (db.folders[id] && !kids(id).length && !pagesIn(id).length) delete db.folders[id];
+  if (!db.pages[db.lastPageId]) db.lastPageId = null;
+  db.settings.demoTrim = 1;
+}
 function seed() {
   const now = Date.now(), H = 36e5, D = 864e5;
   const pg = (id, folderId, kind, n, notes, pos) => ({ id, folderId, kind, n, title: titleOf(kind, n), notes, imageKey: "gen:" + genKey(kind, n), w: 1240, h: 1754, status: "ready", transcript: trOf(kind, n), demo: true, createdAt: now - 5 * D + pos * H, pos });
   return {
-    v: 4, lastPageId: "p2", settings: { transcribe: "claude", ask: "claude", realAI: true, failNext: false },
+    v: 4, lastPageId: "p1", settings: { transcribe: "claude", ask: "claude", realAI: true, failNext: false, demoTrim: 1 },
     folders: {
       root: { id: "root", parentId: null, name: "ראשי", notes: "", pos: 0 },
-      f1: { id: "f1", parentId: "root", name: "תלמוד בבלי", notes: "לומד דף יומי בבוקר לפני העבודה. מכיר את המונחים הבסיסיים בארמית, אבל לא את כל הקיצורים.", pos: 1 },
-      f8: { id: "f8", parentId: "root", name: "משנה", notes: "", pos: 2 },
-      f6: { id: "f6", parentId: "root", name: "חומש", notes: "", pos: 3 },
-      f10: { id: "f10", parentId: "root", name: "ספרי מוסר", notes: "", pos: 4 },
-      f2: { id: "f2", parentId: "f1", name: "מסכת ברכות", notes: "המסכת הראשונה שאני לומד ברצינות. מעניין אותי במיוחד הקשר להלכה למעשה.", pos: 1 },
-      f4: { id: "f4", parentId: "f1", name: "מסכת שבת", notes: "", pos: 2 },
-      f3: { id: "f3", parentId: "f2", name: "פרק א׳ · מאימתי", notes: "זמני קריאת שמע של ערבית ושחרית.", pos: 1, lastPageId: "p2", lastAt: now - 2 * H },
-      f9: { id: "f9", parentId: "f8", name: "מסכת אבות", notes: "לומד פרק אחד בכל שבת אחרי מנחה.", pos: 1, lastPageId: "p4", lastAt: now - 3 * D },
-      f7: { id: "f7", parentId: "f6", name: "בראשית", notes: "לומד עם רש״י, פסוק אחרי פסוק.", pos: 1, lastPageId: "p6", lastAt: now - D - 3 * H },
-      f11: { id: "f11", parentId: "f10", name: "מסילת ישרים", notes: "עשר דקות כל בוקר.", pos: 1, lastPageId: "p8", lastAt: now - 6 * D }
+      f3: { id: "f3", parentId: "root", name: "דוגמה · ברכות פרק א׳", notes: "דף לדוגמה. אפשר למחוק את התיקייה הזו.", pos: 1, lastPageId: "p1", lastAt: now - 2 * H }
     },
     pages: {
-      p1: pg("p1", "f3", "gemara", 0, "הדף הראשון בש״ס. לשים לב לשיטת רש״י מול תוספות.", 1),
-      p2: pg("p2", "f3", "gemara", 1, "", 2),
-      p3: pg("p3", "f3", "gemara", 2, "", 3),
-      p4: pg("p4", "f9", "mishna", 0, "", 1),
-      p5: pg("p5", "f9", "mishna", 1, "", 2),
-      p6: pg("p6", "f7", "chumash", 0, "", 1),
-      p7: pg("p7", "f7", "chumash", 1, "", 2),
-      p8: pg("p8", "f11", "book", 0, "", 1),
-      p9: pg("p9", "f11", "book", 1, "", 2)
+      p1: pg("p1", "f3", "gemara", 0, "הדף הראשון בש״ס. לשים לב לשיטת רש״י מול תוספות.", 1)
     },
     chats: { c1: { id: "c1", pageId: "p1", title: "הקשר · ״עד סוף האשמורה הראשונה״", createdAt: now - 8e7, provider: "claude" } },
     messages: {
@@ -669,12 +666,14 @@ const ERR = {
 const errCopy = c => ERR[c] || "משהו השתבש. נסה שוב.";
 
 const CHAT_RULES = "אתה עוזר לימוד שעונה בעברית בלבד. המשתמש לומד מדף שצילם (לרוב גמרא או ספר תורני).\n" +
-  "כללים: ענה בעברית ברורה ופשוטה, קצר וממוקד (עד כ-180 מילים) אלא אם התבקש יותר. בלי הקדמות. השתמש ב**הדגשה** למונחים מרכזיים. כשאתה מביא מקור, ציין אותו במדויק; אם אינך בטוח, אמור זאת.";
+  "כללים: ענה בעברית ברורה ופשוטה, קצר וממוקד (עד כ-180 מילים) אלא אם התבקש יותר. בלי הקדמות. השתמש ב**הדגשה** למונחים מרכזיים. כשאתה מביא מקור, ציין אותו במדויק; אם אינך בטוח, אמור זאת. אם השאלה מבקשת תשובה קצרה או רק מילים, ענה בדיוק כך, בלי תוספות.";
 const transcribePrompt = n => `מצורפים ${n} חלקים חופפים של צילום דף אחד מספר בעברית, לפי הסדר מלמעלה למטה. החפיפה ביניהם קטנה: אל תכפיל שורות שמופיעות בשני חלקים.\n` +
   "תמלל את כל הטקסט בדף במדויק, אות באות, בלי לתקן ובלי להוסיף ניקוד או הסברים. שמור על קיצורים וראשי תיבות כפי שהם.\n" +
   "אל תשבור שורה בסוף כל שורה מודפסת: כתוב כל פסקה ברצף אחד, ושורה ריקה רק בין פסקאות או קטעים. מילה שנחתכה בסוף שורה – חבר אותה.\n" +
   "אם זה דף גמרא: חלק לפי הקטעים, עם כותרת בשורה נפרדת בצורה \"## משנה\", \"## גמרא\", \"## רש״י\", \"## תוספות\" (וכן הלאה לפי מה שיש בדף). רש״י ותוספות כתובים בכתב רש״י; תמלל אותם באותיות רגילות.\n" +
   "אם זה ספר אחר: כותרת ## לכל חלק ברור בדף, ופסקאות כמו במקור.\n" +
+  "שורה ראשונה: הכותרת הרצה ומספר העמוד, בצורה \"## <כותרת> · <עמוד>\".\n" +
+  "אל תכלול: מילת־הקשר בתחתית העמוד (המילה הראשונה של העמוד הבא), סימני גיליון (כמו \"כט\" בתחתית), כתב יד או מדבקות, וטקסט חתוך מהעמוד הסמוך בצילום. הערות שוליים של הספר עצמו: בסוף, תחת \"## הערות\".\n" +
   "מילה שאינה קריאה: כתוב [?]. החזר רק את התמלול.";
 
 /* every real call to Claude is kept (last 40, text only) so it can be exported as a file */
@@ -1674,6 +1673,7 @@ document.addEventListener("click", e => {
   const raw = await kvGet("state");
   try { db = raw ? JSON.parse(raw) : seed(); } catch { db = seed(); }
   if (!db || db.v !== 4) db = seed();
+  if (!db.settings.demoTrim) trimDemo();
   if (!db.settings.aiOn2) { db.settings.realAI = true; db.settings.aiOn2 = 1; }
   Object.values(db.messages).flat().forEach(m => { if (m.pending) { m.pending = false; if (!m.content) m.error = "התשובה נקטעה."; } });
   Object.values(db.pages).forEach(p => { if (p.status === "transcribing") { p.status = "error"; p.error = "התמלול נקטע."; p.phase = null; } });
