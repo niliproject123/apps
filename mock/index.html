@@ -1,0 +1,1384 @@
+<title>לומד הדף</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@400;500;700&family=Noto+Rashi+Hebrew:wght@400;500&display=swap">
+<style>
+/* Layout: one-screen phone app, stacked screens (folder → page → chat), bottom sheets for every secondary action */
+:root{
+  --bg:#F3F5F8; --surface:#FFFFFF; --surface2:#E7EBF1; --ink:#131A25; --muted:#5B6576; --line:#D7DDE6;
+  --accent:#1C4D9E; --accent-ink:#FFFFFF; --accent-soft:#E2EAF7; --mark:#E8A900; --mark-soft:rgba(232,169,0,.18);
+  --danger:#B3261E; --ok:#1E7A4C; --shade:rgba(10,14,22,.5);
+  --toast-bg:#131A25; --toast-fg:#F3F5F8; --shadow:0 8px 28px rgba(19,26,37,.16);
+  --f-ui:"Assistant","Segoe UI",Arial,sans-serif; --f-text:"Frank Ruhl Libre","David","Times New Roman",serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0D121A; --surface:#161D28; --surface2:#1E2734; --ink:#E7ECF3; --muted:#97A2B3; --line:#2A3443;
+  --accent:#86ABEE; --accent-ink:#0A1220; --accent-soft:#1B2A44; --mark:#F4C430; --mark-soft:rgba(244,196,48,.16);
+  --danger:#F28B82; --ok:#63C792; --toast-bg:#E7ECF3; --toast-fg:#0D121A; --shadow:0 8px 28px rgba(0,0,0,.45); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0D121A; --surface:#161D28; --surface2:#1E2734; --ink:#E7ECF3; --muted:#97A2B3; --line:#2A3443;
+  --accent:#86ABEE; --accent-ink:#0A1220; --accent-soft:#1B2A44; --mark:#F4C430; --mark-soft:rgba(244,196,48,.16);
+  --danger:#F28B82; --ok:#63C792; --toast-bg:#E7ECF3; --toast-fg:#0D121A; --shadow:0 8px 28px rgba(0,0,0,.45); color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:16px;line-height:1.45;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#app{position:fixed;inset:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);display:flex;flex-direction:column}
+#screen{position:relative;flex:1;display:flex;flex-direction:column;min-height:0}
+
+/* header */
+.bar{display:flex;align-items:center;gap:4px;min-height:56px;padding-inline:max(6px,env(safe-area-inset-right,0px)) max(6px,env(safe-area-inset-left,0px));background:var(--surface);border-bottom:1px solid var(--line);flex:none}
+.bar h1{flex:1;min-width:0;margin:0;font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:6px}
+.bar h1.brand{font-family:var(--f-text);font-size:24px;font-weight:700;letter-spacing:-.01em;padding-inline:10px}
+.icon-btn{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;flex:none}
+.icon-btn:active{background:var(--surface2)}
+.model-chip{font-size:13px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin-inline-end:8px;white-space:nowrap}
+
+.crumbs{display:flex;gap:2px;overflow-x:auto;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line);flex:none;scrollbar-width:none}
+.crumbs::-webkit-scrollbar{display:none}
+.crumbs button{white-space:nowrap;font-size:14px;color:var(--accent);padding:4px 6px;border-radius:8px}
+.crumbs span{color:var(--muted);font-size:14px;padding:4px 0}
+.crumbs .here{color:var(--ink);font-weight:600}
+
+.scroll{flex:1;overflow-y:auto;min-height:0;padding:16px max(16px,env(safe-area-inset-right,0px)) 120px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:20px;-webkit-overflow-scrolling:touch}
+.sec-label{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.04em;margin:0 0 8px}
+
+/* continue card */
+.resume{display:flex;gap:14px;align-items:center;background:var(--surface);border:1.5px solid var(--accent);border-radius:14px;padding:12px;text-align:start;width:100%}
+.resume img,.resume .ph{width:58px;height:78px;object-fit:cover;object-position:top;border-radius:6px;border:1px solid var(--line);background:#EFE9DC;flex:none}
+.resume .eyebrow{font-size:13px;color:var(--accent);font-weight:700}
+.resume .t{font-family:var(--f-text);font-size:20px;font-weight:700}
+.resume .p{font-size:13px;color:var(--muted)}
+.resume > div{min-width:0;flex:1}
+
+/* notes */
+.notes{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.notes .h{display:flex;justify-content:space-between;align-items:center}
+.notes .h b{font-size:13px;color:var(--muted);letter-spacing:.03em}
+.notes .h button{font-size:14px;color:var(--accent);font-weight:600;padding:4px 6px}
+.notes p{margin:0;font-size:15px;white-space:pre-wrap}
+.notes.empty{border-style:dashed;color:var(--muted);text-align:start;font-size:15px}
+
+/* folder list */
+.list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;width:100%;text-align:start;border-top:1px solid var(--line);min-height:62px}
+.row:first-child{border-top:0}
+.row:active{background:var(--surface2)}
+.row .fi{width:40px;height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.row .tx{flex:1;min-width:0}
+.row .n{font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .m{font-size:13px;color:var(--muted)}
+.row .chev{color:var(--muted)}
+
+/* page grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
+.card{position:relative;text-align:start;display:flex;flex-direction:column;gap:6px;min-width:0}
+.thumb{aspect-ratio:3/4;width:100%;max-width:100%;border-radius:10px;border:1px solid var(--line);background:#EFE9DC;overflow:hidden;position:relative}
+.thumb img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.card .t{font-weight:600;font-size:16px;font-family:var(--f-text)}
+.card .m{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.badge{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--surface2);color:var(--muted)}
+.badge.busy{background:var(--mark-soft);color:var(--ink)}
+.badge.err{color:var(--danger)}
+.card .more{position:absolute;top:6px;inset-inline-start:6px;width:36px;height:36px;border-radius:10px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center}
+.card .more .ic{width:18px;height:18px}
+.empty-state{color:var(--muted);text-align:center;padding:28px 12px;border:1.5px dashed var(--line);border-radius:14px;font-size:15px}
+
+/* dock */
+.dock{position:absolute;inset-inline:0;bottom:0;display:flex;gap:8px;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));background:linear-gradient(to top,var(--bg) 70%,transparent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 16px;border-radius:14px;font-weight:700;font-size:16px;background:var(--surface);border:1px solid var(--line)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);flex:1;box-shadow:var(--shadow)}
+.btn.small{min-height:40px;font-size:15px;border-radius:12px;padding:0 14px}
+.btn:active{transform:scale(.98)}
+.btn[disabled]{opacity:.5}
+
+/* page screen */
+.tabs{display:flex;background:var(--surface2);border-radius:12px;padding:3px;margin:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));flex:none}
+.tabs button{flex:1;min-height:38px;border-radius:9px;font-weight:600;font-size:15px;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.pane{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.viewer{position:absolute;inset:0;overflow:hidden;touch-action:none;background:var(--surface2);direction:ltr}
+.stage{position:absolute;top:0;left:0;transform-origin:0 0;will-change:transform}
+.stage img{display:block;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+.stage svg{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.shade{fill:var(--shade)}
+.lasso{fill:var(--mark-soft);stroke:var(--mark);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.float-top{position:absolute;top:10px;inset-inline:0;display:flex;justify-content:center;pointer-events:none;padding-inline:16px}
+.pill{pointer-events:auto;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;box-shadow:var(--shadow);display:inline-flex;gap:8px;align-items:center;max-width:100%}
+.pill.busy::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mark);animation:pulse 1s infinite alternate}
+.pill button{color:var(--accent);font-weight:700}
+@keyframes pulse{from{opacity:.3}to{opacity:1}}
+.tools{position:absolute;bottom:14px;inset-inline:0;display:flex;justify-content:center;gap:7px;padding-inline:16px;pointer-events:none}
+.tools > *{pointer-events:auto}
+.seg{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:3px;box-shadow:var(--shadow)}
+.seg button{display:flex;align-items:center;gap:6px;min-height:42px;padding:0 14px;border-radius:11px;font-weight:600;font-size:15px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.round[disabled]{opacity:.35}
+.mark-btn{display:flex;align-items:center;gap:6px;height:50px;padding:0 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-weight:700;font-size:16px;box-shadow:var(--shadow)}
+.mark-btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.round{width:50px;height:50px;border-radius:14px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;box-shadow:var(--shadow)}
+.askbar{position:absolute;inset-inline:12px;bottom:78px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:10px;display:flex;flex-direction:column;gap:8px}
+.askbar .top{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
+.askbar .top img{width:44px;height:44px;object-fit:contain;background:#fff;border-radius:8px;border:1px solid var(--line)}
+.askbar .top .q{flex:1;min-width:0;font-family:var(--f-text);color:var(--ink);font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:15px}
+.chip.main{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chip:active{transform:scale(.97)}
+.banner{background:var(--mark-soft);border-bottom:1px solid var(--line);padding:8px 16px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex:none}
+.banner button{color:var(--accent);font-weight:700}
+
+/* transcript */
+.doc{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 18px 22px}
+.doc .tools-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap}
+.doc .meta{font-size:13px;color:var(--muted)}
+.transcript{font-family:var(--f-text);font-size:19px;line-height:1.8;user-select:text;-webkit-user-select:text}
+.transcript h4{font-family:var(--f-ui);font-size:13px;color:var(--accent);letter-spacing:.05em;margin:18px 0 2px;font-weight:700}
+.transcript h4:first-child{margin-top:4px}
+.transcript p{margin:0 0 10px}
+.transcript ::selection{background:var(--mark-soft)}
+.caret{display:inline-block;width:8px;height:18px;background:var(--mark);vertical-align:middle;animation:pulse .8s infinite alternate;margin-inline-start:4px}
+textarea.field,input.field{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;resize:none}
+textarea.edit{font-family:var(--f-text);font-size:18px;line-height:1.7;min-height:60vh}
+.errbox{border:1px solid var(--danger);color:var(--danger);border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px}
+.selbar{position:absolute;inset-inline:12px;bottom:14px}
+
+/* chat */
+.msgs{gap:14px;padding-bottom:24px}
+.msg{max-width:92%;display:flex;flex-direction:column;gap:8px}
+.msg.user{align-self:flex-start;background:var(--accent-soft);border-radius:16px 16px 16px 4px;padding:10px 12px}
+.msg.user p{margin:0;font-weight:600}
+.msg.user .crop{max-width:100%;max-height:200px;object-fit:contain;background:#fff;border-radius:10px;border:1px solid var(--line);align-self:flex-start}
+.msg blockquote{margin:0;padding:2px 10px;border-inline-start:3px solid var(--mark);font-family:var(--f-text);font-size:17px}
+.msg.ai{align-self:stretch;max-width:100%;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.md{font-size:16.5px;line-height:1.65}
+.md p{margin:0 0 10px}.md p:last-child{margin:0}
+.md ul,.md ol{margin:0 0 10px;padding-inline-start:20px}
+.md h4{margin:6px 0 4px;font-size:16px}
+.md strong{color:var(--accent)}
+.thinking{color:var(--muted);display:flex;align-items:center;gap:8px}
+.thinking i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:pulse .7s infinite alternate}
+.thinking i:nth-child(2){animation-delay:.2s}.thinking i:nth-child(3){animation-delay:.4s}
+.msg .foot{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.msg .foot button{color:var(--accent);font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:4px}
+.msg .foot .e{color:var(--danger)}
+.composer{flex:none;background:var(--surface);border-top:1px solid var(--line);padding:8px max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:8px}
+.composer .r{display:flex;gap:6px;align-items:flex-end}
+.composer textarea{flex:1;min-height:44px;max-height:130px;padding:10px 12px;font-size:16px}
+.send{width:44px;height:44px;border-radius:12px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none}
+.att{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
+.att img{height:48px;max-width:120px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}
+.chatrow .prev{font-size:14px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* sheet + toast */
+#sheetWrap{position:fixed;inset:0;z-index:20}
+.scrim{position:absolute;inset:0;background:rgba(8,12,18,.45);animation:fade .2s}
+.sheet{position:absolute;inset-inline:0;bottom:0;max-height:88%;overflow-y:auto;background:var(--surface);border-radius:20px 20px 0 0;padding:8px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px;animation:up .22s ease-out;max-width:640px;margin-inline:auto}
+.grip{width:40px;height:5px;border-radius:3px;background:var(--line);align-self:center;flex:none}
+.sheet h2{margin:0;font-size:19px;text-wrap:balance}
+.sheet .hint{margin:0;font-size:14px;color:var(--muted)}
+.menu{display:flex;flex-direction:column}
+.menu button{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 6px;font-size:17px;border-top:1px solid var(--line);text-align:start}
+.menu button:first-child{border-top:0}
+.menu .danger{color:var(--danger)}
+.tree button{display:flex;align-items:center;gap:10px;min-height:46px;width:100%;text-align:start;border-radius:10px;padding-inline-end:8px;font-size:16px}
+.tree button:active{background:var(--surface2)}
+.tree button[disabled]{opacity:.4}
+.tree .cur{font-size:12px;color:var(--muted);margin-inline-start:auto}
+.preview-img{max-width:100%;max-height:220px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:12px;align-self:center}
+.row-end{display:flex;justify-content:flex-end;gap:8px}
+.opt{display:flex;gap:6px}
+.opt button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);font-weight:600}
+.opt button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+#toast{position:fixed;inset-inline:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:30;display:flex;justify-content:center;pointer-events:none}
+#toast > div{pointer-events:auto;background:var(--toast-bg);color:var(--toast-fg);border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:16px;align-items:center;box-shadow:var(--shadow);font-size:15px;max-width:100%}
+#toast button{color:var(--toast-fg);font-weight:700;text-decoration:underline;padding:4px}
+/* reader: page strip, counter, swipe */
+.vwrap{position:relative;flex:1;min-height:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.strip{flex:none;display:flex;gap:8px;overflow-x:auto;padding:8px max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));background:var(--surface);border-top:1px solid var(--line);scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.sth{flex:none;width:58px;height:78px;border-radius:6px;overflow:hidden;position:relative;border:2px solid transparent;background:#EFE9DC}
+.sth img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.sth span{position:absolute;bottom:2px;inset-inline-start:2px;font-size:11px;font-weight:700;background:rgba(0,0,0,.62);color:#fff;border-radius:4px;padding:0 4px}
+.sth.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.sth.add{border:1.5px dashed var(--line);background:transparent;color:var(--accent);display:grid;place-items:center}
+.cnt{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap;padding:0 8px;min-height:40px;border-radius:10px}
+.cnt .ic{width:18px;height:18px}
+.cnt[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.strip ~ .selbar,.pane:has(.strip) .selbar{bottom:110px}
+.pager{display:flex;justify-content:space-between;gap:8px}
+.in-next{animation:inNext .26s ease-out}.in-prev{animation:inPrev .26s ease-out}
+@keyframes inNext{from{transform:translateX(-48px);opacity:.2}}
+@keyframes inPrev{from{transform:translateX(48px);opacity:.2}}
+.cont .ct{width:46px;height:62px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#EFE9DC;flex:none}
+.cont .ct img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.cont .m b{color:var(--ink);font-weight:600}
+/* mock camera: one dark look in both themes, like a real camera */
+.cam{position:absolute;inset:0;background:#0A0A0B;color:#F5F5F5;display:flex;flex-direction:column;z-index:5}
+.cam-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;min-height:56px;font-size:15px;font-weight:600}
+.cam-btn{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.14)}
+.cam-link{font-size:14px;font-weight:600;color:#F5F5F5;opacity:.8;text-decoration:underline;padding:8px}
+.cam-view{position:relative;flex:1;min-height:0;overflow:hidden;background:linear-gradient(160deg,#6B5440,#3B2D21)}
+.cam-view::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 40% 30%,rgba(255,245,220,.14),rgba(0,0,0,.5) 85%);pointer-events:none}
+.cam-page{position:absolute;top:50%;left:50%;width:min(72vw,50vh);aspect-ratio:1240/1754;transform:translate(-50%,-50%) rotate(-1.6deg);box-shadow:0 16px 40px rgba(0,0,0,.55);outline:3px solid var(--mark);outline-offset:8px;animation:sway 3.2s ease-in-out infinite alternate}
+.cam-page img{width:100%;height:100%;display:block}
+@keyframes sway{from{transform:translate(-50%,-50%) rotate(-1.6deg) scale(1)}to{transform:translate(-49%,-49%) rotate(-.5deg) scale(1.02)}}
+.cam-ok{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:14px;font-weight:600;border-radius:999px;padding:6px 14px;white-space:nowrap;z-index:2}
+.cam-flash{position:absolute;inset:0;background:#fff;animation:flash .35s ease-out forwards;z-index:3}
+@keyframes flash{from{opacity:.95}to{opacity:0}}
+.cam-kinds{display:flex;justify-content:center;gap:4px;padding:12px 12px 2px;flex-wrap:wrap}
+.cam-kinds button{padding:6px 14px;border-radius:999px;font-weight:600;font-size:14px;color:rgba(255,255,255,.72)}
+.cam-kinds button[aria-pressed="true"]{color:#1A1A1A;background:var(--mark)}
+.cam-bottom{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:12px 24px 16px}
+.shutter{width:74px;height:74px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px #0A0A0B,0 0 0 7px #fff}
+.shutter:active{transform:scale(.92)}
+.cam-thumb{justify-self:start;width:52px;height:52px;border-radius:10px;overflow:hidden;position:relative;background:rgba(255,255,255,.1)}
+.cam-thumb img{width:100%;height:100%;object-fit:cover}
+.cam-thumb b{position:absolute;top:3px;inset-inline-end:3px;background:var(--mark);color:#1A1A1A;font-size:12px;border-radius:999px;min-width:20px;height:20px;display:grid;place-items:center}
+.cam-done{justify-self:end;font-weight:700;font-size:16px;color:#F5F5F5;padding:10px}
+.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.gph{position:relative;aspect-ratio:3/4;border-radius:8px;overflow:hidden;background:#3B2D21}
+.gph img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.gph .chk{position:absolute;top:6px;inset-inline-start:6px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.3);color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
+.gph[aria-pressed="true"] .chk{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.gph[aria-pressed="true"] img{opacity:.7}
+@keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes fade{from{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div id="app" dir="rtl" lang="he"><div id="screen"></div></div>
+<div id="sheetWrap" dir="rtl" lang="he" hidden><div class="scrim" data-act="close-sheet"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div><div id="sheetBody" style="display:flex;flex-direction:column;gap:14px"></div></div></div>
+<div id="toast" dir="rtl" hidden></div>
+<input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+<input type="file" id="galIn" accept="image/*" multiple hidden>
+
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+const ICONS = {
+  camera: '<path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h2l1.5-2h6l1.5 2h2A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.5"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="M21 16l-5-5-9 9"/>',
+  folder: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>',
+  folderPlus: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M12 11v6M9 14h6"/>',
+  back: '<path d="M9 5l7 7-7 7"/>', chev: '<path d="M15 5l-7 7 7 7"/>',
+  more: '<circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/>',
+  hand: '<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12m0-7.5a1.5 1.5 0 0 1 3 0V12m0-6a1.5 1.5 0 0 1 3 0v6m0-3.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.6-2.2L4.5 15.6a1.6 1.6 0 0 1 2.4-2.1L8 14.6"/>',
+  lasso: '<path d="M12 4c5 0 8 2.5 8 5.5S16.5 15 12 15 4 12.5 4 9.5 7 4 12 4z"/><path d="M7.5 14.5c-1 2 0 3.5 1.8 3.5s1.7 1.8.7 3"/>',
+  undo: '<path d="M9 8h6a5 5 0 0 1 0 10H8"/><path d="M12 5L9 8l3 3"/>',
+  fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  send: '<path d="M19 12H5m6-6l-6 6 6 6"/>',
+  scissors: '<circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8.2 8.4L20 18M8.2 15.6L20 6"/>',
+  chat: '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17A2.5 2.5 0 0 1 4 14.5z"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  note: '<path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M9 11h6M9 15h6"/>',
+  pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  trash: '<path d="M4 7h16M10 7V4.5h4V7M6.5 7l1 13h9l1-13"/>',
+  move: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M14.5 13.5h-6m2.5-2.5l-2.5 2.5 2.5 2.5"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
+  stop: '<rect x="7" y="7" width="10" height="10" rx="1.5"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  pages: '<rect x="8" y="3" width="12" height="15" rx="2"/><path d="M5 7v12a2 2 0 0 0 2 2h9"/>'
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
+
+/* ---------- storage (IndexedDB, this phone only) ---------- */
+let idbP = null;
+function idb() {
+  if (!idbP) idbP = new Promise((res, rej) => {
+    try { const r = indexedDB.open("daf-mock", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }
+    catch (e) { rej(e); }
+  });
+  return idbP;
+}
+async function kvGet(k) { try { const d = await idb(); return await new Promise((res, rej) => { const q = d.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch { return undefined; } }
+async function kvSet(k, v) { try { const d = await idb(); await new Promise((res, rej) => { const t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); } catch {} }
+let saveT = null;
+function save() { clearTimeout(saveT); saveT = setTimeout(() => kvSet("state", JSON.stringify(db)), 300); }
+
+/* ---------- sample pages: drawn on canvas, so they can be zoomed, marked and cropped ---------- */
+const MISHNA = "מאימתי קורין את שמע בערבין. משעה שהכהנים נכנסים לאכול בתרומתן עד סוף האשמורה הראשונה דברי רבי אליעזר. וחכמים אומרים עד חצות. רבן גמליאל אומר עד שיעלה עמוד השחר. מעשה שבאו בניו מבית המשתה אמרו לו לא קרינו את שמע. אמר להם אם לא עלה עמוד השחר חייבין אתם לקרות. ולא זו בלבד אמרו אלא כל מה שאמרו חכמים עד חצות מצותן עד שיעלה עמוד השחר. הקטר חלבים ואברים מצותן עד שיעלה עמוד השחר. וכל הנאכלים ליום אחד מצותן עד שיעלה עמוד השחר. אם כן למה אמרו חכמים עד חצות כדי להרחיק אדם מן העבירה:";
+const GEMARA = "גמ׳ תנא היכא קאי דקתני מאימתי. ותו מאי שנא דתני בערבית ברישא לתני דשחרית ברישא. תנא אקרא קאי דכתיב בשכבך ובקומך והכי קתני זמן קריאת שמע דשכיבה אימת משעה שהכהנים נכנסין לאכול בתרומתן. ואי בעית אימא יליף מברייתו של עולם דכתיב ויהי ערב ויהי בקר יום אחד. אי הכי סיפא דקתני בשחר מברך שתים לפניה ואחת לאחריה ובערב מברך שתים לפניה ושתים לאחריה לתני דערבית ברישא. תנא פתח בערבית והדר תני בשחרית עד דקאי בשחרית פריש מילי דשחרית והדר פריש מילי דערבית. אמר מר משעה שהכהנים נכנסים לאכול בתרומתן. מכדי כהנים אימת קא אכלי תרומה משעת צאת הכוכבים לתני משעת צאת הכוכבים. מלתא אגב אורחיה קמשמע לן כהנים אימת קא אכלי בתרומה משעת צאת הכוכבים. והא קמשמע לן דכפרה לא מעכבא.";
+const RASHI = [
+  ["מאימתי קורין.", "משעה שהכהנים נכנסים לאכול בתרומתן. כהנים שנטמאו וטבלו והעריב שמשן והגיע זמנן לאכול בתרומה:"],
+  ["עד סוף האשמורה הראשונה.", "שליש הלילה כדמפרש בגמרא ומשם ואילך עבר זמן דלאו זמן שכיבה ולא קרינן ביה בשכבך ומקמי הכי נמי לאו זמן שכיבה לפיכך הקורא קודם לכן לא יצא ידי חובתו:"],
+  ["עד שיעלה עמוד השחר.", "שכל הלילה קרוי זמן שכיבה:"],
+  ["הקטר חלבים ואברים.", "של קרבנות שנזרק דמן ביום:"],
+  ["מצותן.", "להעלות כל הלילה ואינם נפסלים בלינה עד שיעלה עמוד השחר והן למטה מן המזבח דכתיב לא ילין לבקר:"],
+  ["כדי להרחיק אדם מן העבירה.", "ואסרום באכילה קודם זמנן כדי שלא יבא לאכלן לאחר עמוד השחר ויתחייב כרת:"],
+  ["היכא קאי.", "מהיכא קא סליק דתנא ביה חובת קריאת שמע שהתחיל לשאול כאן זמן הקריאה:"],
+  ["אקרא קאי.", "ושם למד חובת הקריאה ואגב אורחיה תנא זמן הקריאה:"]
+];
+const TOSAFOT = [
+  ["מאימתי קורין את שמע בערבין.", "פירש רש״י ואנן היכי קרינן מבעוד יום ואין אנו ממתינין לצאת הכוכבים כדמפרש בגמרא. ועל כן פירש רש״י שקריאת שמע שעל המטה עיקר והיא לאחר צאת הכוכבים. וקשה לפירושו דהא העולם אין נוהגין לקרות סמוך לשכיבה אלא פרשה ראשונה. ועוד קשה דצריך לברך בקריאת שמע שתים לפניה ושתים לאחריה בערבית:"],
+  ["משעה שהכהנים נכנסים.", "פירש רבינו תם דקיימא לן כרבי יהודה דאמר בפרק תפלת השחר זמן תפלת המנחה עד פלג המנחה ומיד כשיכלה זמן המנחה מתחיל זמן ערבית:"]
+];
+const AVOT = "משה קבל תורה מסיני ומסרה ליהושע ויהושע לזקנים וזקנים לנביאים ונביאים מסרוה לאנשי כנסת הגדולה. הם אמרו שלשה דברים היו מתונים בדין והעמידו תלמידים הרבה ועשו סיג לתורה. שמעון הצדיק היה משירי כנסת הגדולה. הוא היה אומר על שלשה דברים העולם עומד על התורה ועל העבודה ועל גמילות חסדים. אנטיגנוס איש סוכו קבל משמעון הצדיק. הוא היה אומר אל תהיו כעבדים המשמשין את הרב על מנת לקבל פרס אלא הוו כעבדים המשמשין את הרב שלא על מנת לקבל פרס ויהי מורא שמים עליכם:";
+const BARTENURA = [
+  ["משה קבל תורה מסיני.", "אומר אני לפי שמסכת זו אינה מיוסדת על פירוש מצוה ממצות התורה כשאר המסכתות שבמשנה אלא כולה מוסרים ומדות וחכמי אומות העולם גם כן חברו ספרים כמו שבדו מלבם בדרכי המוסר לכך התחיל התנא במסכת זו משה קבל תורה מסיני לומר לך שהמדות והמוסרים שבמסכת זו לא בדו אותם חכמי המשנה מלבם אלא אף אלו נאמרו בסיני:"],
+  ["היו מתונים בדין.", "שיהיו ממתינים בדין ולא יחתכו את הדין במהרה שמתוך כך יבואו לעיין בו פעם אחר פעם ויבינו בו:"],
+  ["ועשו סיג לתורה.", "גדר כדי שלא יבואו לידי עבירה כמו שאמרו חכמים עד חצות כדי להרחיק אדם מן העבירה:"],
+  ["על התורה.", "שאלמלא התורה לא נברא העולם שנאמר אם לא בריתי יומם ולילה חקות שמים וארץ לא שמתי:"],
+  ["ועל העבודה.", "עבודת הקרבנות:"],
+  ["ועל גמילות חסדים.", "שנאמר עולם חסד יבנה:"],
+  ["על מנת לקבל פרס.", "פרס הוא דבר מועט שאדם נותן לחבירו אף על פי שאינו חייב לו:"]
+];
+const VERSES = ["בראשית ברא אלהים את השמים ואת הארץ:", "והארץ היתה תהו ובהו וחשך על פני תהום ורוח אלהים מרחפת על פני המים:", "ויאמר אלהים יהי אור ויהי אור:", "וירא אלהים את האור כי טוב ויבדל אלהים בין האור ובין החשך:", "ויקרא אלהים לאור יום ולחשך קרא לילה ויהי ערב ויהי בקר יום אחד:"];
+const HEBNUM = ["א", "ב", "ג", "ד", "ה"];
+const RASHI_CH = [
+  ["בראשית.", "אמר רבי יצחק לא היה צריך להתחיל את התורה אלא מהחדש הזה לכם שהיא מצוה ראשונה שנצטוו בה ישראל ומה טעם פתח בבראשית משום כח מעשיו הגיד לעמו לתת להם נחלת גוים שאם יאמרו אומות העולם לישראל לסטים אתם שכבשתם ארצות שבעה גוים הם אומרים להם כל הארץ של הקב״ה היא הוא בראה ונתנה לאשר ישר בעיניו:"],
+  ["בראשית ברא.", "אין המקרא הזה אומר אלא דורשני כמו שדרשוהו רבותינו בשביל התורה שנקראת ראשית דרכו ובשביל ישראל שנקראו ראשית תבואתו:"],
+  ["תהו ובהו.", "תהו לשון תמה ושממון שאדם תוהא ומשתומם על בהו שבו:"],
+  ["על פני תהום.", "על פני המים שעל הארץ:"],
+  ["וירא אלהים את האור כי טוב ויבדל.", "אף בזה אנו צריכין לדברי אגדה ראהו שאינו כדאי להשתמש בו רשעים והבדילו לצדיקים לעתיד לבא:"],
+  ["יום אחד.", "לפי סדר לשון הפרשה היה לו לכתוב יום ראשון כמו שכתוב בשאר הימים שני שלישי רביעי למה כתב אחד לפי שהיה הקב״ה יחיד בעולמו:"]
+];
+const MESILLA_TITLE = "פרק א · בביאור כלל חובת האדם בעולמו";
+const MESILLA = [
+  "יסוד החסידות ושרש העבודה התמימה הוא שיתברר ויתאמת אצל האדם מה חובתו בעולמו ולמה צריך שישים מבטו ומגמתו בכל אשר הוא עמל כל ימי חייו.",
+  "והנה מה שהורונו חכמינו זכרונם לברכה הוא שהאדם לא נברא אלא להתענג על ה׳ ולהנות מזיו שכינתו שזהו התענוג האמיתי והעידון הגדול מכל העידונים שיכולים להמצא. ומקום העידון הזה באמת הוא העולם הבא כי הוא הנברא בהכנה המצטרכת לדבר הזה. אך הדרך כדי להגיע אל מחוז חפצנו זה הוא זה העולם. והוא מה שאמרו זכרונם לברכה העולם הזה דומה לפרוזדור בפני העולם הבא.",
+  "והאמצעים המגיעים את האדם לתכלית הזה הם המצוות אשר צונו עליהן האל יתברך שמו. ומקום עשיית המצוות הוא רק העולם הזה. על כן הושם האדם בזה העולם בראשונה כדי שעל ידי האמצעים האלה המזדמנים לו כאן יוכל להגיע אל המקום אשר הוכן לו שהוא העולם הבא לרוות שם בטובה אשר קנה לו באמצעים האלה.",
+  "והוא מה שאמרו זכרונם לברכה היום לעשותם ומחר לקבל שכרם. וכשתסתכל בדבר תראה כי השלמות האמיתי הוא רק הדבקות בו יתברך."
+];
+const HEB = ["א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י", "יא", "יב", "יג"];
+const KIND_LABEL = { gemara: "גמרא", mishna: "משנה", chumash: "חומש", book: "ספר" };
+const KINDS = Object.keys(KIND_LABEL);
+const META = {
+  gemara: { titles: ["ברכות ב׳ ע״א", "ברכות ב׳ ע״ב", "ברכות ג׳ ע״א"], folio: ["ב.", "ב:", "ג."], head: ["פרק ראשון", "ברכות"] },
+  mishna: { titles: ["אבות א׳, א–ג", "אבות א׳, ד–ו", "אבות א׳, ז–ט"], folio: ["א", "ב", "ג"], head: ["מסכת אבות", "פרק ראשון"] },
+  chumash: { titles: ["בראשית א׳, א–ה", "בראשית א׳, ו–י", "בראשית א׳, יא–טו"], folio: ["א", "ב", "ג"], head: ["בראשית", "פרשת בראשית"] },
+  book: { titles: ["מסילת ישרים, עמ׳ 3", "מסילת ישרים, עמ׳ 4", "מסילת ישרים, עמ׳ 5"], folio: ["ג", "ד", "ה"], head: ["מסילת ישרים", ""] }
+};
+const titleOf = (k, n) => META[k]?.titles[n || 0];
+const genKey = (k, n) => `${k}:${n || 0}`;
+/* pages 2–3 of each book reuse the same text in a different order, so every page in the mock looks different */
+const rot = (a, k) => { if (!a.length) return a; k = ((k % a.length) + a.length) % a.length; return a.slice(k).concat(a.slice(0, k)); };
+const rotS = (s, k) => rot(s.split(/\s+/).filter(Boolean), k).join(" ");
+function content(kind, n = 0) {
+  if (kind === "gemara") return n === 0
+    ? { opener: "מאימתי", main: [{ label: "משנה", lead: "מתני׳", text: MISHNA.replace(/^מאימתי /, ""), tr: MISHNA }, { label: "גמרא", lead: "גמ׳", text: GEMARA.replace(/^גמ׳ /, ""), tr: GEMARA }], c1: ["רש״י", RASHI], c2: ["תוספות", TOSAFOT] }
+    : { main: [{ label: "גמרא", text: rotS(GEMARA.replace(/^גמ׳ /, "") + " " + MISHNA, n * 47) }], c1: ["רש״י", rot(RASHI, n * 3)], c2: ["תוספות", rot(TOSAFOT, n)] };
+  if (kind === "mishna") return n === 0
+    ? { opener: "משה", main: [{ label: "משנה", text: AVOT.replace(/^משה /, ""), tr: AVOT }], c1: ["ברטנורא", BARTENURA] }
+    : { main: [{ label: "משנה", text: rotS(AVOT, n * 29) }], c1: ["ברטנורא", rot(BARTENURA, n * 2)] };
+  if (kind === "chumash") {
+    const start = [0, 5, 10][n] || 0, vs = rot(VERSES, n * 2);
+    const text = vs.map((v, i) => `(${HEB[start + i]}) ${v}`).join(" ");
+    return n === 0
+      ? { opener: "בראשית", main: [{ label: "פסוקים", text: text.replace("(א) בראשית ", "(א) "), tr: text }], c1: ["רש״י", RASHI_CH] }
+      : { main: [{ label: "פסוקים", text }], c1: ["רש״י", rot(RASHI_CH, n * 2)] };
+  }
+  const paras = n === 0 ? MESILLA : rot(MESILLA, n).map((p, i) => (i === 0 ? rotS(p, n * 9) : p));
+  return { title: n === 0 ? MESILLA_TITLE : "", main: [{ label: n === 0 ? MESILLA_TITLE : "מסילת ישרים", paras }] };
+}
+function trOf(kind, n) {
+  if (!META[kind]) return TR_UPLOAD;
+  const c = content(kind, n);
+  let out = c.main.map(m => `## ${m.label}\n` + (m.paras ? m.paras.join("\n\n") : m.tr || [m.lead, m.text].filter(Boolean).join(" "))).join("\n\n");
+  for (const cm of [c.c1, c.c2].filter(Boolean)) out += `\n\n## ${cm[0]}\n` + cm[1].map(r => r.join(" ")).join("\n\n");
+  return out;
+}
+const TR_UPLOAD = "## תמלול מדומה\nבהדגמה אין תמלול אמיתי לתמונה שהעלית מהטלפון. באפליקציה האמיתית הטקסט של הדף יופיע כאן תוך כחצי דקה, מחולק לקטעים.\n\nכדי לנסות תמלול אמיתי, בחר ״Claude אמיתי״ בהגדרות.";
+
+const SQ = '"Frank Ruhl Libre","Times New Roman",serif', RS = '"Noto Rashi Hebrew","Frank Ruhl Libre",serif', INK = "#1E1A14";
+const FONTS = (async () => {
+  try {
+    await Promise.race([Promise.all([
+      document.fonts.load('400 26px "Frank Ruhl Libre"', "אבג"), document.fonts.load('700 26px "Frank Ruhl Libre"', "אבג"),
+      document.fonts.load('400 20px "Noto Rashi Hebrew"', "אבג")]), sleep(3500)]);
+  } catch {}
+})();
+const toBlob = (c, q = 0.92) => new Promise(r => c.toBlob(r, "image/jpeg", q));
+function paper(g, W, H) {
+  g.fillStyle = "#F2EDE0"; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(90,70,40,${Math.random() * 0.05})`; g.fillRect(Math.random() * W, Math.random() * H, 1.6, 1.6); }
+  const vg = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.78); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(90,70,40,.12)");
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  g.fillStyle = INK; g.direction = "rtl"; g.textBaseline = "alphabetic";
+}
+function header(g, W, right, center, left) {
+  g.font = `700 30px ${SQ}`; g.textAlign = "center"; g.fillText(center, W / 2, 92);
+  g.font = `500 24px ${SQ}`; g.textAlign = "right"; g.fillText(right, W - 60, 92);
+  g.font = `700 34px ${SQ}`; g.textAlign = "left"; g.fillText(left, 60, 94);
+  g.fillRect(60, 114, W - 120, 1.5);
+}
+function col(g, tokens, x0, x1, y, size, lh, reg, bold) {
+  const width = x1 - x0, lines = []; let cur = [], curW = 0;
+  const fontOf = t => t.b ? `700 ${size}px ${bold}` : `400 ${size}px ${reg}`;
+  const space = size * 0.32;
+  for (const t of tokens) {
+    if (t.br) { if (cur.length) lines.push({ w: cur, last: true }); cur = []; curW = 0; continue; }
+    g.font = fontOf(t); t.wd = g.measureText(t.t).width;
+    const add = (cur.length ? space : 0) + t.wd;
+    if (curW + add > width && cur.length) { lines.push({ w: cur, last: false }); cur = [t]; curW = t.wd; }
+    else { cur.push(t); curW += add; }
+  }
+  if (cur.length) lines.push({ w: cur, last: true });
+  g.textAlign = "right";
+  for (const L of lines) {
+    const sum = L.w.reduce((a, t) => a + t.wd, 0);
+    let gap = L.w.length > 1 ? (width - sum) / (L.w.length - 1) : 0;
+    if (L.last || gap > size * 1.4) gap = space;
+    let cx = x1;
+    for (const t of L.w) { g.font = fontOf(t); g.fillText(t.t, cx, y); cx -= t.wd + gap; }
+    y += lh;
+  }
+  return y;
+}
+const words = (s, b) => s.split(/\s+/).filter(Boolean).map(t => ({ t, b: b || /^\([א-ת]{1,2}\)$/.test(t) }));
+const comm = arr => arr.flatMap(([h, t]) => [...words(h, true), ...words(t, false)]);
+function commentary(g, W, y, label, items, split) {
+  g.fillRect(150, y, W - 300, 1.5); y += 52;
+  g.font = `700 24px ${SQ}`; g.textAlign = "center"; g.fillText(label, W / 2, y); y += 46;
+  const a = col(g, comm(items.slice(0, split)), 650, 1150, y, 21, 33, RS, SQ);
+  const b = col(g, comm(items.slice(split)), 90, 590, y, 21, 33, RS, SQ);
+  g.fillRect(620, y - 24, 1, Math.max(a, b) - y);
+}
+const mainTokens = c => c.main.flatMap((m, i) => [...(i ? [{ br: true }] : []), ...(m.lead ? [{ t: m.lead, b: true }] : []), ...words(m.text, false)]);
+async function genPage(kind, n = 0) {
+  await FONTS;
+  const W = 1240, H = 1754, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"), c = content(kind, n), M = META[kind];
+  paper(g, W, H); header(g, W, M.head[0], M.head[1], M.folio[n]);
+  if (kind === "gemara") {
+    if (c.opener) { g.font = `700 66px ${SQ}`; g.textAlign = "center"; g.fillText(c.opener, (380 + 860) / 2, 210); }
+    const y = col(g, mainTokens(c), 380, 860, c.opener ? 262 : 170, 26, 40, SQ, SQ);
+    col(g, comm(c.c1[1]), 890, 1180, 158, 20, 31, RS, SQ);
+    col(g, comm(c.c2[1]), 60, 350, 158, 20, 31, RS, SQ);
+    g.fillRect(366, 140, 1, y - 150); g.fillRect(874, 140, 1, y - 150);
+  } else if (kind === "book") {
+    let y = 190;
+    if (c.title) { g.font = `700 36px ${SQ}`; g.textAlign = "center"; g.fillText(c.title, W / 2, 225); y = 310; }
+    for (const p of c.main[0].paras) y = col(g, words(p, false), 160, 1080, y, 30, 54, SQ, SQ) + 26;
+    g.font = `500 24px ${SQ}`; g.textAlign = "center"; g.fillText(M.folio[n], W / 2, H - 80);
+  } else {
+    let y = 190;
+    if (c.opener) { g.font = `700 64px ${SQ}`; g.textAlign = "center"; g.fillText(c.opener, W / 2, 215); y = 288; }
+    const big = kind === "chumash";
+    y = col(g, mainTokens(c), 150, 1090, y, big ? 32 : 30, big ? 54 : 50, SQ, SQ);
+    commentary(g, W, y + 16, c.c1[0], c.c1[1], 2);
+  }
+  const blob = await toBlob(cv);
+  return { canvas: cv, blob, url: URL.createObjectURL(blob), w: W, h: H };
+}
+/* a "photo" of a page: on a wooden desk, slightly rotated, uneven light */
+async function photoize(key) {
+  const src = GEN[key].canvas, W = 1360, H = 1900, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#6B5440"); bg.addColorStop(1, "#3F3024"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70; i++) {
+    g.strokeStyle = `rgba(30,20,10,${Math.random() * 0.14})`; g.lineWidth = 1 + Math.random() * 3; const y = Math.random() * H;
+    g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(W / 3, y + Math.random() * 40 - 20, (2 * W) / 3, y + Math.random() * 40 - 20, W, y + Math.random() * 30 - 15); g.stroke();
+  }
+  g.save(); g.translate(W / 2 + (Math.random() - 0.5) * 30, H / 2 + (Math.random() - 0.5) * 30); g.rotate((Math.random() - 0.5) * 0.05);
+  g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 40; g.shadowOffsetY = 12;
+  const k = 0.93; g.drawImage(src, (-src.width * k) / 2, (-src.height * k) / 2, src.width * k, src.height * k); g.restore();
+  const lg = g.createRadialGradient(W * 0.3, H * 0.2, 50, W * 0.5, H * 0.5, H * 0.8); lg.addColorStop(0, "rgba(255,248,230,.12)"); lg.addColorStop(1, "rgba(0,0,0,.22)");
+  g.fillStyle = lg; g.fillRect(0, 0, W, H);
+  return { blob: await toBlob(c, 0.9), w: W, h: H };
+}
+
+/* ---------- data ---------- */
+let db = null;
+function seed() {
+  const now = Date.now(), H = 36e5, D = 864e5;
+  const pg = (id, folderId, kind, n, notes, pos) => ({ id, folderId, kind, n, title: titleOf(kind, n), notes, imageKey: "gen:" + genKey(kind, n), w: 1240, h: 1754, status: "ready", transcript: trOf(kind, n), demo: true, createdAt: now - 5 * D + pos * H, pos });
+  return {
+    v: 4, lastPageId: "p2", settings: { transcribe: "claude", ask: "claude", realAI: false, failNext: false },
+    folders: {
+      root: { id: "root", parentId: null, name: "ראשי", notes: "", pos: 0 },
+      f1: { id: "f1", parentId: "root", name: "תלמוד בבלי", notes: "לומד דף יומי בבוקר לפני העבודה. מכיר את המונחים הבסיסיים בארמית, אבל לא את כל הקיצורים.", pos: 1 },
+      f8: { id: "f8", parentId: "root", name: "משנה", notes: "", pos: 2 },
+      f6: { id: "f6", parentId: "root", name: "חומש", notes: "", pos: 3 },
+      f10: { id: "f10", parentId: "root", name: "ספרי מוסר", notes: "", pos: 4 },
+      f2: { id: "f2", parentId: "f1", name: "מסכת ברכות", notes: "המסכת הראשונה שאני לומד ברצינות. מעניין אותי במיוחד הקשר להלכה למעשה.", pos: 1 },
+      f4: { id: "f4", parentId: "f1", name: "מסכת שבת", notes: "", pos: 2 },
+      f3: { id: "f3", parentId: "f2", name: "פרק א׳ · מאימתי", notes: "זמני קריאת שמע של ערבית ושחרית.", pos: 1, lastPageId: "p2", lastAt: now - 2 * H },
+      f9: { id: "f9", parentId: "f8", name: "מסכת אבות", notes: "לומד פרק אחד בכל שבת אחרי מנחה.", pos: 1, lastPageId: "p4", lastAt: now - 3 * D },
+      f7: { id: "f7", parentId: "f6", name: "בראשית", notes: "לומד עם רש״י, פסוק אחרי פסוק.", pos: 1, lastPageId: "p6", lastAt: now - D - 3 * H },
+      f11: { id: "f11", parentId: "f10", name: "מסילת ישרים", notes: "עשר דקות כל בוקר.", pos: 1, lastPageId: "p8", lastAt: now - 6 * D }
+    },
+    pages: {
+      p1: pg("p1", "f3", "gemara", 0, "הדף הראשון בש״ס. לשים לב לשיטת רש״י מול תוספות.", 1),
+      p2: pg("p2", "f3", "gemara", 1, "", 2),
+      p3: pg("p3", "f3", "gemara", 2, "", 3),
+      p4: pg("p4", "f9", "mishna", 0, "", 1),
+      p5: pg("p5", "f9", "mishna", 1, "", 2),
+      p6: pg("p6", "f7", "chumash", 0, "", 1),
+      p7: pg("p7", "f7", "chumash", 1, "", 2),
+      p8: pg("p8", "f11", "book", 0, "", 1),
+      p9: pg("p9", "f11", "book", 1, "", 2)
+    },
+    chats: { c1: { id: "c1", pageId: "p1", title: "הקשר · ״עד סוף האשמורה הראשונה״", createdAt: now - 8e7, provider: "claude" } },
+    messages: {
+      c1: [
+        { role: "user", content: "תן לי את ההקשר: איפה אנחנו, מה בא לפני ומה אחרי, ולמה זה כתוב כאן.", sel: "עד סוף האשמורה הראשונה דברי רבי אליעזר" },
+        { role: "assistant", demo: true, content: "**אשמורה** היא משמרת, חלק מהלילה. לפי הגמרא (ג ע״א) הלילה מתחלק לשלוש משמרות לדעת רבי, או לארבע לדעת רבי נתן.\n\n**סוף האשמורה הראשונה** הוא סוף השליש (או הרביע) הראשון של הלילה. לדעת רבי אליעזר עד אז זה עדיין ״זמן שכיבה״, הזמן שבו אנשים הולכים לישון, ולכן אפשר לקרוא קריאת שמע של ערבית.\n\nרש״י מוסיף: אחרי זה כבר ״עבר זמן״, ומי שקרא לפני צאת הכוכבים לא יצא ידי חובתו.\n\nבקיצור: לדעת רבי אליעזר, זמן קריאת שמע של לילה הוא מצאת הכוכבים ועד כשליש הלילה." },
+        { role: "user", content: "ומה ההלכה למעשה?" },
+        { role: "assistant", demo: true, content: "ההלכה כ**חכמים**: לכתחילה קוראים **עד חצות**, ובדיעבד, אם לא קרא, אפשר לקרוא עד **עלות השחר** (שולחן ערוך, אורח חיים רלה, ג).\n\nזה בדיוק הסוף של המשנה: חכמים אמרו עד חצות ״כדי להרחיק אדם מן העבירה״, כלומר שלא ידחה עד שישכח." }
+      ]
+    }
+  };
+}
+
+const MODEL = { claude: "Claude", chatgpt: "ChatGPT" };
+const CHIPS = [
+  { label: "הקשר", q: "תן לי את ההקשר: איפה אנחנו, מה בא לפני ומה אחרי, ולמה זה כתוב כאן." },
+  { label: "ראשי תיבות", q: "פענח את ראשי התיבות והקיצורים בקטע, והסבר כל אחד בקצרה." },
+  { label: "מונח קבלי", q: "יש כאן מונח קבלי? הסבר אותו בפשטות ומה משמעותו בהקשר הזה." }
+];
+
+const S = { view: { name: "folder", id: "root" }, attach: null, drafts: {}, running: {}, vs: {}, lastSel: "" };
+const GEN = {}; const urls = {};
+const kids = id => Object.values(db.folders).filter(f => f.parentId === id).sort((a, b) => a.pos - b.pos);
+const pagesIn = id => Object.values(db.pages).filter(p => p.folderId === id).sort((a, b) => a.pos - b.pos);
+const chatsOf = id => Object.values(db.chats).filter(c => c.pageId === id).sort((a, b) => b.createdAt - a.createdAt);
+function path(fid) { const out = []; let f = db.folders[fid]; while (f) { out.unshift(f); f = db.folders[f.parentId]; } return out; }
+function isUnder(fid, ancestorId) { let f = db.folders[fid]; while (f) { if (f.id === ancestorId) return true; f = db.folders[f.parentId]; } return false; }
+const imgURL = p => p.imageKey.startsWith("gen:") ? (GEN[p.imageKey.slice(4)]?.url || "") : (urls[p.imageKey] || "");
+const startOfDay = t => { const x = new Date(t); x.setHours(0, 0, 0, 0); return x.getTime(); };
+function ago(t) { const d = Math.round((startOfDay(Date.now()) - startOfDay(t)) / 864e5); return d <= 0 ? "היום" : d === 1 ? "אתמול" : d < 7 ? `לפני ${d} ימים` : new Date(t).toLocaleDateString("he-IL"); }
+function uniqueTitle(t, fid, selfId) { let n = 1, out = t; while (pagesIn(fid).some(p => p.id !== selfId && p.title === out)) out = `${t} (${++n})`; return out; }
+const count = (n, one, many) => n === 1 ? one : `${n} ${many}`;
+
+/* ---------- Claude (sample capability) ---------- */
+let sampleP = null, limitsP = null;
+async function getSample() {
+  if (!db.settings.realAI) return null;
+  if (!sampleP) sampleP = (async () => { try { return window.claude?.use ? await window.claude.use("sample") : null; } catch { return null; } })();
+  return sampleP;
+}
+async function getLimits() {
+  const s = await getSample(); if (!s) return null;
+  if (!limitsP) limitsP = s.limits().catch(() => null);
+  return limitsP;
+}
+const ERR = {
+  not_granted: "לא אושר שימוש ב-Claude בדף הזה, אז הבקשה לא נשלחה.",
+  sampling_disabled: "Claude לא זמין בחשבון הזה.",
+  capability_disabled: "Claude לא זמין בתצוגה הזו.",
+  rate_limited: "יותר מדי בקשות כרגע. נסה שוב בעוד דקה.",
+  session_expired: "צריך להתחבר מחדש ל-Claude.",
+  image_rejected: "התמונה לא התקבלה. נסה לסמן קטע קטן יותר.",
+  images_unavailable: "בתצוגה הזו אי אפשר לשלוח תמונות. סמן את הטקסט בלשונית ״טקסט״.",
+  refused: "Claude לא ענה על זה. נסח את השאלה אחרת.",
+  prompt_too_large: "הבקשה ארוכה מדי."
+};
+const errCopy = c => ERR[c] || "משהו השתבש. נסה שוב.";
+
+function contextFor(page) {
+  const trail = path(page.folderId);
+  const notes = trail.filter(f => f.notes).map(f => `• ${f.name}: ${f.notes}`);
+  if (page.notes) notes.push(`• הדף עצמו: ${page.notes}`);
+  return "אתה עוזר לימוד שעונה בעברית בלבד. המשתמש לומד מדף שצילם (לרוב גמרא או ספר תורני).\n" +
+    "כללים: ענה בעברית ברורה ופשוטה, קצר וממוקד (עד כ-180 מילים) אלא אם התבקש יותר. בלי הקדמות. השתמש ב**הדגשה** למונחים מרכזיים. כשאתה מביא מקור, ציין אותו במדויק; אם אינך בטוח, אמור זאת.\n\n" +
+    `מיקום הדף: ${trail.filter(f => f.id !== "root").map(f => f.name).join(" › ")} › ${page.title}\n` +
+    (notes.length ? `רקע שהמשתמש כתב (מהכללי לפרטי):\n${notes.join("\n")}\n` : "") +
+    (page.transcript ? `\nתמלול הדף (ייתכנו טעויות תמלול):\n<<<\n${page.transcript.slice(0, 60000)}\n>>>` : "");
+}
+function userTurn(m, withImage) {
+  let s = "";
+  if (m.sel) s += `הטקסט שסימנתי בדף:\n"""${m.sel}"""\n\n`;
+  if (m.crop) s += withImage ? "מצורפת תמונה של קטע שסימנתי בצילום הדף.\n\n" : "(בהודעה הזו צירפתי תמונה של קטע מסומן מהדף. היא לא נשלחת שוב; התשובה שאחריה מתייחסת אליה.)\n\n";
+  return s + (m.sel || m.crop ? "שאלה: " : "") + m.content;
+}
+function dataURLtoBlob(u) {
+  const [h, b] = u.split(","), mime = h.match(/:(.*?);/)[1], bin = atob(b), a = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+  return new Blob([a], { type: mime });
+}
+async function fakeStream(full, onText, signal) {
+  for (let i = 0; i < full.length; i += 4) { if (signal?.aborted) throw { code: "cancelled" }; onText(full.slice(0, i + 4)); await sleep(18); }
+}
+function takeFail() { if (db.settings.failNext) { db.settings.failNext = false; save(); return true; } return false; }
+
+/* ---------- mocked answers: fit the button tapped, the marked text and the kind of page ---------- */
+const KINFO = {
+  gemara: {
+    explain: "המשנה שואלת מאיזו שעה מתחילים לקרוא **קריאת שמע של ערבית**. התשובה: מהשעה שהכהנים שנטהרו נכנסים לאכול תרומה, כלומר **צאת הכוכבים**.\n\nעל סוף הזמן יש שלוש דעות:\n- **רבי אליעזר**: עד סוף האשמורה הראשונה.\n- **חכמים**: עד חצות.\n- **רבן גמליאל**: עד עלות השחר.\n\nחכמים מודים שמעיקר הדין אפשר עד עלות השחר, ואמרו עד חצות ״כדי להרחיק אדם מן העבירה״.",
+    translate: "התנא, על מה הוא נשען כשהוא שואל ״מאימתי״? ועוד, למה הוא שונה קודם את של ערבית? שישנה קודם את של שחרית! התנא נשען על הפסוק, שכתוב ״בשכבך ובקומך״.",
+    q: "למה המשנה פותחת ב״מאימתי״ בלי להסביר מאיפה החובה, ולמה דווקא בערבית?",
+    a: "התנא סומך על הפסוק ״בשכבך ובקומך״, ושם השכיבה קודמת לקימה. ועוד: בבריאת העולם כתוב ״ויהי ערב ויהי בקר״, והערב קודם.",
+    c: "סדר המשנה בנוי על סדר הפסוק ועל סדר הבריאה, ולכן ערבית לפני שחרית.",
+    sources: ["דברים ו, ז: ״ובשכבך ובקומך״", "בראשית א, ה: ״ויהי ערב ויהי בקר יום אחד״", "ברכות ג ע״א: חלוקת הלילה למשמרות", "שולחן ערוך, אורח חיים רלה: זמן קריאת שמע של ערבית"],
+    followups: ["ההלכה כ**חכמים**: לכתחילה עד **חצות**, ובדיעבד עד **עלות השחר** (שולחן ערוך, אורח חיים רלה, ג).", "רש״י מבין שקריאת שמע שעל המיטה היא העיקר. **תוספות** מקשים עליו, כי אז לא היו מברכים לפניה ולאחריה. **רבינו תם** מסביר שזמן ערבית מתחיל כבר מפלג המנחה, לפי רבי יהודה.", "**תרומה** היא חלק מהיבול שניתן לכהן, ומותר לאכול אותה רק בטהרה. כהן שנטמא, טבל וחיכה לשקיעה, נטהר ויכול לאכול תרומה בצאת הכוכבים."]
+  },
+  mishna: {
+    explain: "המשנה מתארת את **שלשלת מסירת התורה**: ממשה ליהושע, לזקנים, לנביאים ולאנשי כנסת הגדולה.\n\nאנשי כנסת הגדולה נתנו שלוש עצות:\n- **מתונים בדין**: לא למהר לפסוק.\n- **להעמיד תלמידים הרבה**.\n- **סיג לתורה**: גדר שמרחיקה מהעבירה.",
+    translate: "משה קיבל את התורה בסיני ומסר אותה ליהושע, ויהושע לזקנים, והזקנים לנביאים, והנביאים מסרו אותה לאנשי כנסת הגדולה. הם אמרו שלושה דברים: היו סבלניים בדין, העמידו תלמידים רבים, ועשו גדר לתורה.",
+    q: "למה מסכת אבות פותחת בשלשלת המסירה?",
+    a: "כדי ללמד שגם המוסר והמידות שבמסכת נמסרו מסיני, ולא חכמי המשנה המציאו אותם (ברטנורא).",
+    c: "ההנהגות במסכת הן חלק מהתורה שנמסרה, ולכן הן מחייבות.",
+    sources: ["ברטנורא על אבות א, א", "אבות דרבי נתן, פרק א", "רמב״ם, הקדמה למשנה תורה: שלשלת המסורה", "תהלים פט, ג: ״עולם חסד יבנה״"],
+    followups: ["**סיג לתורה** הוא גדר: איסור נוסף שמרחיק את האדם מהעבירה עצמה. דוגמה מברכות: חכמים אמרו ״עד חצות״ כדי שלא יאחר.", "**על שלושה דברים העולם עומד**: תורה, עבודה (הקרבנות, ובזמננו התפילה) וגמילות חסדים. לפי ברטנורא, בלי התורה העולם לא היה נברא.", "**שלא על מנת לקבל פרס**: לעבוד את ה׳ מאהבה, לא בשביל שכר. ״פרס״ הוא מתנה קטנה שנותנים בלי חובה."]
+  },
+  chumash: {
+    explain: "הפסוקים מתארים את **תחילת הבריאה**: בהתחלה הארץ הייתה ״תהו ובהו״ וחושך. אלוהים ברא את האור, הבדיל בינו לבין החושך, וקרא לאור **יום** ולחושך **לילה**.",
+    translate: "בהתחלה, כשאלוהים ברא את השמים ואת הארץ, הארץ הייתה שוממה וריקה, חושך היה על פני המים העמוקים, ורוח אלוהים ריחפה מעל המים.",
+    q: "רש״י שואל: למה התורה פותחת בבריאת העולם ולא במצווה הראשונה (״החדש הזה לכם״)?",
+    a: "כדי שאם אומות העולם יאמרו לישראל ״גזלנים אתם, שכבשתם את ארצות שבעת העמים״, יענו: כל הארץ של הקב״ה, הוא ברא אותה ונתן אותה למי שישר בעיניו.",
+    c: "סיפור הבריאה הוא היסוד לזכות של ישראל בארץ.",
+    sources: ["רש״י על בראשית א, א", "שמות יב, ב: ״החדש הזה לכם״", "תהלים קיא, ו: ״כח מעשיו הגיד לעמו״", "בראשית רבה א"],
+    followups: ["**תהו ובהו** לפי רש״י: ״תהו״ הוא לשון תימהון ושממון, שאדם משתומם כשהוא רואה את ה״בהו״, הריקנות.", "**ויבדל**: לפי רש״י, ה׳ ראה שהאור אינו ראוי שישתמשו בו רשעים, וגנז אותו לצדיקים לעתיד לבוא.", "**יום אחד** ולא ״יום ראשון״: לפי רש״י, כי ביום הזה הקב״ה היה יחיד בעולמו."]
+  },
+  book: {
+    explain: "הרמח״ל פותח בשאלת היסוד: **מה החובה של האדם בעולמו**. התשובה: האדם נברא כדי **להתענג על ה׳** וליהנות מזיו השכינה, וזה התענוג האמיתי. העולם הזה הוא הדרך להגיע לשם, דרך המצוות.",
+    translate: "הבסיס של חסידות ושל עבודת ה׳ השלמה הוא שהאדם יבין ויהיה בטוח מה התפקיד שלו בעולם, ולאיזו מטרה הוא צריך לכוון את כל מה שהוא עושה בחייו.",
+    q: "מה היסוד של כל עבודת ה׳?",
+    a: "שהאדם יבין בבירור מה חובתו בעולם, ולאן הוא מכוון את כל עמלו.",
+    c: "בלי הבהירות הזו כל העבודה חסרה כיוון, ולכן הספר פותח בה.",
+    sources: ["מסילת ישרים, פרק א", "אבות ד, טז: ״העולם הזה דומה לפרוזדור״", "עירובין כב ע״א: ״היום לעשותם ומחר לקבל שכרם״", "דרך ה׳ לרמח״ל, חלק א"],
+    followups: ["לפי הרמח״ל, העולם הזה הוא **פרוזדור**: מקום של הכנה ועבודה. התענוג האמיתי הוא בעולם הבא.", "הדרך המעשית היא **המצוות**, ובספר עצמו הסדר מתחיל ב**זהירות**: לשים לב למעשים ולבדוק אותם.", "**דבקות** היא הקרבה לה׳, והרמח״ל רואה בה את השלמות האמיתית."]
+  },
+  upload: {
+    explain: "בהדגמה אין לי את התוכן של הצילום שלך, אז זו תשובה מדומה. באפליקציה האמיתית Claude יקרא את הקטע שסימנת ויסביר אותו, בהתחשב ברקע של התיקיות ובתמלול הדף.",
+    translate: "באפליקציה האמיתית יופיע כאן תרגום של הקטע שסימנת לעברית של היום.",
+    q: "מה הקטע שואל?", a: "באפליקציה האמיתית תופיע כאן התשובה של הקטע.", c: "וכאן המסקנה.",
+    sources: ["באפליקציה האמיתית יופיעו כאן מקורות לפי הקטע שסימנת."],
+    followups: ["זו תשובת המשך מדומה. באפליקציה האמיתית Claude ימשיך את השיחה ויזכור את מה שכבר נאמר."]
+  }
+};
+const GLOSS = { "תנא": "התנא, חכם המשנה", "היכא": "איפה", "קאי": "עומד", "דקתני": "שהוא שונה", "ותו": "ועוד", "מאי": "מה", "שנא": "שונה", "דתני": "ששנה", "ברישא": "בהתחלה", "לתני": "שישנה", "אקרא": "על הפסוק", "דכתיב": "שכתוב", "והכי": "וכך", "קתני": "הוא שונה", "דשכיבה": "של שכיבה", "אימת": "מתי", "בעית": "תרצה", "אימא": "אמור", "יליף": "לומד", "מברייתו": "מבריאתו", "סיפא": "סוף המשנה", "והדר": "ואחר כך", "דקאי": "שעומד", "פריש": "מפרש", "מילי": "דברים", "מכדי": "הרי", "אכלי": "אוכלים", "מלתא": "דבר", "אגב": "בדרך", "אורחיה": "דרכו", "קמשמע": "משמיע", "לן": "לנו", "דכפרה": "שהכפרה", "מעכבא": "מעכבת", "מאימתי": "מאיזו שעה", "בערבין": "בערב", "בתרומתן": "בתרומה שלהם", "האשמורה": "המשמרת, חלק מהלילה", "חצות": "אמצע הלילה", "המשתה": "הסעודה, החתונה", "הקטר": "הקטרה על המזבח", "חלבים": "החלבים של הקרבן", "מתונים": "סבלניים, לא ממהרים", "סיג": "גדר", "פרס": "מתנה, שכר", "מסרוה": "מסרו אותה", "תהו": "שממה", "ובהו": "וריקנות", "תהום": "מים עמוקים", "ויבדל": "והפריד", "מגמתו": "מטרתו", "העידון": "העונג", "מחוז": "מקום", "חפצנו": "הרצון שלנו", "לפרוזדור": "למסדרון, חדר כניסה" };
+function gloss(sel) {
+  const out = [], seen = new Set();
+  for (const raw of sel.split(/\s+/)) {
+    const w = raw.replace(/[^א-ת]/g, "");
+    const g = GLOSS[w] || (w.length > 3 ? GLOSS[w.slice(1)] : null);
+    if (g && !seen.has(w)) { seen.add(w); out.push(`**${w}**: ${g}`); }
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+const CTX = {
+  gemara: { context: "**איפה אנחנו:** תחילת מסכת ברכות, הדף הראשון בש״ס. המשנה פותחת בזמן קריאת שמע של ערבית.\n\n**מה לפני:** כלום. זו פתיחת הש״ס, ולכן הגמרא שואלת ״תנא היכא קאי״: על מה המשנה סומכת כשהיא מניחה שיש חובה לקרוא.\n\n**מה אחרי:** הגמרא תברר מתי בדיוק ״צאת הכוכבים״, ותדון בשיטות רבי אליעזר, חכמים ורבן גמליאל.",
+    kabbalah: "**אשמורות הלילה:** בקבלה, חלוקת הלילה למשמרות קשורה ל**תיקון חצות**, המנהג לקום בחצות ולהתאבל על החורבן. הגמרא (ג ע״א) מביאה שבכל משמר הקב״ה ״שואג כארי״.\n\nבקטע עצמו אין מונח קבלי מובהק. זו הלכה של זמנים." },
+  mishna: { context: "**איפה אנחנו:** פתיחת מסכת אבות, שנוהגים ללמוד בשבתות הקיץ.\n\n**למה כאן:** המסכת באה אחרי מסכתות של דינים ומשפט (סדר נזיקין), ופותחת בשלשלת המסירה כדי לומר שגם המוסר הוא תורה מסיני.\n\n**מה אחרי:** סדר החכמים ממשיך דור אחרי דור: שמעון הצדיק, אנטיגנוס, ואחר כך הזוגות.",
+    kabbalah: "**על שלשה דברים העולם עומד:** בספרי הקבלה והחסידות שלושת העמודים מקבילים לשלוש ספירות:\n- **תורה**: תפארת\n- **עבודה**: גבורה\n- **גמילות חסדים**: חסד\n\nהרעיון: העולם מתקיים מאיזון בין שלוש המידות האלה." },
+  chumash: { context: "**איפה אנחנו:** הפסוקים הראשונים בתורה, היום הראשון של הבריאה.\n\n**רש״י פותח בשאלה:** למה התורה מתחילה בבריאה ולא במצווה הראשונה. התשובה קושרת את הבריאה לזכות ישראל בארץ.\n\n**מה אחרי:** ששת ימי הבריאה, ובסופם השבת.",
+    kabbalah: "**האור הגנוז:** רש״י אומר שה׳ ״הבדילו לצדיקים לעתיד לבוא״. בקבלה זה **האור הראשון**, שנגנז בתורה ובצדיקים ומתגלה במעשים טובים.\n\nגם **תהו** הוא מונח קבלי: **עולם התהו**, שלב שבו האורות היו גדולים מדי לכלים, ומשם **שבירת הכלים**." },
+  book: { context: "**איפה אנחנו:** פרק א של מסילת ישרים, ״בביאור כלל חובת האדם בעולמו״.\n\n**המבנה של הספר:** הרמח״ל בונה סולם לפי ברייתא דרבי פנחס בן יאיר: זהירות, זריזות, נקיות, פרישות, טהרה, חסידות, ענוה, יראת חטא וקדושה. הפרק הזה הוא היסוד שלפני כל המדרגות.\n\n**מה אחרי:** פרק ב מתחיל במדרגה הראשונה, **זהירות**.",
+    kabbalah: "הרמח״ל היה מקובל, וכאן הוא כותב בשפה פשוטה רעיון קבלי:\n- **זיו השכינה**: האור של הנוכחות האלוקית; ההנאה ממנו היא התכלית.\n- **דבקות**: הקשר הקרוב ביותר לה׳, ולפי הרמח״ל ״השלמות האמיתי״.\n\nבספרו **דרך ה׳** הוא מסביר את אותו רעיון בשפה קבלית מלאה." },
+  upload: { context: "זו תשובה מדומה. באפליקציה האמיתית Claude יסביר איפה הקטע נמצא, מה לפניו ומה אחריו, בהתחשב ברקע של התיקיות.",
+    kabbalah: "זו תשובה מדומה. באפליקציה האמיתית Claude יזהה מונחים קבליים בקטע ויסביר אותם בפשטות." }
+};
+const ABBR = { "רש״י": "רבי שלמה יצחקי, הפרשן המרכזי על התנ״ך והתלמוד", "מתני׳": "מתניתין, כלומר המשנה", "גמ׳": "גמרא", "הקב״ה": "הקדוש ברוך הוא", "ג״כ": "גם כן", "ע״א": "עמוד א", "ע״ב": "עמוד ב", "ד״ה": "דיבור המתחיל", "ז״ל": "זכרונם לברכה", "א״ר": "אמר רבי", "ת״ר": "תנו רבנן", "ת״ש": "תא שמע, בוא ושמע", "א״כ": "אם כן", "ע״כ": "על כרחך, או: עד כאן", "וכו׳": "וכולי", "כו׳": "וכולי", "שו״ע": "שולחן ערוך", "או״ח": "אורח חיים", "תנ״ך": "תורה, נביאים, כתובים", "ש״ס": "שישה סדרים, כל התלמוד", "ית״ש": "יתברך שמו", "רמח״ל": "רבי משה חיים לוצאטו", "א״ס": "אין סוף", "אבי״ע": "אצילות, בריאה, יצירה, עשייה: ארבעת העולמות", "חב״ד": "חכמה, בינה, דעת", "חג״ת": "חסד, גבורה, תפארת", "נה״י": "נצח, הוד, יסוד", "ז״א": "זעיר אנפין", "זו״ן": "זעיר אנפין ונוקבא", "או״א": "אבא ואמא, הפרצופים של חכמה ובינה", "א״א": "אריך אנפין", "ע״ס": "עשר ספירות", "או״פ": "אור פנימי", "או״מ": "אור מקיף", "ר״ת": "ראשי תיבות", "פי׳": "פירוש", "ר׳": "רבי" };
+const KAB = { "שכינה": "הנוכחות האלוקית בעולם. בקבלה מזוהה עם הספירה **מלכות**.", "זיו": "האור והזוהר של השכינה. ״ליהנות מזיו השכינה״ הוא התענוג של הנשמות בעולם הבא.", "דבקות": "הקשר הקרוב ביותר לה׳, כשהמחשבה והרצון של האדם מחוברים אליו.", "תהו": "**עולם התהו**: שלב בבריאה שבו האורות היו חזקים מדי לכלים, ולכן הכלים נשברו (**שבירת הכלים**).", "צמצום": "ה׳ ״צמצם״ את האור האין־סופי כדי לפנות מקום לעולם מוגבל. רעיון מרכזי בקבלת האר״י.", "תיקון": "החזרת הניצוצות שנפלו בשבירת הכלים למקומם, בעיקר על ידי מצוות.", "קליפה": "כוח שמסתיר את האור האלוקי, כמו קליפה שמכסה פרי.", "ספירות": "עשר מידות שדרכן האור האלוקי מתגלה: כתר, חכמה, בינה, חסד, גבורה, תפארת, נצח, הוד, יסוד, מלכות.", "חסד": "הספירה של נתינה ואהבה ללא גבול. מקבילה לאברהם.", "גבורה": "הספירה של צמצום, דין וגבול. מקבילה ליצחק.", "תפארת": "הספירה שמאזנת בין חסד לגבורה. מקבילה ליעקב ולתורה.", "מלכות": "הספירה האחרונה, שמקבלת מכל הספירות ומתגלה בעולם. מזוהה עם השכינה.", "יסוד": "הספירה שמחברת ומעבירה את השפע למלכות. מקבילה ליוסף.", "כתר": "הספירה העליונה, הרצון שמעל השכל.", "ניצוץ": "חלק מהאור האלוקי שנפל בשבירת הכלים ומחכה לתיקון.", "פרצוף": "מבנה שלם של ספירות שמתפקד כ״דמות״, כמו אריך אנפין או זעיר אנפין.", "אצילות": "העולם העליון מבין ארבעת העולמות, הקרוב ביותר לאין סוף.", "גנוז": "**האור הגנוז**: האור של ששת ימי בראשית, שה׳ גנז לצדיקים." };
+const normHeb = s => s.replace(/"/g, "״").replace(/'/g, "׳");
+function findAbbr(text) {
+  const out = new Map();
+  for (const raw of normHeb(text).split(/\s+/)) {
+    const w = raw.replace(/[^א-ת״׳]/g, "").replace(/^[ובדהלמש](?=[א-ת]+[״׳])/, m => ABBR[raw.replace(/[^א-ת״׳]/g, "")] ? m : "");
+    const k = ABBR[w] ? w : ABBR[w.slice(1)] ? w.slice(1) : null;
+    if (k && !out.has(k)) out.set(k, ABBR[k]);
+  }
+  return [...out].map(([k, v]) => `**${k}**: ${v}`);
+}
+function findKab(text) {
+  const out = new Map();
+  for (const raw of text.split(/\s+/)) {
+    const w = raw.replace(/[^א-ת]/g, "");
+    const k = [w, w.slice(1), w.slice(2), w.replace(/תו$/, "ה")].find(x => x.length > 1 && KAB[x]);
+    if (k && !out.has(k)) out.set(k, KAB[k]);
+    if (out.size >= 4) break;
+  }
+  return [...out].map(([k, v]) => `- **${k}**: ${v}`);
+}
+function mockAnswer(page, msgs) {
+  const K = KINFO[page.kind] || KINFO.upload, C = CTX[page.kind] || CTX.upload, users = msgs.filter(m => m.role === "user"), u = users[users.length - 1];
+  const ci = CHIPS.findIndex(c => c.q === u.content);
+  const ref = u.sel ? `על ״${clip(u.sel.replace(/\s+/g, " "), 50)}״:\n\n` : u.crop ? "על הקטע שסימנת בתמונה:\n\n" : "";
+  const src = u.sel || page.transcript || "";
+  if (ci === 0) return ref + C.context;
+  if (ci === 1) {
+    const ab = findAbbr(src);
+    if (!ab.length) return ref + "לא מצאתי ראשי תיבות בקטע הזה.";
+    return ref + (u.sel ? "" : "בדף הזה מופיעים:\n") + ab.map(x => "- " + x).join("\n");
+  }
+  if (ci === 2) { const kb = u.sel ? findKab(u.sel) : []; return ref + (kb.length ? kb.join("\n") : C.kabbalah); }
+  if (users.length === 1) return ref + `לשאלתך, ״${clip(u.content, 60)}״:\n\n` + K.explain;
+  return (u.crop ? "על הקטע הנוסף שסימנת:\n\n" : "") + K.followups[(users.length - 2) % K.followups.length];
+}
+
+async function answer(chatId) {
+  const chat = db.chats[chatId], page = db.pages[chat.pageId], msgs = db.messages[chatId];
+  const lastUser = msgs[msgs.length - 1];
+  const a = { role: "assistant", content: "", pending: true }; msgs.push(a);
+  const ctl = new AbortController(); S.running[chatId] = ctl;
+  refreshChat(chatId);
+  const onText = t => { a.content = t; updateBubble(chatId, msgs.length - 1); };
+  const s = await getSample();
+  const lim = s ? await getLimits() : null;
+  const needImg = !!lastUser.crop;
+  try {
+    if (!s || (needImg && !lim?.images)) {
+      a.demo = true;
+      await sleep(900 + Math.random() * 700);
+      if (ctl.signal.aborted) throw { code: "cancelled" };
+      if (takeFail()) throw { code: "rate_limited" };
+      await fakeStream(mockAnswer(page, msgs.slice(0, -1)), onText, ctl.signal);
+    } else {
+      const turns = [{ role: "user", content: contextFor(page) }];
+      msgs.slice(0, -1).forEach((m, i, arr) => {
+        if (m.role === "user") turns.push({ role: "user", content: userTurn(m, i === arr.length - 1) });
+        else if (m.content) turns.push({ role: "assistant", content: m.content });
+      });
+      const opts = { cache: false, signal: ctl.signal, onText: ({ text }) => onText(text) };
+      if (needImg) opts.images = [dataURLtoBlob(lastUser.crop)];
+      const { text } = await s(turns, opts);
+      a.content = text;
+    }
+  } catch (e) {
+    if (e?.code === "refused") a.content = ""; else if (e?.text) a.content = e.text;
+    if (e?.code !== "cancelled") a.error = errCopy(e?.code);
+    else if (!a.content) a.content = "(נעצר)";
+  }
+  a.pending = false; delete S.running[chatId];
+  save(); refreshChat(chatId);
+}
+
+/* transcription: page split into overlapping strips so small print survives downsizing */
+async function tiles(blob, n) {
+  const img = await loadImg(URL.createObjectURL(blob));
+  const W = img.naturalWidth, H = img.naturalHeight, out = [];
+  if (n <= 1) return [blob];
+  const ov = Math.round(H * 0.06), step = H / n;
+  for (let i = 0; i < n; i++) {
+    const y0 = Math.max(0, Math.round(i * step - ov)), y1 = Math.min(H, Math.round((i + 1) * step + ov));
+    const c = document.createElement("canvas"); c.width = W; c.height = y1 - y0;
+    c.getContext("2d").drawImage(img, 0, y0, W, y1 - y0, 0, 0, W, y1 - y0);
+    out.push(await new Promise(r => c.toBlob(r, "image/jpeg", 0.92)));
+  }
+  return out;
+}
+const tq = []; let tBusy = false;
+function queueTranscribe(id) { if (!db.settings.realAI) { transcribe(id); return; } tq.push(id); if (!tBusy) runQueue(); }
+async function runQueue() { tBusy = true; while (tq.length) await transcribe(tq.shift()); tBusy = false; }
+async function transcribe(id) {
+  const p = db.pages[id]; if (!p) return;
+  p.status = "transcribing"; p.transcript = ""; p.error = null; p.demo = false; save(); livePage(id);
+  const s = await getSample(), lim = s ? await getLimits() : null;
+  if (!s || !lim?.images) return mockTranscribe(p);
+  try {
+    const blob = p.imageKey.startsWith("gen:") ? GEN[p.imageKey.slice(4)].blob : await kvGet(p.imageKey);
+    const n = Math.max(1, Math.min(lim.images.maxCount || 1, p.h > p.w * 1.2 ? 3 : 2));
+    const parts = await tiles(blob, n);
+    const prompt = `מצורפים ${parts.length} חלקים חופפים של צילום דף אחד מספר בעברית, לפי הסדר מלמעלה למטה. החפיפה ביניהם קטנה: אל תכפיל שורות שמופיעות בשני חלקים.\n` +
+      "תמלל את כל הטקסט בדף במדויק, אות באות, בלי לתקן ובלי להוסיף ניקוד או הסברים. שמור על קיצורים וראשי תיבות כפי שהם.\n" +
+      "אם זה דף גמרא: חלק לפי הקטעים, עם כותרת בשורה נפרדת בצורה \"## משנה\", \"## גמרא\", \"## רש״י\", \"## תוספות\" (וכן הלאה לפי מה שיש בדף). רש״י ותוספות כתובים בכתב רש״י; תמלל אותם באותיות רגילות.\n" +
+      "אם זה ספר אחר: כותרת ## לכל חלק ברור בדף, ופסקאות כמו במקור.\n" +
+      "מילה שאינה קריאה: כתוב [?]. החזר רק את התמלול.";
+    const { text } = await s(prompt, { images: parts, onText: ({ text }) => { p.transcript = text; livePage(id, true); } });
+    p.transcript = text; p.status = "ready";
+  } catch (e) {
+    p.status = "error"; p.error = errCopy(e?.code); if (e?.text) p.transcript = e.text;
+  }
+  save(); livePage(id);
+}
+
+async function mockTranscribe(p) {
+  const id = p.id;
+  p.phase = "upload"; p.progress = 0; livePage(id, true);
+  for (let i = 1; i <= 5; i++) { await sleep(200); p.progress = i * 6; livePage(id, true); }
+  p.phase = "read"; livePage(id, true);
+  await sleep(700);
+  if (takeFail()) { p.status = "error"; p.error = "השרת לא הגיב (תקלה מדומה)."; p.phase = null; save(); livePage(id); return; }
+  const full = trOf(p.kind, p.n), parts = full.split(/(\s+)/);
+  let acc = "";
+  for (let i = 0; i < parts.length; i += 6) {
+    acc += parts.slice(i, i + 6).join(""); p.transcript = acc; p.progress = 30 + Math.round((70 * i) / parts.length);
+    livePage(id, true); await sleep(55);
+  }
+  p.transcript = full; p.status = "ready"; p.demo = true; p.phase = null; p.progress = 100;
+  if (META[p.kind] && p.title === "דף חדש") p.title = uniqueTitle(titleOf(p.kind, p.n), p.folderId, p.id);
+  save(); livePage(id);
+}
+
+/* ---------- uploads ---------- */
+async function addGenPhoto(kind, n, folderId) {
+  const ph = await photoize(genKey(kind, n)), key = "img-" + uid();
+  await kvSet(key, ph.blob); urls[key] = URL.createObjectURL(ph.blob);
+  const sib = pagesIn(folderId);
+  const p = { id: "p" + uid(), folderId, kind, n, title: "דף חדש", notes: "", imageKey: key, w: ph.w, h: ph.h, status: "transcribing", phase: "upload", progress: 0, transcript: "", createdAt: Date.now(), pos: sib.length + 1 };
+  db.pages[p.id] = p; save(); return p;
+}
+function guessKind(fid) {
+  const names = path(fid).map(f => f.name).join(" ");
+  if (/חומש|בראשית|שמות|תנ״ך/.test(names)) return "chumash";
+  if (/משנה|אבות/.test(names)) return "mishna";
+  if (/מוסר|מסילת|ספר/.test(names)) return "book";
+  return "gemara";
+}
+function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+async function addPhoto(file, folderId) {
+  let img;
+  try { img = await loadImg(URL.createObjectURL(file)); }
+  catch { toast("לא הצלחתי לפתוח את התמונה. נסה לצלם שוב או לבחור קובץ JPEG."); return null; }
+  const W = img.naturalWidth, H = img.naturalHeight, k = Math.min(1, Math.sqrt(16e6 / (W * H))); // 16 MP cap (iPhone canvas limit)
+  const c = document.createElement("canvas"); c.width = Math.round(W * k); c.height = Math.round(H * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+  const key = "img-" + uid(); await kvSet(key, blob); urls[key] = URL.createObjectURL(blob);
+  const siblings = pagesIn(folderId);
+  const p = { id: "p" + uid(), folderId, kind: "upload", title: `דף ${siblings.length + 1}`, notes: "", imageKey: key, w: c.width, h: c.height, status: "transcribing", transcript: "", createdAt: Date.now(), pos: siblings.length + 1 };
+  db.pages[p.id] = p; save();
+  return p;
+}
+$("#camIn").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const p = await addPhoto(f, S.cam?.folder || S.uploadTo || "root"); if (!p) return; S.cam = null;
+  go({ name: "page", id: p.id, tab: "image" }); queueTranscribe(p.id);
+};
+$("#galIn").onchange = async e => {
+  const files = [...e.target.files]; e.target.value = ""; if (!files.length) return;
+  const made = [];
+  for (const f of files) { const p = await addPhoto(f, S.uploadTo || "root"); if (p) made.push(p); }
+  if (made.length === 1) go({ name: "page", id: made[0].id, tab: "image" }); else render();
+  made.forEach(p => queueTranscribe(p.id));
+  if (made.length > 1) toast(`נוספו ${made.length} דפים. התמלול רץ ברקע.`);
+};
+
+/* ---------- rendering ---------- */
+const screen = $("#screen");
+function go(v) { S.view = v; closeSheet(); render(); }
+function render() {
+  const v = S.view;
+  if (v.name === "folder" && !db.folders[v.id]) v.id = "root";
+  if (v.name === "page" && !db.pages[v.id]) return go({ name: "folder", id: "root" });
+  if (v.name === "chat" && !db.chats[v.id]) return go({ name: "folder", id: "root" });
+  if (v.name === "folder") renderFolder(v.id);
+  else if (v.name === "page") renderPage(v.id, v.tab || "image");
+  else if (v.name === "camera") { if (!S.cam) return go({ name: "folder", id: "root" }); renderCamera(); }
+  else renderChat(v.id);
+}
+
+function pageBadge(p) {
+  if (p.status === "transcribing") return `<span class="badge busy">${p.phase === "upload" ? "מעלה…" : "מתמלל…"}</span>`;
+  if (p.status === "error") return '<span class="badge err">התמלול נכשל</span>';
+  const n = chatsOf(p.id).length;
+  return n ? `<span class="badge">${count(n, "שיחה אחת", "שיחות")}</span>` : '<span class="badge">מוכן</span>';
+}
+function renderFolder(id) {
+  const f = db.folders[id], subs = kids(id), pages = pagesIn(id), root = id === "root";
+  S.uploadTo = id;
+  let h = root
+    ? `<header class="bar"><h1 class="brand">הלימוד שלי</h1><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`
+    : `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${f.parentId}" aria-label="חזרה">${ic("back")}</button><h1>${esc(f.name)}</h1><button class="icon-btn" data-act="folder-menu" data-id="${id}" aria-label="אפשרויות לתיקייה">${ic("more")}</button></header>
+       <nav class="crumbs" aria-label="מיקום">${path(id).map((x, i, a) => i === a.length - 1 ? `<span class="here">${esc(x.name)}</span>` : `<button data-act="open-folder" data-id="${x.id}">${esc(x.name)}</button><span>›</span>`).join("")}</nav>`;
+  h += `<main class="scroll">`;
+  if (root) {
+    const recent = Object.values(db.folders).filter(x => x.lastAt && db.pages[x.lastPageId]?.folderId === x.id).sort((a, b) => b.lastAt - a.lastAt).slice(0, 6);
+    if (recent.length) h += `<section><h2 class="sec-label">ממשיכים ללמוד</h2><div class="list">${recent.map(x => {
+      const p = db.pages[x.lastPageId], ps = pagesIn(x.id), i = ps.indexOf(p) + 1;
+      const trail = path(x.id).filter(y => y.id !== "root" && y.id !== x.id).map(y => y.name).join(" › ");
+      return `<button class="row cont" data-act="open-page" data-id="${p.id}"><span class="ct">${imgURL(p) ? `<img src="${imgURL(p)}" alt="">` : ""}</span><span class="tx"><div class="n">${esc(x.name)}</div>${trail ? `<div class="m">${esc(trail)}</div>` : ""}<div class="m"><b>${esc(p.title)}</b> · דף ${i} מתוך ${ps.length} · ${ago(x.lastAt)}</div></span><span class="chev">${ic("chev")}</span></button>`;
+    }).join("")}</div></section>`;
+  } else if (db.pages[f.lastPageId]?.folderId === id) {
+    const lp = db.pages[f.lastPageId];
+    h += `<button class="btn" style="justify-content:flex-start" data-act="open-page" data-id="${lp.id}">${ic("image")}<span>המשך מ״${esc(lp.title)}״ · דף ${pages.indexOf(lp) + 1} מתוך ${pages.length}</span></button>`;
+  }
+  if (!root) h += f.notes
+    ? `<section class="notes"><div class="h"><b>רקע לתיקייה</b><button data-act="edit-notes" data-kind="folder" data-id="${id}">ערוך</button></div><p>${esc(f.notes)}</p></section>`
+    : `<button class="notes empty" data-act="edit-notes" data-kind="folder" data-id="${id}">+ הוסף רקע לתיקייה. Claude יקבל אותו בכל שאלה על הדפים כאן.</button>`;
+  if (subs.length) h += `<section><h2 class="sec-label">${root ? "הספרים שלי" : "תיקיות"}</h2><div class="list">${subs.map(s => {
+    const n1 = kids(s.id).length, n2 = pagesIn(s.id).length;
+    const meta = [n1 ? count(n1, "תיקייה אחת", "תיקיות") : "", n2 ? count(n2, "דף אחד", "דפים") : ""].filter(Boolean).join(" · ") || "ריקה";
+    return `<button class="row" data-act="open-folder" data-id="${s.id}"><span class="fi">${ic("folder")}</span><span class="tx"><div class="n">${esc(s.name)}</div><div class="m">${meta}</div></span><span class="chev">${ic("chev")}</span></button>`;
+  }).join("")}</div></section>`;
+  if (pages.length) h += `<section><h2 class="sec-label">דפים</h2><div class="grid">${pages.map(p => `
+    <div class="card"><button data-act="open-page" data-id="${p.id}" style="display:flex;flex-direction:column;gap:6px;text-align:start">
+      <div class="thumb">${imgURL(p) ? `<img src="${imgURL(p)}" alt="" loading="lazy">` : ""}</div>
+      <div class="t">${esc(p.title)}</div><div class="m">${pageBadge(p)}</div></button>
+      <button class="more" data-act="page-menu" data-id="${p.id}" aria-label="אפשרויות לדף">${ic("more")}</button></div>`).join("")}</div></section>`;
+  if (!subs.length && !pages.length) h += `<div class="empty-state">התיקייה ריקה.<br>צלם דף, או צור תת־תיקייה (למשל פרק).</div>`;
+  h += `</main><footer class="dock">
+    <button class="btn" data-act="new-folder" data-id="${id}" aria-label="תיקייה חדשה">${ic("folderPlus")}<span>תיקייה</span></button>
+    <button class="btn" data-act="gallery" aria-label="בחר מהגלריה">${ic("image")}</button>
+    <button class="btn primary" data-act="camera">${ic("camera")}צלם דף</button></footer>`;
+  screen.innerHTML = h;
+}
+
+function md(s) {
+  return esc(s).split(/\n{2,}/).map(b => {
+    const lines = b.split("\n").filter(l => l.trim() !== "");
+    if (!lines.length) return "";
+    const inl = x => x.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    let head = "";
+    if (/^#{1,4} /.test(lines[0])) head = `<h4>${inl(lines.shift().replace(/^#+ /, ""))}</h4>`;
+    if (!lines.length) return head;
+    if (lines.every(l => /^\s*[-•*] /.test(l))) return head + "<ul>" + lines.map(l => `<li>${inl(l.replace(/^\s*[-•*] /, ""))}</li>`).join("") + "</ul>";
+    if (lines.every(l => /^\s*\d+[.)] /.test(l))) return head + "<ol>" + lines.map(l => `<li>${inl(l.replace(/^\s*\d+[.)] /, ""))}</li>`).join("") + "</ol>";
+    return head + `<p>${lines.map(inl).join("<br>")}</p>`;
+  }).join("");
+}
+
+function statusPill(p) {
+  if (p.status === "transcribing") return `<span class="pill busy">${p.phase === "upload" ? "מעלה את התמונה" : "מתמלל"}${p.progress ? ` · ${p.progress}%` : "…"} · אפשר כבר לסמן</span>`;
+  if (p.status === "error") return `<span class="pill">התמלול נכשל · <button data-act="retranscribe" data-id="${p.id}">נסה שוב</button></span>`;
+  return "";
+}
+function renderPage(id, tab) {
+  const p = db.pages[id], vs = (S.vs[id] ||= { mode: "move", poly: null, s: 0 });
+  const fo = db.folders[p.folderId]; if (fo) { fo.lastPageId = id; fo.lastAt = Date.now(); }
+  db.lastPageId = id; S.uploadTo = p.folderId; save();
+  const nChats = chatsOf(id).length, ps = pagesIn(p.folderId), idx = ps.indexOf(p);
+  const strip = !S.stripOpen ? "" : `<nav class="strip" aria-label="הדפים בתיקייה">${ps.map((q, i) => `<button class="sth${q.id === id ? " on" : ""}" data-act="open-page" data-keep-tab="1" data-id="${q.id}" aria-label="${esc(q.title)}"><img src="${imgURL(q)}" alt="" loading="lazy"><span>${i + 1}</span></button>`).join("")}<button class="sth add" data-act="camera" aria-label="צלם עוד דפים לתיקייה">${ic("camera")}</button></nav>`;
+  let h = `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${p.folderId}" aria-label="חזרה לתיקייה">${ic("back")}</button><h1>${esc(p.title)}</h1><button class="cnt" data-act="toggle-strip" aria-pressed="${!!S.stripOpen}" aria-label="הצג את כל הדפים">${ic("pages")}<span>${idx + 1} מתוך ${ps.length}</span></button><button class="icon-btn" data-act="page-menu" data-id="${id}" aria-label="אפשרויות לדף">${ic("more")}</button></header>`;
+  if (S.attach) h += `<div class="banner"><span>סמן קטע בדף כדי להוסיף אותו לשיחה</span><button data-act="cancel-attach">ביטול</button></div>`;
+  h += `<div class="tabs" role="tablist">
+    <button role="tab" aria-selected="${tab === "image"}" data-act="tab" data-tab="image">תמונה</button>
+    <button role="tab" aria-selected="${tab === "text"}" data-act="tab" data-tab="text">טקסט</button>
+    <button role="tab" aria-selected="${tab === "chats"}" data-act="tab" data-tab="chats">שיחות${nChats ? ` · ${nChats}` : ""}</button></div>`;
+  if (tab === "image") {
+    h += `<div class="pane"><div class="vwrap"><div class="viewer" id="viewer"><div class="stage" id="stage" style="width:${p.w}px;height:${p.h}px">
+        <img id="pageImg" src="${imgURL(p)}" width="${p.w}" height="${p.h}" alt="צילום הדף">
+        <svg viewBox="0 0 ${p.w} ${p.h}" width="${p.w}" height="${p.h}"><path id="shade" class="shade" fill-rule="evenodd"/><path id="lassoPath" class="lasso" vector-effect="non-scaling-stroke"/></svg></div></div>
+      <div class="float-top" id="topPill">${hintPill(p)}</div>
+      <div class="askbar" id="askbar" hidden></div>
+      <div class="tools">
+        <button class="mark-btn" data-act="toggle-strip" aria-pressed="${!!S.stripOpen}" aria-label="הצג את כל הדפים">${ic("pages")}<span dir="ltr">${idx + 1}/${ps.length}</span></button>
+        <button class="mark-btn" data-act="toggle-draw" aria-pressed="${vs.mode === "draw"}">${ic("lasso")}סמן</button>
+        <button class="round" data-act="clear-lasso" aria-label="נקה סימון">${ic("undo")}</button>
+        <button class="round" data-act="fit" aria-label="הצג דף שלם">${ic("fit")}</button></div></div>${strip}</div>`;
+  } else if (tab === "text") {
+    h += `<div class="pane"><main class="scroll" style="padding-bottom:140px">
+      ${p.notes ? `<section class="notes"><div class="h"><b>רקע לדף</b><button data-act="edit-notes" data-kind="page" data-id="${id}">ערוך</button></div><p>${esc(p.notes)}</p></section>` : `<button class="notes empty" data-act="edit-notes" data-kind="page" data-id="${id}">+ הוסף רקע לדף</button>`}
+      <section class="doc" id="docBox">${docInner(p)}</section>
+      </main>
+      <div class="askbar selbar" id="selbar" hidden><div class="top"><span class="q" id="selq"></span></div><div class="chips">${chipBtns("sel")}<button class="chip" data-act="ask-more" data-src="sel">שאלה אחרת…</button></div></div>${strip}</div>`;
+  } else {
+    const cs = chatsOf(id);
+    h += `<div class="pane"><main class="scroll">
+      ${cs.length ? `<div class="list">${cs.map(c => { const ms = db.messages[c.id] || [], la = [...ms].reverse().find(m => m.role === "assistant" && m.content); return `<button class="row chatrow" data-act="open-chat" data-id="${c.id}"><span class="fi">${ic("chat")}</span><span class="tx"><div class="n">${esc(c.title)}</div><div class="prev">${esc((la?.content || "").replace(/\*\*/g, ""))}</div></span></button>`; }).join("")}</div>`
+        : `<div class="empty-state">עוד אין שיחות על הדף הזה.<br>סמן קטע בתמונה או בטקסט ולחץ ״הקשר״.</div>`}
+      <button class="btn" data-act="ask-more" data-src="none">${ic("plus")}שאלה כללית על הדף</button></main></div>`;
+  }
+  screen.innerHTML = h;
+  if (S.slide) { screen.querySelector(".pane")?.classList.add(S.slide > 0 ? "in-next" : "in-prev"); S.slide = 0; }
+  if (tab === "image") mountViewer(p);
+  screen.querySelector(".sth.on")?.scrollIntoView({ inline: "center", block: "nearest" });
+  if (tab === "text") $("#selbar").addEventListener("mousedown", e => e.preventDefault());
+}
+function hintPill(p) {
+  const vs = S.vs[p.id], st = statusPill(p);
+  if (st || vs.poly) return st;
+  if (vs.mode === "draw") return '<span class="pill">סמן באצבע אחת · שתי אצבעות לזום</span>';
+  return "";
+}
+function goPage(d) {
+  const v = S.view, p = db.pages[v.id]; if (!p) return;
+  const ps = pagesIn(p.folderId), j = ps.indexOf(p) + d;
+  if (j < 0 || j >= ps.length) { toast(j < 0 ? "זה הדף הראשון בתיקייה" : "זה הדף האחרון. אפשר לצלם עוד עם +"); if (v.tab !== "text" && S.vs[p.id]?.fitted) VW?.fit(); return; }
+  S.slide = d; S.swiped = true; S.editing = null; go({ name: "page", id: ps[j].id, tab: v.tab || "image" });
+}
+function docInner(p) {
+  if (S.editing === p.id) return `<textarea class="field edit" id="editArea" aria-label="עריכת התמלול">${esc(p.transcript)}</textarea><div class="row-end" style="margin-top:10px"><button class="btn small" data-act="cancel-edit">ביטול</button><button class="btn small primary" style="flex:none" data-act="save-edit" data-id="${p.id}">שמור</button></div>`;
+  const meta = p.status === "transcribing" ? `מתמלל…${p.progress ? " " + p.progress + "%" : ""}` : `תומלל ע״י ${MODEL[db.settings.transcribe]}${p.demo ? " (מדומה)" : ""}`;
+  return `<div class="tools-row"><span class="meta">${meta} · סמן טקסט כדי לשאול</span>${p.status === "ready" ? `<button class="btn small" data-act="edit-text" data-id="${p.id}">${ic("pencil")}ערוך</button>` : ""}</div>
+    ${p.status === "error" ? `<div class="errbox"><span>${esc(p.error)}</span><button class="btn small" data-act="retranscribe" data-id="${p.id}">נסה שוב</button></div>` : ""}
+    <div class="transcript" id="transcript">${p.transcript ? md(p.transcript) : ""}${p.status === "transcribing" ? '<span class="caret"></span>' : ""}</div>`;
+}
+const chipBtns = src => CHIPS.map((c, i) => `<button class="chip${i === 0 ? " main" : ""}" data-act="quick-ask" data-src="${src}" data-i="${i}">${c.label}</button>`).join("");
+
+function livePage(id, light) {
+  const v = S.view;
+  if (v.name === "folder") { if (!light) renderFolder(v.id); return; }
+  if (v.name !== "page" || v.id !== id) return;
+  const p = db.pages[id];
+  const h1 = screen.querySelector(".bar h1"); if (h1) h1.textContent = p.title;
+  const tp = $("#topPill"); if (tp) tp.innerHTML = statusPill(p);
+  const d = $("#docBox"); if (d && S.editing !== id) d.innerHTML = docInner(p);
+}
+
+/* ---------- viewer: pinch zoom, pan, freehand lasso ---------- */
+let VW = null;
+function mountViewer(p) {
+  const vp = $("#viewer"), stage = $("#stage"), img = $("#pageImg"), vs = S.vs[p.id];
+  const W = p.w, H = p.h;
+  const apply = () => { stage.style.transform = `translate(${vs.tx}px,${vs.ty}px) scale(${vs.s})`; };
+  const fit = () => { const r = vp.getBoundingClientRect(); vs.s = vs.fitS = Math.min(r.width / W, (r.height - 70) / H) * 0.96; vs.tx = (r.width - W * vs.s) / 2; vs.ty = Math.max(8, (r.height - 70 - H * vs.s) / 2); vs.fitted = true; apply(); };
+  if (!vs.s || vs.fitted) fit(); else apply();
+  const pts = new Map(); let draw = null, pinch = null, pan = null, swipe = null;
+  const local = e => { const r = vp.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const toImg = q => ({ x: (q.x - vs.tx) / vs.s, y: (q.y - vs.ty) / vs.s });
+  const dpath = a => a.map((q, i) => `${i ? "L" : "M"}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join("");
+  function paint() {
+    const lp = $("#lassoPath"), sh = $("#shade");
+    const a = draw || vs.poly;
+    lp.setAttribute("d", a ? dpath(a) + (vs.poly && !draw ? "Z" : "") : "");
+    sh.setAttribute("d", vs.poly && !draw ? `M0 0H${W}V${H}H0Z` + dpath(vs.poly) + "Z" : "");
+    showAskbar(p);
+  }
+  paint();
+  vp.onpointerdown = e => {
+    e.preventDefault(); // no text-selection drag: it made the browser cancel the next mark
+    if (e.isPrimary) { pts.clear(); draw = null; pinch = null; pan = null; swipe = null; try { getSelection().removeAllRanges(); } catch {} } // a new gesture: drop any finger we never saw lift
+    try { vp.setPointerCapture(e.pointerId); } catch {}
+    pts.set(e.pointerId, local(e));
+    if (pts.size === 2) {
+      draw = null; pan = null; swipe = null; paint();
+      const [a, b] = [...pts.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: vs.s, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, tx: vs.tx, ty: vs.ty };
+    } else if (pts.size === 1) {
+      if (vs.mode === "draw") { draw = [toImg(local(e))]; vs.poly = null; $("#topPill").innerHTML = statusPill(p); }
+      else { pan = local(e); swipe = null; }
+    }
+  };
+  vp.onpointermove = e => {
+    if (!pts.has(e.pointerId)) return;
+    const q = local(e); pts.set(e.pointerId, q);
+    if (pinch && pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const s = Math.min(8, Math.max(0.08, pinch.s * d / pinch.d));
+      const ix = (pinch.mid.x - pinch.tx) / pinch.s, iy = (pinch.mid.y - pinch.ty) / pinch.s;
+      vs.s = s; vs.tx = mid.x - ix * s; vs.ty = mid.y - iy * s; vs.fitted = false; apply();
+    } else if (draw) {
+      const ip = toImg(q), l = draw[draw.length - 1];
+      if (Math.hypot(ip.x - l.x, ip.y - l.y) > 2.5 / vs.s) { draw.push(ip); paint(); }
+    } else if (pan) {
+      vs.tx += q.x - pan.x; if (!swipe?.atFit) vs.ty += q.y - pan.y; pan = q; vs.fitted = false; apply(); // whole page visible: slide sideways only, like turning a page
+    }
+  };
+  const up = e => {
+    if (!pts.has(e.pointerId)) return;
+    const q = local(e); pts.delete(e.pointerId);
+    if (pts.size < 2) pinch = null;
+    if (pts.size === 0) {
+      pan = null;
+      if (swipe) {
+        const dx = q.x - swipe.x, dy = q.y - swipe.y, sw = swipe; swipe = null;
+        const dt = Date.now() - sw.t, ax = Math.abs(dx), ay = Math.abs(dy), w = vp.clientWidth;
+        if (sw.atFit && ((ax > 45 && ax > ay * 0.8) || (dt < 300 && ax > 20 && ax > ay))) return goPage(dx > 0 ? 1 : -1);
+        if (sw.atFit && ax < 8 && ay < 8 && dt < 350) { if (q.x < w * 0.22) return goPage(1); if (q.x > w * 0.78) return goPage(-1); } // tap the page edge, like an e-reader
+        if (sw.atFit) fit();
+      }
+      if (draw) {
+        const xs = draw.map(q => q.x), ys = draw.map(q => q.y);
+        const big = Math.max(...xs) - Math.min(...xs) > 18 && Math.max(...ys) - Math.min(...ys) > 18;
+        vs.poly = draw.length > 5 && big ? draw.map(q => ({ x: Math.max(0, Math.min(W, q.x)), y: Math.max(0, Math.min(H, q.y)) })) : null;
+        draw = null; paint();
+      }
+    } else if (pts.size === 1 && vs.mode === "move") pan = [...pts.values()][0];
+  };
+  vp.onpointerup = up; vp.onpointercancel = up; vp.onlostpointercapture = up; vp.ondragstart = e => e.preventDefault();
+  vp.onwheel = e => {
+    e.preventDefault(); const q = local(e), k = Math.exp(-e.deltaY * 0.0015), s = Math.min(8, Math.max(0.08, vs.s * k));
+    vs.tx = q.x - (q.x - vs.tx) * s / vs.s; vs.ty = q.y - (q.y - vs.ty) * s / vs.s; vs.s = s; vs.fitted = false; apply();
+  };
+  VW = { fit, paint, img, p };
+}
+function showAskbar(p) {
+  const bar = $("#askbar"), vs = S.vs[p.id]; if (!bar) return;
+  if (!vs.poly) { bar.hidden = true; return; }
+  bar.hidden = false;
+  bar.innerHTML = S.attach
+    ? `<div class="top"><span class="q">הקטע המסומן יתווסף לשיחה</span></div><button class="btn primary" data-act="attach-crop">${ic("plus")}הוסף לשיחה</button>`
+    : `<div class="top"><span class="q">שאל על הקטע שסימנת</span></div><div class="chips">${chipBtns("crop")}<button class="chip" data-act="ask-more" data-src="crop">שאלה אחרת…</button></div>`;
+}
+async function cropNow() {
+  const { img, p } = VW, poly = S.vs[p.id].poly;
+  if (!img.complete) await new Promise(r => (img.onload = r));
+  const xs = poly.map(q => q.x), ys = poly.map(q => q.y), pad = 10;
+  const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), y0 = Math.max(0, Math.floor(Math.min(...ys) - pad));
+  const x1 = Math.min(p.w, Math.ceil(Math.max(...xs) + pad)), y1 = Math.min(p.h, Math.ceil(Math.max(...ys) + pad));
+  const k = Math.min(1, 1600 / Math.max(x1 - x0, y1 - y0));
+  const c = document.createElement("canvas"); c.width = Math.round((x1 - x0) * k); c.height = Math.round((y1 - y0) * k);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.scale(k, k); g.beginPath(); poly.forEach((q, i) => (i ? g.lineTo : g.moveTo).call(g, q.x - x0, q.y - y0)); g.closePath(); g.clip();
+  g.drawImage(img, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0);
+  return c.toDataURL("image/jpeg", 0.9);
+}
+addEventListener("resize", () => { const v = S.view; if (VW && v.name === "page" && S.vs[v.id]?.fitted && $("#viewer")) VW.fit(); });
+
+/* text selection → ask */
+let selT = null;
+document.addEventListener("selectionchange", () => {
+  const bar = $("#selbar"); if (!bar) return;
+  const sel = getSelection(), t = sel.toString().trim(), tr = $("#transcript");
+  if (t.length > 1 && tr && sel.rangeCount && tr.contains(sel.anchorNode)) {
+    clearTimeout(selT); S.lastSel = t; bar.hidden = false; $("#selq").textContent = "״" + clip(t.replace(/\s+/g, " "), 60) + "״";
+  } else { clearTimeout(selT); selT = setTimeout(() => { bar.hidden = true; }, 450); }
+});
+
+/* ---------- chat ---------- */
+function bubble(chatId, m, i) {
+  if (m.role === "user") return `<div class="msg user">${m.crop ? `<img class="crop" src="${m.crop}" alt="הקטע שסומן בדף">` : ""}${m.sel ? `<blockquote>${esc(clip(m.sel, 400))}</blockquote>` : ""}<p>${esc(m.content)}</p></div>`;
+  const body = m.pending && !m.content ? '<div class="thinking"><i></i><i></i><i></i><span>חושב…</span></div>' : `<div class="md">${md(m.content)}</div>`;
+  let foot = "";
+  if (m.pending) foot = `<div class="foot"><button data-act="stop" data-id="${chatId}">${ic("stop")}עצור</button></div>`;
+  else if (m.error) foot = `<div class="foot"><span class="e">${esc(m.error)}</span><button data-act="retry" data-id="${chatId}">${ic("refresh")}נסה שוב</button></div>`;
+  else if (m.demo) foot = `<div class="foot">תשובה מדומה</div>`;
+  return `<div class="msg ai" data-i="${i}">${body}${foot}</div>`;
+}
+function renderChat(id) {
+  const c = db.chats[id], msgs = db.messages[id] || [], d = S.drafts[id] || {};
+  const prov = (db.settings.ask === "chatgpt" ? "ChatGPT" : "Claude") + (db.settings.realAI ? (db.settings.ask === "chatgpt" ? " · בפועל Claude" : "") : " · מדומה");
+  screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="back-to-page" data-id="${c.pageId}" aria-label="חזרה לדף">${ic("back")}</button><h1>${esc(c.title)}</h1><span class="model-chip">${prov}</span></header>
+    <main class="scroll msgs" id="msgs">${msgs.map((m, i) => bubble(id, m, i)).join("")}</main>
+    <form class="composer" id="composer">
+      ${d.crop ? `<div class="att"><img src="${d.crop}" alt="קטע מצורף"><span style="flex:1">קטע מהדף מצורף</span><button type="button" class="icon-btn" data-act="drop-att" data-id="${id}" aria-label="הסר קטע">${ic("x")}</button></div>` : ""}
+      <div class="r"><button type="button" class="icon-btn" data-act="chat-mark" data-id="${id}" aria-label="סמן קטע נוסף בדף">${ic("scissors")}</button>
+      <textarea class="field" id="chatIn" rows="1" placeholder="המשך לשאול…" aria-label="שאלת המשך">${esc(d.text || "")}</textarea>
+      <button type="submit" class="send" aria-label="שלח">${ic("send")}</button></div></form>`;
+  const ta = $("#chatIn"), list = $("#msgs");
+  const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 130) + "px"; };
+  ta.oninput = () => { (S.drafts[id] ||= {}).text = ta.value; grow(); }; grow();
+  ta.onkeydown = e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#composer").requestSubmit(); } };
+  $("#composer").onsubmit = e => {
+    e.preventDefault(); const t = ta.value.trim(), dd = S.drafts[id] || {};
+    if (!t && !dd.crop) return; if (S.running[id]) return toast("מחכה לסוף התשובה הקודמת…");
+    db.messages[id].push({ role: "user", content: t || "הסבר לי את הקטע הזה.", crop: dd.crop });
+    S.drafts[id] = {}; save(); answer(id);
+  };
+  list.scrollTop = list.scrollHeight;
+}
+function refreshChat(id) { if (S.view.name === "chat" && S.view.id === id) renderChat(id); }
+function updateBubble(id, i) {
+  if (S.view.name !== "chat" || S.view.id !== id) return;
+  const list = $("#msgs"), el = list?.querySelector(`[data-i="${i}"]`); if (!el) return;
+  const near = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
+  const m = db.messages[id][i]; el.outerHTML = bubble(id, m, i);
+  if (near) list.scrollTop = list.scrollHeight;
+}
+function startChat(pageId, q, att, label) {
+  const id = "c" + uid();
+  const what = att.sel ? "״" + clip(att.sel.replace(/\s+/g, " "), 28) + "״" : att.crop ? "קטע מהתמונה" : clip(q, 34);
+  db.chats[id] = { id, pageId, title: (label ? label + " · " : "") + what, createdAt: Date.now(), provider: db.settings.ask };
+  db.messages[id] = [{ role: "user", content: q, crop: att.crop, sel: att.sel }];
+  save(); go({ name: "chat", id }); answer(id);
+}
+
+/* ---------- mock camera & gallery ---------- */
+const camN = () => (pagesIn(S.cam.folder).filter(p => p.kind === S.cam.kind).length) % 3;
+function renderCamera() {
+  const c = S.cam, last = c.shots.length ? db.pages[c.shots[c.shots.length - 1]] : null, n = c.shots.length;
+  screen.innerHTML = `<div class="cam">
+    <div class="cam-top"><button class="cam-btn" data-act="cam-done" aria-label="סגור">${ic("x")}</button><span>${n ? (n === 1 ? "דף אחד צולם" : n + " דפים צולמו") : "כוון את המצלמה לדף"}</span><button class="cam-link" data-act="cam-real">מצלמה אמיתית</button></div>
+    <div class="cam-view"><div class="cam-ok">הדף בפוקוס · ${KIND_LABEL[c.kind]}</div><div class="cam-page"><img src="${GEN[genKey(c.kind, camN())]?.url || ""}" alt=""></div><div class="cam-flash" id="flash" hidden></div></div>
+    <div class="cam-kinds" role="group" aria-label="מה מונח מול המצלמה">${KINDS.map(k => `<button data-act="cam-kind" data-k="${k}" aria-pressed="${k === c.kind}">${KIND_LABEL[k]}</button>`).join("")}</div>
+    <div class="cam-bottom"><button class="cam-thumb" data-act="cam-done" aria-label="סיום">${last ? `<img src="${imgURL(last)}" alt=""><b>${n}</b>` : ""}</button><button class="shutter" data-act="shutter" aria-label="צלם"></button><button class="cam-done" data-act="cam-done">${n ? "סיום" : "ביטול"}</button></div></div>`;
+}
+const GAL = [["gemara", 1], ["chumash", 0], ["mishna", 1], ["book", 2], ["gemara", 2], ["chumash", 2]];
+function gallerySheet() {
+  S.galSel = new Set();
+  openSheet(`<h2>בחירת תמונות</h2><p class="hint">תמונות לדוגמה. אפשר לבחור כמה דפים בבת אחת.</p>
+    <div class="gal">${GAL.map(([k, n], i) => `<button class="gph" data-act="gal-pick" data-i="${i}" aria-pressed="false" aria-label="${KIND_LABEL[k]}"><img src="${GEN[genKey(k, n)]?.url || ""}" alt=""><span class="chk"></span></button>`).join("")}</div>
+    <div class="row-end"><button class="btn" data-act="gallery-real">${ic("image")}מהטלפון</button><button class="btn primary" style="flex:none" id="galAdd" data-act="gal-add" disabled>בחר תמונות</button></div>`);
+}
+
+/* ---------- sheets & toast ---------- */
+function openSheet(html, mount) { $("#sheetBody").innerHTML = html; $("#sheetWrap").hidden = false; mount && mount(); }
+function closeSheet() { $("#sheetWrap").hidden = true; $("#sheetBody").innerHTML = ""; }
+addEventListener("keydown", e => { if (e.key === "Escape" && !$("#sheetWrap").hidden) closeSheet(); });
+let toastT = null;
+function toast(msg, undo) {
+  const t = $("#toast"); t.innerHTML = `<div><span>${esc(msg)}</span>${undo ? '<button id="undoBtn">בטל</button>' : ""}</div>`; t.hidden = false;
+  if (undo) $("#undoBtn").onclick = () => { undo(); t.hidden = true; };
+  clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), undo ? 6000 : 3500);
+}
+function nameSheet(title, value, btn, onOk) {
+  openSheet(`<h2>${title}</h2><form id="nameForm" style="display:flex;flex-direction:column;gap:12px"><input class="field" id="nameIn" maxlength="80" autocomplete="off" value="${esc(value)}" aria-label="שם"><div class="row-end"><button type="submit" class="btn primary" style="flex:none">${btn}</button></div></form>`, () => {
+    const i = $("#nameIn"); setTimeout(() => { i.focus(); i.select(); }, 60);
+    $("#nameForm").onsubmit = e => { e.preventDefault(); const v = i.value.trim(); if (v) { onOk(v); closeSheet(); } };
+  });
+}
+function moveSheet(kind, id) {
+  const cur = kind === "folder" ? db.folders[id].parentId : db.pages[id].folderId;
+  const rows = [];
+  (function walk(fid, depth) {
+    const f = db.folders[fid], bad = kind === "folder" && isUnder(fid, id);
+    rows.push(`<button data-act="move-to" data-kind="${kind}" data-id="${id}" data-to="${fid}" ${bad || fid === cur ? "disabled" : ""} style="padding-inline-start:${8 + depth * 22}px">${ic("folder")}<span>${esc(f.name)}</span>${fid === cur ? '<span class="cur">כאן עכשיו</span>' : ""}</button>`);
+    if (!(kind === "folder" && fid === id)) kids(fid).forEach(k => walk(k.id, depth + 1));
+  })("root", 0);
+  openSheet(`<h2>להעביר לאן?</h2><div class="tree">${rows.join("")}</div>`);
+}
+function askSheet(pageId, att) {
+  S.pendingAsk = { pageId, att };
+  openSheet(`<h2>${att.crop || att.sel ? "שאלה על הקטע" : "שאלה על הדף"}</h2>
+    ${att.crop ? `<img class="preview-img" src="${att.crop}" alt="הקטע שסימנת">` : ""}
+    ${att.sel ? `<blockquote style="margin:0;padding:4px 12px;border-inline-start:3px solid var(--mark);font-family:var(--f-text);font-size:18px">${esc(clip(att.sel, 300))}</blockquote>` : ""}
+    <div class="chips">${CHIPS.map((c, i) => `<button class="chip${i === 0 ? " main" : ""}" data-act="sheet-chip" data-i="${i}">${c.label}</button>`).join("")}</div>
+    <form id="askForm" style="display:flex;flex-direction:column;gap:10px"><textarea class="field" id="askIn" rows="3" placeholder="או כתוב שאלה משלך…" aria-label="שאלה"></textarea>
+    <div class="row-end"><button type="submit" class="btn primary" style="flex:none">${ic("send")}שאל</button></div>
+    <p class="hint">Claude יקבל גם את הרקע של התיקיות ושל הדף, ואת התמלול.</p></form>`, () => {
+    $("#askForm").onsubmit = e => { e.preventDefault(); const q = $("#askIn").value.trim(); if (q) startChat(pageId, q, att); };
+  });
+}
+function settingsSheet() {
+  const seg = (k) => `<div class="opt">${Object.keys(MODEL).map(m => `<button data-act="set-model" data-k="${k}" data-m="${m}" aria-pressed="${db.settings[k] === m}">${MODEL[m]}</button>`).join("")}</div>`;
+  const real = !!db.settings.realAI;
+  openSheet(`<h2>הגדרות</h2>
+    <div><div class="sec-label">מקור התשובות והתמלול</div><div class="opt"><button data-act="set-real" data-v="0" aria-pressed="${!real}">מדומה</button><button data-act="set-real" data-v="1" aria-pressed="${real}">Claude אמיתי</button></div>
+    <p class="hint" style="margin-top:8px">${real ? "שאלות ותמלולים נשלחים ל-Claude דרך החשבון שלך. בפעם הראשונה תתבקש לאשר." : "הכול עובד בלי חיבור: תמלולים ותשובות מוכנים מראש, לפי סוג הדף והכפתור שלחצת."}</p></div>
+    <div><div class="sec-label">מודל לתמלול</div>${seg("transcribe")}</div><div><div class="sec-label">מודל לשאלות</div>${seg("ask")}</div>
+    <p class="hint">באפליקציה האמיתית הבחירה כאן קובעת לאיזה שירות הבקשה נשלחת. הנתונים בהדגמה נשמרים רק בטלפון הזה.</p>
+    <button class="btn" data-act="fail-next" ${real ? "hidden" : ""}>${ic("x")}${db.settings.failNext ? "הבקשה הבאה תיכשל" : "הדמה תקלה בבקשה הבאה"}</button>
+    <button class="btn" data-act="reset" id="resetBtn" style="color:var(--danger)">${ic("refresh")}אפס את ההדגמה</button>`);
+}
+
+/* ---------- actions ---------- */
+const A = {
+  "close-sheet": () => closeSheet(),
+  "open-folder": el => go({ name: "folder", id: el.dataset.id }),
+  "open-page": el => {
+    const v = S.view, np = db.pages[el.dataset.id]; let tab = "image";
+    if (v.name === "page" && el.dataset.keepTab) {
+      tab = v.tab || "image"; const cur = db.pages[v.id];
+      if (cur && cur.folderId === np.folderId) { const ps = pagesIn(np.folderId); S.slide = Math.sign(ps.indexOf(np) - ps.indexOf(cur)); }
+    }
+    go({ name: "page", id: np.id, tab });
+  },
+  "open-chat": el => go({ name: "chat", id: el.dataset.id }),
+  "back-to-page": el => go({ name: "page", id: el.dataset.id, tab: "chats" }),
+  tab: el => { S.editing = null; go({ ...S.view, tab: el.dataset.tab }); },
+  settings: () => settingsSheet(),
+  camera: () => { S.cam = { folder: S.uploadTo || "root", kind: guessKind(S.uploadTo || "root"), shots: [] }; go({ name: "camera" }); },
+  "cam-kind": el => { S.cam.kind = el.dataset.k; renderCamera(); },
+  shutter: async () => {
+    const c = S.cam; if (!c || c.busy) return; c.busy = true;
+    const f = $("#flash"); if (f) f.hidden = false;
+    try { navigator.vibrate?.(15); } catch {}
+    if (!GEN[genKey(c.kind, camN())]) { c.busy = false; return toast("רגע, הדפים עוד נטענים"); }
+    const p = await addGenPhoto(c.kind, camN(), c.folder); c.shots.push(p.id); queueTranscribe(p.id);
+    await sleep(320); c.busy = false; if (S.view.name === "camera") renderCamera();
+  },
+  "cam-done": () => {
+    const c = S.cam; S.cam = null; if (!c) return go({ name: "folder", id: "root" });
+    if (!c.shots.length) return go({ name: "folder", id: c.folder });
+    go({ name: "page", id: c.shots[0], tab: "image" });
+    if (c.shots.length > 1) toast(`צולמו ${c.shots.length} דפים. החלק כדי לעבור ביניהם.`);
+  },
+  "cam-real": () => $("#camIn").click(),
+  gallery: () => gallerySheet(),
+  "gallery-real": () => { closeSheet(); $("#galIn").click(); },
+  "gal-pick": el => {
+    const i = +el.dataset.i, sel = S.galSel; sel.has(i) ? sel.delete(i) : sel.add(i);
+    document.querySelectorAll(".gph").forEach(b => { const j = +b.dataset.i, on = sel.has(j); b.setAttribute("aria-pressed", on); b.querySelector(".chk").textContent = on ? [...sel].indexOf(j) + 1 : ""; });
+    const add = $("#galAdd"); add.disabled = !sel.size; add.textContent = sel.size ? `הוסף ${sel.size === 1 ? "דף אחד" : sel.size + " דפים"}` : "בחר תמונות";
+  },
+  "gal-add": async () => {
+    const picks = [...S.galSel].map(i => GAL[i]), fid = S.uploadTo || "root"; closeSheet();
+    const made = []; for (const [k, n] of picks) made.push(await addGenPhoto(k, n, fid));
+    made.forEach(p => queueTranscribe(p.id));
+    go({ name: "page", id: made[0].id, tab: "image" });
+    if (made.length > 1) toast(`נוספו ${made.length} דפים. החלק כדי לעבור ביניהם.`);
+  },
+  "set-real": el => { db.settings.realAI = el.dataset.v === "1"; save(); settingsSheet(); },
+  "fail-next": () => { db.settings.failNext = !db.settings.failNext; save(); settingsSheet(); if (db.settings.failNext) toast("הבקשה הבאה (שאלה או תמלול) תיכשל"); },
+  "new-folder": el => nameSheet("תיקייה חדשה", "", "צור", name => {
+    const pid = el.dataset.id, fid = "f" + uid();
+    db.folders[fid] = { id: fid, parentId: pid, name, notes: "", pos: kids(pid).length + 1 }; save(); render();
+    toast(`נוצרה ״${name}״`);
+  }),
+  "folder-menu": el => {
+    const f = db.folders[el.dataset.id];
+    openSheet(`<h2>${esc(f.name)}</h2><div class="menu">
+      <button data-act="edit-notes" data-kind="folder" data-id="${f.id}">${ic("note")}רקע לתיקייה</button>
+      <button data-act="rename" data-kind="folder" data-id="${f.id}">${ic("pencil")}שנה שם</button>
+      <button data-act="move" data-kind="folder" data-id="${f.id}">${ic("move")}העבר לתיקייה אחרת</button>
+      <button class="danger" data-act="delete" data-kind="folder" data-id="${f.id}">${ic("trash")}מחק תיקייה</button></div>`);
+  },
+  "page-menu": el => {
+    const p = db.pages[el.dataset.id];
+    openSheet(`<h2>${esc(p.title)}</h2><div class="menu">
+      <button data-act="edit-notes" data-kind="page" data-id="${p.id}">${ic("note")}רקע לדף</button>
+      <button data-act="rename" data-kind="page" data-id="${p.id}">${ic("pencil")}שנה שם</button>
+      <button data-act="move" data-kind="page" data-id="${p.id}">${ic("move")}העבר לתיקייה אחרת</button>
+      <button data-act="retranscribe" data-id="${p.id}">${ic("refresh")}תמלל מחדש</button>
+      <button class="danger" data-act="delete" data-kind="page" data-id="${p.id}">${ic("trash")}מחק דף</button></div>`);
+  },
+  rename: el => {
+    const o = el.dataset.kind === "folder" ? db.folders[el.dataset.id] : db.pages[el.dataset.id], key = el.dataset.kind === "folder" ? "name" : "title";
+    nameSheet("שינוי שם", o[key], "שמור", v => { o[key] = v; save(); render(); });
+  },
+  "edit-notes": el => {
+    const isF = el.dataset.kind === "folder", o = isF ? db.folders[el.dataset.id] : db.pages[el.dataset.id];
+    openSheet(`<h2>${isF ? "רקע לתיקייה" : "רקע לדף"} · ${esc(isF ? o.name : o.title)}</h2>
+      <p class="hint">${isF ? "Claude יקבל את הרקע הזה בכל שאלה על דפים בתיקייה הזו ובכל התיקיות שבתוכה." : "Claude יקבל את הרקע הזה בכל שאלה על הדף."}</p>
+      <form id="notesForm" style="display:flex;flex-direction:column;gap:10px"><textarea class="field" id="notesIn" rows="6" placeholder="למשל: מה אני כבר יודע, מה מעניין אותי, באיזו שיטה אני לומד">${esc(o.notes)}</textarea>
+      <div class="row-end"><button type="submit" class="btn primary" style="flex:none">שמור</button></div></form>`, () => {
+      $("#notesForm").onsubmit = e => { e.preventDefault(); o.notes = $("#notesIn").value.trim(); save(); closeSheet(); render(); toast("הרקע נשמר"); };
+    });
+  },
+  move: el => moveSheet(el.dataset.kind, el.dataset.id),
+  "move-to": el => {
+    const { kind, id, to } = el.dataset;
+    if (kind === "folder") { db.folders[id].parentId = to; db.folders[id].pos = kids(to).length + 1; }
+    else { db.pages[id].folderId = to; db.pages[id].pos = pagesIn(to).length + 1; }
+    save(); closeSheet(); render(); toast(`הועבר אל ״${db.folders[to].name}״`);
+  },
+  delete: el => {
+    const { kind, id } = el.dataset, snap = JSON.stringify(db), view = { ...S.view };
+    let name;
+    if (kind === "page") { name = db.pages[id].title; delete db.pages[id]; Object.values(db.chats).filter(c => c.pageId === id).forEach(c => { delete db.chats[c.id]; delete db.messages[c.id]; }); }
+    else {
+      name = db.folders[id].name; const parent = db.folders[id].parentId;
+      Object.keys(db.folders).filter(f => isUnder(f, id)).forEach(fid => {
+        pagesIn(fid).forEach(p => { delete db.pages[p.id]; Object.values(db.chats).filter(c => c.pageId === p.id).forEach(c => { delete db.chats[c.id]; delete db.messages[c.id]; }); });
+        delete db.folders[fid];
+      });
+      if (S.view.name === "folder" && !db.folders[S.view.id]) S.view = { name: "folder", id: parent };
+    }
+    if (S.view.name === "page" && !db.pages[S.view.id]) S.view = { name: "folder", id: JSON.parse(snap).pages[id]?.folderId || "root" };
+    save(); closeSheet(); render();
+    toast(`״${name}״ נמחק`, () => { db = JSON.parse(snap); S.view = view; save(); render(); });
+  },
+  retranscribe: el => { closeSheet(); queueTranscribe(el.dataset.id); if (S.view.name === "page") go({ ...S.view, tab: "text" }); },
+  mode: el => { const vs = S.vs[S.view.id]; vs.mode = el.dataset.mode; document.querySelectorAll('[data-act="mode"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === vs.mode)); const tp = $("#topPill"); if (tp) tp.innerHTML = hintPill(db.pages[S.view.id]); },
+  "page-nav": el => goPage(+el.dataset.d),
+  "toggle-strip": () => { S.stripOpen = !S.stripOpen; render(); },
+  "toggle-draw": el => { const vs = S.vs[S.view.id]; vs.mode = vs.mode === "draw" ? "move" : "draw"; el.setAttribute("aria-pressed", vs.mode === "draw"); const tp = $("#topPill"); if (tp) tp.innerHTML = hintPill(db.pages[S.view.id]); },
+  "clear-lasso": () => { S.vs[S.view.id].poly = null; VW?.paint(); },
+  fit: () => VW?.fit(),
+  "quick-ask": async el => {
+    const c = CHIPS[+el.dataset.i], pid = S.view.id;
+    if (el.dataset.src === "sel") { getSelection().removeAllRanges(); startChat(pid, c.q, { sel: S.lastSel }, c.label); }
+    else startChat(pid, c.q, { crop: await cropNow() }, c.label);
+  },
+  "ask-more": async el => {
+    const src = el.dataset.src, pid = S.view.id;
+    askSheet(pid, src === "sel" ? { sel: S.lastSel } : src === "crop" ? { crop: await cropNow() } : {});
+  },
+  "sheet-chip": el => { const c = CHIPS[+el.dataset.i], { pageId, att } = S.pendingAsk; startChat(pageId, c.q, att, c.label); },
+  "edit-text": el => { S.editing = el.dataset.id; $("#docBox").innerHTML = docInner(db.pages[el.dataset.id]); },
+  "cancel-edit": () => { const id = S.editing; S.editing = null; $("#docBox").innerHTML = docInner(db.pages[id]); },
+  "save-edit": el => { const p = db.pages[el.dataset.id]; p.transcript = $("#editArea").value; S.editing = null; save(); $("#docBox").innerHTML = docInner(p); toast("התמלול עודכן"); },
+  stop: el => S.running[el.dataset.id]?.abort(),
+  retry: el => { const ms = db.messages[el.dataset.id]; if (ms[ms.length - 1].role === "assistant") ms.pop(); answer(el.dataset.id); },
+  "chat-mark": el => { const c = db.chats[el.dataset.id]; S.attach = { chatId: c.id }; (S.vs[c.pageId] ||= { mode: "draw", poly: null, s: 0 }).mode = "draw"; S.vs[c.pageId].poly = null; go({ name: "page", id: c.pageId, tab: "image" }); },
+  "cancel-attach": () => { const id = S.attach.chatId; S.attach = null; go({ name: "chat", id }); },
+  "attach-crop": async () => { const id = S.attach.chatId, crop = await cropNow(); (S.drafts[id] ||= {}).crop = crop; S.attach = null; S.vs[S.view.id].poly = null; go({ name: "chat", id }); },
+  "drop-att": el => { S.drafts[el.dataset.id].crop = null; renderChat(el.dataset.id); },
+  "set-model": el => { db.settings[el.dataset.k] = el.dataset.m; save(); settingsSheet(); },
+  reset: el => {
+    if (!el.dataset.armed) { el.dataset.armed = "1"; el.lastChild.textContent = "לחץ שוב כדי למחוק הכול ולהתחיל מחדש"; return; }
+    db = seed(); S.vs = {}; S.drafts = {}; save(); closeSheet(); go({ name: "folder", id: "root" }); toast("ההדגמה אופסה");
+  }
+};
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if (!el || el.disabled) return;
+  const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el, e); }
+});
+
+/* ---------- boot ---------- */
+(async () => {
+  const raw = await kvGet("state");
+  try { db = raw ? JSON.parse(raw) : seed(); } catch { db = seed(); }
+  if (!db || db.v !== 4) db = seed();
+  Object.values(db.messages).flat().forEach(m => { if (m.pending) { m.pending = false; if (!m.content) m.error = "התשובה נקטעה."; } });
+  Object.values(db.pages).forEach(p => { if (p.status === "transcribing") { p.status = "error"; p.error = "התמלול נקטע."; p.phase = null; } });
+  render();
+  for (const p of Object.values(db.pages)) if (!p.imageKey.startsWith("gen:")) { const b = await kvGet(p.imageKey); if (b) urls[p.imageKey] = URL.createObjectURL(b); }
+  for (const n of [0, 1, 2]) { for (const k of KINDS) GEN[genKey(k, n)] = await genPage(k, n); if (S.view.name !== "camera") render(); }
+})();
+</script>

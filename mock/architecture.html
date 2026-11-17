@@ -1,0 +1,539 @@
+<title>Book Study Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; a sticky section nav; diagrams as bordered plates like pages of a study book */
+:root {
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --fg: #16202e;
+  --muted: #5a6779;
+  --line: #d6dde7;
+  --accent: #2346a8;
+  --accent-soft: #e4eafa;
+  --ok: #1f7a4d;
+  --warn: #a15c00;
+  --code-bg: #eef1f6;
+  --font-display: "Frank Ruhl Libre", "Times New Roman", serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1520; --surface: #161e2c; --fg: #e3e8f0; --muted: #98a4b6; --line: #2a3547;
+    --accent: #8aa6ff; --accent-soft: #1e2a47; --ok: #5cc994; --warn: #f0b45a; --code-bg: #1b2434;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1520; --surface: #161e2c; --fg: #e3e8f0; --muted: #98a4b6; --line: #2a3547;
+  --accent: #8aa6ff; --accent-soft: #1e2a47; --ok: #5cc994; --warn: #f0b45a; --code-bg: #1b2434;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.6;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap {
+  max-width: 880px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 64px;
+}
+header.top { display: grid; gap: 8px; margin-bottom: 8px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+h1 { font-family: var(--font-display); font-size: clamp(30px, 6vw, 44px); line-height: 1.1; margin: 0; font-weight: 700; text-wrap: balance; }
+h1 .he { color: var(--accent); font-weight: 500; margin-inline-start: 10px; }
+.lede { color: var(--muted); max-width: 62ch; margin: 0; }
+nav.toc {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg); border-bottom: 1px solid var(--line);
+  margin: 20px 0 8px; padding-block: 10px;
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+}
+nav.toc a {
+  flex: none; font-size: 13px; font-weight: 500; color: var(--fg); text-decoration: none;
+  padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
+}
+nav.toc a:hover, nav.toc a:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+section { padding-top: 36px; display: grid; gap: 14px; }
+h2 { font-family: var(--font-display); font-size: 26px; margin: 0; font-weight: 700; text-wrap: balance; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+h2 small { font-family: var(--font-body); font-size: 13px; color: var(--muted); font-weight: 500; }
+h3 { font-size: 15px; margin: 0; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--font-mono); font-size: 13px; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.plate { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+.scroll-x { overflow-x: auto; }
+
+/* Services diagram */
+.arch { display: grid; gap: 14px; }
+.zone { border: 1.5px dashed var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 12px; }
+.zone-label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.row { display: grid; grid-template-columns: 1.3fr auto 1fr; gap: 12px; align-items: center; }
+.node { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 4px; min-width: 0; }
+.node.main { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.node .name { font-weight: 600; }
+.node .sub { color: var(--muted); font-size: 13px; }
+.stack { display: grid; gap: 10px; }
+.arrow { color: var(--muted); font-family: var(--font-mono); font-size: 12px; text-align: center; white-space: nowrap; }
+.outside { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 560px) {
+  .row { grid-template-columns: 1fr; }
+  .arrow { transform: rotate(90deg); justify-self: center; }
+  .outside { grid-template-columns: 1fr; }
+}
+
+/* Module tree */
+.modules { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.mod { display: grid; gap: 10px; align-content: start; }
+.mod-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tag { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+ul.tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+ul.tree li { display: grid; grid-template-columns: minmax(0, auto) 1fr; gap: 10px; align-items: baseline; }
+ul.tree li .mono { color: var(--accent); white-space: nowrap; }
+ul.tree li span:last-child { color: var(--muted); font-size: 13px; }
+ul.tree li.nest { padding-inline-start: 14px; border-inline-start: 2px solid var(--line); }
+
+/* Tables */
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+td .mono { white-space: nowrap; }
+.he-term { font-family: var(--font-display); color: var(--muted); }
+
+/* Entities */
+.entities { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.entity { padding: 0; overflow: hidden; }
+.entity .eh { padding: 10px 14px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: baseline; gap: 8px; background: var(--accent-soft); }
+.entity .eh b { font-family: var(--font-mono); font-size: 14px; color: var(--accent); }
+.entity ul { list-style: none; margin: 0; padding: 10px 14px; display: grid; gap: 4px; }
+.entity li { font-family: var(--font-mono); font-size: 12.5px; display: flex; justify-content: space-between; gap: 8px; }
+.entity li em { font-style: normal; color: var(--muted); }
+.rel { color: var(--muted); font-size: 13px; }
+
+/* Flows */
+.flow { display: grid; gap: 10px; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 28px 72px 1fr; gap: 10px; align-items: baseline; }
+.steps li::before { content: counter(s); font-family: var(--font-mono); font-size: 12px; color: var(--accent); border: 1px solid var(--accent); border-radius: 50%; width: 22px; height: 22px; display: grid; place-items: center; }
+.who { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.who.phone { color: var(--accent); }
+.note { font-size: 13px; color: var(--muted); border-inline-start: 3px solid var(--accent); padding-inline-start: 10px; }
+
+pre.code { margin: 0; background: var(--code-bg); border-radius: 8px; padding: 14px; overflow-x: auto; font-family: var(--font-mono); font-size: 13px; line-height: 1.55; }
+
+/* Checklist */
+.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.checks ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.checks li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; }
+.checks li::before { content: ""; width: 14px; height: 14px; border: 1.5px solid var(--muted); border-radius: 3px; margin-top: 4px; }
+.pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; margin-inline-start: 6px; vertical-align: 1px; }
+.pill.warn { color: var(--warn); border: 1px solid var(--warn); }
+.pill.ok { color: var(--ok); border: 1px solid var(--ok); }
+footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+
+/* Nesting demo */
+.tree-demo { display: grid; gap: 6px; font-size: 14px; }
+.td-row { display: flex; gap: 8px; align-items: baseline; }
+.td-row em { font-style: normal; color: var(--muted); font-size: 12px; }
+.td-row.l1 { padding-inline-start: 22px; }
+.td-row.l2 { padding-inline-start: 44px; }
+.td-row.l3 { padding-inline-start: 66px; color: var(--muted); }
+.td-ic { width: 18px; text-align: center; }
+
+/* UX principles */
+.principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.principles .plate { display: grid; gap: 4px; align-content: start; padding: 14px; }
+.principles span { color: var(--muted); font-size: 13px; }
+
+/* Phone wireframes */
+.phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+.phone { margin: 0; display: grid; grid-template-rows: auto 1fr auto auto; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; aspect-ratio: 9 / 17; max-width: 100%; position: relative; font-size: 12px; }
+.phone figcaption { grid-row: 4; padding: 8px 12px 10px; font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--line); direction: ltr; text-align: left; font-family: var(--font-body); }
+.ph-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 12px 12px 8px; border-bottom: 1px solid var(--line); }
+.crumb { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.crumb b { color: var(--fg); }
+.ph-ic { color: var(--muted); font-size: 11px; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; font-size: 11px; flex: none; }
+.seg b, .seg i { padding: 2px 8px; font-style: normal; font-weight: 500; }
+.seg b { background: var(--accent); color: var(--surface); }
+.ph-body { padding: 10px 12px; display: grid; gap: 7px; align-content: start; min-height: 0; overflow: hidden; position: relative; }
+.ph-label { font-size: 10.5px; color: var(--muted); font-weight: 600; letter-spacing: .04em; }
+.resume { background: var(--accent-soft); color: var(--accent); border-radius: 8px; padding: 7px 9px; font-weight: 600; }
+.frow { display: flex; justify-content: space-between; gap: 6px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; }
+.frow em { font-style: normal; color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.thumbs span { aspect-ratio: 3 / 4; border-radius: 6px; border: 1px solid var(--line); background: repeating-linear-gradient(180deg, var(--code-bg) 0 4px, var(--surface) 4px 8px); }
+.thumbs .busy { display: grid; place-items: center; font-size: 10px; color: var(--accent); background: var(--accent-soft); }
+.ph-bottom { display: flex; gap: 6px; align-items: center; justify-content: space-between; padding: 9px 10px; border-top: 1px solid var(--line); }
+.fab { background: var(--accent); color: var(--surface); font-weight: 600; border-radius: 999px; padding: 6px 12px; white-space: nowrap; }
+.ghost { border: 1px solid var(--line); border-radius: 999px; padding: 5px 9px; color: var(--fg); white-space: nowrap; }
+.ghost.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.page-img { background: var(--code-bg); }
+.page-img .lines { position: absolute; inset: 12px 14px; background: repeating-linear-gradient(180deg, var(--muted) 0 2px, transparent 2px 9px); opacity: .28; border-radius: 2px; }
+.page-img.dim .lines { opacity: .14; }
+.lasso { position: absolute; inset: 18% 6% auto; width: 88%; }
+.lasso path { fill: var(--accent-soft); fill-opacity: .55; stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 3 2; }
+.sheet { position: absolute; inset: auto 0 34px 0; background: var(--surface); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; padding: 8px 12px 12px; display: grid; gap: 8px; box-shadow: 0 -6px 20px rgba(0,0,0,.08); }
+.grab { width: 34px; height: 4px; border-radius: 4px; background: var(--line); justify-self: center; }
+.crop-prev { border: 1px dashed var(--accent); border-radius: 8px; padding: 10px; color: var(--accent); text-align: center; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips b, .chips span { border-radius: 999px; padding: 4px 10px; border: 1px solid var(--line); font-weight: 500; }
+.chips b { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.ask-input { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; color: var(--muted); }
+.ask-input.grow { flex: 1; min-width: 0; }
+.chat .bub { border-radius: 12px; padding: 7px 10px; max-width: 88%; line-height: 1.45; }
+.bub.me { background: var(--accent); color: var(--surface); justify-self: start; }
+.bub.ai { background: var(--code-bg); justify-self: end; }
+.bub.typing { color: var(--muted); }
+.crop-mini { font-size: 11px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Architecture · v1 · Railway</div>
+    <h1>Book Study <span class="he" lang="he" dir="rtl">לימוד דף</span></h1>
+    <p class="lede">A mobile web app: photograph a Hebrew page, get it transcribed, then circle any part (on the photo or the text) and ask about it. One user, Hebrew UI, nothing to install.</p>
+  </header>
+
+  <nav class="toc" aria-label="Sections">
+    <a href="#services">Services</a>
+    <a href="#modules">Modules</a>
+    <a href="#data">Data model</a>
+    <a href="#ux">Screens</a>
+    <a href="#ai">AI layer</a>
+    <a href="#flows">Flows</a>
+    <a href="#api">API</a>
+    <a href="#checks">Checklist</a>
+  </nav>
+
+  <!-- SERVICES -->
+  <section id="services">
+    <h2>Services <small>what runs where</small></h2>
+    <div class="plate arch">
+      <div class="zone">
+        <div class="zone-label">Railway project</div>
+        <div class="row">
+          <div class="node main">
+            <span class="name">app</span>
+            <span class="sub">Node 22 · Fastify · serves the React build and <code>/api</code></span>
+            <span class="sub">Runs background transcription jobs in-process</span>
+          </div>
+          <div class="arrow">SQL / S3 →</div>
+          <div class="stack">
+            <div class="node"><span class="name">Postgres</span><span class="sub">folders, pages, chats, messages</span></div>
+            <div class="node"><span class="name">Bucket</span><span class="sub">original photos, display copies, crops · private, signed URLs</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="outside">
+        <div class="node"><span class="name">Phone browser</span><span class="sub">Safari / Chrome over HTTPS · camera via file input</span></div>
+        <div class="node"><span class="name">Claude / OpenAI APIs</span><span class="sub">called only by the server · keys never reach the phone</span></div>
+      </div>
+    </div>
+    <p>One deployable service plus two Railway add-ons. No request-size limit and no timeout, so full-resolution photos and long transcriptions are fine.</p>
+  </section>
+
+  <!-- MODULES -->
+  <section id="modules">
+    <h2>Modules <small>one repo, three folders</small></h2>
+    <div class="modules">
+      <div class="plate mod">
+        <div class="mod-head"><h3>client/</h3><span class="tag">React · Vite</span></div>
+        <ul class="tree">
+          <li><span class="mono">screens/</span><span>Login, Folders, Folder, Page, Chat, Settings</span></li>
+          <li><span class="mono">capture/</span><span>camera &amp; gallery input, HEIC → JPEG, cap at 16 MP</span></li>
+          <li><span class="mono">viewer/</span><span>pinch zoom, pan, lasso drawing, Move/Draw toggle</span></li>
+          <li><span class="mono">transcript/</span><span>RTL text, edit, select → Ask</span></li>
+          <li><span class="mono">chat/</span><span>messages, streaming, follow-ups</span></li>
+          <li><span class="mono">api/</span><span>typed fetch client</span></li>
+          <li><span class="mono">i18n/he.ts</span><span>all Hebrew strings</span></li>
+        </ul>
+      </div>
+      <div class="plate mod">
+        <div class="mod-head"><h3>server/</h3><span class="tag">Fastify · TS</span></div>
+        <ul class="tree">
+          <li><span class="mono">index.ts</span><span>app boot, static files</span></li>
+          <li><span class="mono">auth/</span><span>password → signed cookie, 30 days</span></li>
+          <li><span class="mono">routes/</span><span>folders, pages, chats</span></li>
+          <li><span class="mono">services/</span><span>business logic</span></li>
+          <li class="nest"><span class="mono">storage.ts</span><span>Bucket put / get / signed URL</span></li>
+          <li class="nest"><span class="mono">images.ts</span><span>sharp: rotate, display copy, tiles, polygon crop</span></li>
+          <li class="nest"><span class="mono">transcription.ts</span><span>background job: tiles → AI → save</span></li>
+          <li class="nest"><span class="mono">ask.ts</span><span>build context, stream, save</span></li>
+          <li class="nest"><span class="mono">ai/</span><span>provider interface, claude.ts, openai.ts, prompts.he.ts</span></li>
+          <li><span class="mono">db/</span><span>Drizzle schema + migrations</span></li>
+        </ul>
+      </div>
+      <div class="plate mod">
+        <div class="mod-head"><h3>shared/</h3><span class="tag">zod</span></div>
+        <ul class="tree">
+          <li><span class="mono">types.ts</span><span>request and response shapes</span></li>
+          <li><span class="mono">schemas.ts</span><span>validation used on both sides</span></li>
+        </ul>
+        <p class="note">Client and server import the same types, so an API change breaks the build instead of the app.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- DATA -->
+  <section id="data">
+    <h2>Data model <small>Postgres</small></h2>
+    <div class="plate tree-demo" dir="rtl" lang="he">
+      <div class="td-row"><span class="td-ic">📚</span><b>תלמוד בבלי</b><em>ספר · רקע</em></div>
+      <div class="td-row l1"><span class="td-ic">📁</span><b>ברכות</b><em>מסכת · רקע</em></div>
+      <div class="td-row l2"><span class="td-ic">📁</span><b>פרק א׳ – מאימתי</b><em>פרק · רקע</em></div>
+      <div class="td-row l3"><span class="td-ic">📄</span>דף ב׳ ע״א</div>
+      <div class="td-row l3"><span class="td-ic">📄</span>דף ב׳ ע״ב</div>
+      <div class="td-row l1"><span class="td-ic">📁</span><b>שבת</b><em>מסכת</em></div>
+    </div>
+    <p class="rel">You decide the nesting: a folder can hold folders and pages, at any depth (book → tractate → chapter, or just one level). A question on a page gets the background notes of <b>every folder above it</b>, plus the page's own notes.</p>
+    <div class="entities">
+      <div class="plate entity">
+        <div class="eh"><b>folders</b><span class="he-term" lang="he" dir="rtl">תיקייה</span></div>
+        <ul>
+          <li>id <em>uuid</em></li>
+          <li>parent_id <em>→ folders | null</em></li>
+          <li>name <em>text</em></li>
+          <li>notes <em>text</em></li>
+          <li>position <em>int</em></li>
+          <li>created_at <em>ts</em></li>
+        </ul>
+      </div>
+      <div class="plate entity">
+        <div class="eh"><b>pages</b><span class="he-term" lang="he" dir="rtl">דף</span></div>
+        <ul>
+          <li>id <em>uuid</em></li>
+          <li>folder_id <em>→ folders</em></li>
+          <li>title, notes <em>text</em></li>
+          <li>position <em>int</em></li>
+          <li>active_transcription_id <em>→</em></li>
+          <li>created_at <em>ts</em></li>
+        </ul>
+      </div>
+      <div class="plate entity">
+        <div class="eh"><b>images</b><span class="he-term" lang="he" dir="rtl">תמונה</span></div>
+        <ul>
+          <li>id <em>uuid</em></li>
+          <li>page_id <em>→ pages</em></li>
+          <li>kind <em>original|display|crop</em></li>
+          <li>key <em>bucket</em></li>
+          <li>width, height <em>int</em></li>
+          <li>polygon <em>json (crops)</em></li>
+          <li>source_image_id <em>→ images</em></li>
+        </ul>
+      </div>
+      <div class="plate entity">
+        <div class="eh"><b>transcriptions</b><span class="he-term" lang="he" dir="rtl">תמלול</span></div>
+        <ul>
+          <li>id <em>uuid</em></li>
+          <li>page_id <em>→ pages</em></li>
+          <li>image_id <em>→ images</em></li>
+          <li>provider, model <em>text</em></li>
+          <li>text, edited_text <em>text</em></li>
+          <li>status <em>pending|done|failed</em></li>
+          <li>error <em>text</em></li>
+        </ul>
+      </div>
+      <div class="plate entity">
+        <div class="eh"><b>chats</b><span class="he-term" lang="he" dir="rtl">שיחה</span></div>
+        <ul>
+          <li>id <em>uuid</em></li>
+          <li>page_id <em>→ pages</em></li>
+          <li>title <em>text</em></li>
+          <li>provider <em>claude|openai</em></li>
+          <li>created_at <em>ts</em></li>
+        </ul>
+      </div>
+      <div class="plate entity">
+        <div class="eh"><b>messages</b><span class="he-term" lang="he" dir="rtl">הודעה</span></div>
+        <ul>
+          <li>id <em>uuid</em></li>
+          <li>chat_id <em>→ chats</em></li>
+          <li>role <em>user|assistant</em></li>
+          <li>content <em>text</em></li>
+          <li>image_id <em>→ images (crop)</em></li>
+          <li>selection_text <em>text</em></li>
+        </ul>
+      </div>
+    </div>
+    <p class="rel">Every image, transcript and answer is linked: a crop knows which photo it came from, a transcript knows which photo and model made it, a message knows which crop or text it was about. Deleting a folder deletes everything under it, images included.</p>
+  </section>
+
+  <!-- UX -->
+  <section id="ux">
+    <h2>Screens <small>quick, clear, one hand</small></h2>
+    <div class="principles">
+      <div class="plate"><b>One tap to capture</b><span>A camera button on every folder screen. Shoot several pages in a row; each lands in the folder you're in.</span></div>
+      <div class="plate"><b>One tap to ask</b><span>Draw or select, then tap <i>הסבר</i>. Typing is optional.</span></div>
+      <div class="plate"><b>Never lose your place</b><span>The answer opens over the page, not instead of it. Home shows "continue where you stopped".</span></div>
+      <div class="plate"><b>No scary dialogs</b><span>Delete shows a toast with Undo. Move is one sheet with the folder tree.</span></div>
+    </div>
+    <div class="phones">
+      <figure class="phone" dir="rtl" lang="he">
+        <div class="ph-top"><span class="crumb">ספרייה › תלמוד בבלי › <b>ברכות</b></span><span class="ph-ic">⋯</span></div>
+        <div class="ph-body">
+          <div class="resume">המשך: דף ב׳ ע״ב ←</div>
+          <div class="ph-label">תיקיות</div>
+          <div class="frow">📁 פרק א׳ – מאימתי <em>12 דפים</em></div>
+          <div class="frow">📁 פרק ב׳ – היה קורא <em>8 דפים</em></div>
+          <div class="ph-label">דפים</div>
+          <div class="thumbs"><span></span><span></span><span class="busy">מתמלל…</span></div>
+        </div>
+        <div class="ph-bottom"><span class="ghost">+ תיקייה</span><span class="fab">📷 צלם דף</span></div>
+        <figcaption>Folder screen: breadcrumb, subfolders, pages, camera button</figcaption>
+      </figure>
+      <figure class="phone" dir="rtl" lang="he">
+        <div class="ph-top"><span class="crumb">‹ <b>דף ב׳ ע״א</b></span><span class="seg"><b>תמונה</b><i>טקסט</i></span></div>
+        <div class="ph-body page-img">
+          <div class="lines"></div>
+          <svg class="lasso" viewBox="0 0 100 60" aria-hidden="true"><path d="M18 14 C 30 4, 62 6, 78 16 S 84 40, 66 46 S 26 52, 18 38 Z" /></svg>
+        </div>
+        <div class="ph-bottom"><span class="ghost">✋ הזז</span><span class="ghost on">✏️ סמן</span><span class="ghost">↶</span><span class="fab">שאל</span></div>
+        <figcaption>Page: pinch to zoom, switch to סמן, draw any shape</figcaption>
+      </figure>
+      <figure class="phone" dir="rtl" lang="he">
+        <div class="ph-top"><span class="crumb">‹ <b>דף ב׳ ע״א</b></span><span class="seg"><b>תמונה</b><i>טקסט</i></span></div>
+        <div class="ph-body page-img dim"><div class="lines"></div></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <div class="crop-prev">✂️ הקטע שסימנת</div>
+          <div class="chips"><b>הסבר</b><span>תרגם</span><span>פשט</span><span>מקורות</span></div>
+          <div class="ask-input">או כתוב שאלה…</div>
+        </div>
+        <figcaption>Ask sheet: one tap on הסבר, or type a question</figcaption>
+      </figure>
+      <figure class="phone" dir="rtl" lang="he">
+        <div class="ph-top"><span class="crumb">‹ <b>שיחה</b></span><span class="ph-ic">Claude</span></div>
+        <div class="ph-body chat">
+          <div class="bub me"><span class="crop-mini">✂️</span> הסבר</div>
+          <div class="bub ai">הגמרא שואלת מאיזו שעה קוראים את שמע בערב, ומשיבה: משעה שהכהנים נכנסים לאכול בתרומתם…</div>
+          <div class="bub me">ומה דעת רש״י?</div>
+          <div class="bub ai typing">…</div>
+        </div>
+        <div class="ph-bottom"><span class="ask-input grow">שאלת המשך…</span><span class="ghost">✂️</span><span class="fab">שלח</span></div>
+        <figcaption>Chat: streams in; add another crop with ✂️</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- AI -->
+  <section id="ai">
+    <h2>AI layer <small>one interface, two adapters</small></h2>
+    <pre class="code">interface AIProvider {
+  transcribe(tiles: Image[], ctx: PageContext): Promise&lt;string&gt;;
+  chat(system: string, messages: ChatMessage[]): AsyncIterable&lt;string&gt;;
+}</pre>
+    <div class="plate scroll-x">
+      <table>
+        <thead><tr><th></th><th>Claude</th><th>OpenAI</th></tr></thead>
+        <tbody>
+          <tr><td>Default model</td><td><span class="mono">claude-opus-5-5</span></td><td><span class="mono">gpt-6.1-sol</span> or <span class="mono">gpt-6-astra</span></td></tr>
+          <tr><td>Full page</td><td>Split into 2–4 overlapping tiles, each ≤ 2576 px (Claude downsizes anything larger)</td><td>One image, <code>detail: "original"</code></td></tr>
+          <tr><td>Crop</td><td colspan="2">Cut from the original photo on the server, capped at 2576 px</td></tr>
+          <tr><td>Context per question</td><td colspan="2">Notes of every folder above the page (outermost first) + page notes + active transcription + selection + chat history</td></tr>
+          <tr><td>Language</td><td colspan="2">Hebrew prompts, Hebrew answers; Gemara layout handled in the prompt</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- FLOWS -->
+  <section id="flows">
+    <h2>Flows <small>the three things you do</small></h2>
+
+    <div class="plate flow">
+      <h3>Add a page</h3>
+      <ol class="steps">
+        <li><span class="who phone">Phone</span><span>Take a photo or pick one; convert to JPEG at full quality</span></li>
+        <li><span class="who phone">Phone</span><span><code>POST /api/pages</code> with the image</span></li>
+        <li><span class="who">Server</span><span>Fix rotation, save the original and a lighter display copy to the Bucket as two <code>images</code> rows</span></li>
+        <li><span class="who">Server</span><span>Insert the page and a <code>transcriptions</code> row (<code>pending</code>), start the job</span></li>
+        <li><span class="who phone">Phone</span><span>Checks status every few seconds and shows the text when done</span></li>
+      </ol>
+      <p class="note">The job runs on the server, so locking the phone doesn't stop it.</p>
+    </div>
+
+    <div class="plate flow">
+      <h3>Ask from the photo</h3>
+      <ol class="steps">
+        <li><span class="who phone">Phone</span><span>Zoom in, switch to Draw, draw any shape around the part</span></li>
+        <li><span class="who phone">Phone</span><span>Send the shape as a polygon in page coordinates (0–1)</span></li>
+        <li><span class="who">Server</span><span>Crop the original to the polygon, white outside, save the crop</span></li>
+        <li><span class="who">Server</span><span>Build context, call the AI, stream the answer</span></li>
+        <li><span class="who phone">Phone</span><span>Shows the answer as it arrives; the chat is saved</span></li>
+      </ol>
+      <p class="note">The phone only displays the light copy. Crops come from the full-size original, so small text stays sharp.</p>
+    </div>
+
+    <div class="plate flow">
+      <h3>Ask from the text, and follow-ups</h3>
+      <ol class="steps">
+        <li><span class="who phone">Phone</span><span>Select text in the transcription, tap Ask</span></li>
+        <li><span class="who">Server</span><span>Same as above, with the selected text instead of a crop</span></li>
+        <li><span class="who phone">Phone</span><span>Follow-up: <code>POST /api/chats/:id/messages</code>, streamed back</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- API -->
+  <section id="api">
+    <h2>API <small>all routes need the login cookie</small></h2>
+    <div class="plate scroll-x">
+      <table>
+        <thead><tr><th>Route</th><th>Does</th></tr></thead>
+        <tbody>
+          <tr><td><span class="mono">POST /api/login</span></td><td>Check password, set cookie</td></tr>
+          <tr><td><span class="mono">GET /api/folders/root</span></td><td>Top level + “continue where you stopped”</td></tr>
+          <tr><td><span class="mono">GET /api/folders/:id</span></td><td>One folder: breadcrumb, subfolders, pages with thumbnails</td></tr>
+          <tr><td><span class="mono">POST /api/folders</span></td><td>Create, with <code>parentId</code> (or top level)</td></tr>
+          <tr><td><span class="mono">PATCH · DELETE /api/folders/:id</span></td><td>Rename, notes, move (<code>parentId</code>, <code>position</code>), delete</td></tr>
+          <tr><td><span class="mono">POST /api/pages</span></td><td>Upload photo into a folder, start transcription</td></tr>
+          <tr><td><span class="mono">GET · PATCH · DELETE /api/pages/:id</span></td><td>Page with signed URLs and active text; edit text, notes, move, reorder</td></tr>
+          <tr><td><span class="mono">GET /api/pages/:id/transcriptions</span></td><td>Transcript history (which model, when)</td></tr>
+          <tr><td><span class="mono">POST /api/pages/:id/retranscribe</span></td><td>Run transcription again</td></tr>
+          <tr><td><span class="mono">GET /api/pages/:id/chats</span></td><td>Chats on a page</td></tr>
+          <tr><td><span class="mono">POST /api/chats</span></td><td>New chat from polygon or text, streams first answer</td></tr>
+          <tr><td><span class="mono">GET /api/chats/:id</span></td><td>Chat with messages and crop URL</td></tr>
+          <tr><td><span class="mono">POST /api/chats/:id/messages</span></td><td>Follow-up, streamed</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- CHECKS -->
+  <section id="checks">
+    <h2>Checklist <small>before and during the build</small></h2>
+    <div class="checks">
+      <div class="plate">
+        <h3 style="margin-bottom:10px">You provide</h3>
+        <ul>
+          <li><span>Railway account on Hobby ($5/month), connected to the repo</span></li>
+          <li><span>Anthropic API key with credits (separate from a Claude.ai plan)</span></li>
+          <li><span>OpenAI API key with credits (separate from ChatGPT Plus)</span></li>
+          <li><span>An app password</span></li>
+          <li><span>2–3 real page photos, one of them Gemara</span></li>
+          <li><span>Your phone type: iPhone or Android</span></li>
+        </ul>
+      </div>
+      <div class="plate">
+        <h3 style="margin-bottom:10px">We check</h3>
+        <ul>
+          <li><span>Keys work with the chosen models, images included</span></li>
+          <li><span>Transcription quality: whole page vs tiles, Claude vs OpenAI <span class="pill warn">first</span></span></li>
+          <li><span>Railway Postgres + Bucket, private signed URLs</span></li>
+          <li><span>iPhone 24 MP photos scaled under the 16.7 MP canvas limit</span></li>
+          <li><span>HEIC converted on the phone (sharp can't read it)</span></li>
+          <li><span>Phone layout in emulation, then on your real phone</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>Book Study v1 plan · Railway · Hebrew UI · single user</footer>
+</div>
