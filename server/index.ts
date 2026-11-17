@@ -1,63 +1,142 @@
-import Fastify from "fastify";
-import cookie from "@fastify/cookie";
-import multipart from "@fastify/multipart";
-import fstatic from "@fastify/static";
-import { timingSafeEqual } from "node:crypto";
+// One service: serves the app (public/index.html) and relays Claude calls so the API key stays on the server.
+// No database, no login. All pages, notes and chats live in the phone's browser (IndexedDB).
+import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { ZodError } from "zod";
-import { config } from "./config.js";
-import { migrateAndSeed } from "./db/index.js";
-import { apiRoutes } from "./routes/api.js";
-import { resumeTranscriptions } from "./transcription.js";
-import { storageKind } from "./storage.js";
+import Anthropic from "@anthropic-ai/sdk";
 
-const app = Fastify({ logger: { level: config.isProd ? "info" : "warn" }, bodyLimit: 2 * 1024 * 1024, trustProxy: true });
-await app.register(cookie, { secret: config.cookieSecret });
-await app.register(multipart, { limits: { fileSize: 60 * 1024 * 1024, files: 1 } });
+const env = process.env;
+const PORT = Number(env.PORT || 8080);
+const MODEL = env.CLAUDE_MODEL || "claude-opus-5-5";
+const RATE_PER_HOUR = Number(env.RATE_PER_HOUR || 150); // per IP, protects the key since there is no login
+const MAX_BODY = 30 * 1024 * 1024;
+const MAX_IMAGES = 4;
 
-/* ---------- auth: one password → signed cookie for 30 days ---------- */
-const COOKIE = "book_session";
-const authOn = !!config.appPassword;
-if (!authOn) console.warn("APP_PASSWORD is not set: the app is open to anyone with the URL.");
-const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
+type Kind = "transcribe" | "chat";
+type Effort = "low" | "medium" | "high";
+const keyOf: Record<Kind, string> = {
+  transcribe: env["limud-transcript"] || env.ANTHROPIC_API_KEY || "",
+  chat: env["limud-chat"] || env.ANTHROPIC_API_KEY || "",
+};
+const effortOf: Record<Kind, Effort> = {
+  transcribe: (env.TRANSCRIBE_EFFORT as Effort) || "medium",
+  chat: (env.CHAT_EFFORT as Effort) || "medium",
+};
+const clients: Record<Kind, Anthropic | null> = {
+  transcribe: keyOf.transcribe ? new Anthropic({ apiKey: keyOf.transcribe, maxRetries: 2 }) : null,
+  chat: keyOf.chat ? new Anthropic({ apiKey: keyOf.chat, maxRetries: 2 }) : null,
+};
 
-app.addHook("onRequest", async (req, reply) => {
-  if (!authOn || !req.url.startsWith("/api/") || req.url.startsWith("/api/login") || req.url.startsWith("/api/health") || req.url.startsWith("/api/me")) return;
-  const raw = req.cookies[COOKIE];
-  const v = raw ? req.unsignCookie(raw) : null;
-  if (!v?.valid || v.value !== "ok") return reply.code(401).send({ error: "login" });
-});
-app.get("/api/health", async () => ({ ok: true }));
-app.get("/api/me", async req => {
-  const raw = req.cookies[COOKIE], v = raw ? req.unsignCookie(raw) : null;
-  return { authRequired: authOn, loggedIn: !authOn || (!!v?.valid && v.value === "ok"), hasKey: !!(config.transcriptKey && config.chatKey) };
-});
-app.post("/api/login", async (req, reply) => {
-  const pw = String((req.body as { password?: string } | undefined)?.password ?? "");
-  if (authOn && !same(pw, config.appPassword)) return reply.code(401).send({ error: "סיסמה שגויה" });
-  reply.setCookie(COOKIE, "ok", { signed: true, httpOnly: true, sameSite: "lax", secure: config.isProd, path: "/", maxAge: 60 * 60 * 24 * 30 });
-  return { ok: true };
-});
-app.post("/api/logout", async (_req, reply) => { reply.clearCookie(COOKIE, { path: "/" }); return { ok: true }; });
+const PAGE = path.resolve("public/index.html");
 
-app.setErrorHandler((err, _req, reply) => {
-  if (err instanceof ZodError) return reply.code(400).send({ error: "בקשה לא תקינה", details: err.issues });
-  app.log.error(err);
-  const e = err as { statusCode?: number; message?: string };
-  reply.code(e.statusCode ?? 500).send({ error: e.statusCode && e.statusCode < 500 ? e.message : "שגיאת שרת" });
-});
+/* ---------- small helpers ---------- */
+const json = (res: http.ServerResponse, code: number, body: unknown) => {
+  res.writeHead(code, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  res.end(JSON.stringify(body));
+};
+const ipOf = (req: http.IncomingMessage) => String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || req.socket.remoteAddress || "?";
 
-const rootId = await migrateAndSeed();
-await apiRoutes(app, rootId);
+const hits = new Map<string, number[]>();
+function allowed(ip: string) {
+  const now = Date.now(), recent = (hits.get(ip) ?? []).filter(t => now - t < 3600_000);
+  if (recent.length >= RATE_PER_HOUR) { hits.set(ip, recent); return false; }
+  recent.push(now); hits.set(ip, recent);
+  return true;
+}
+setInterval(() => { const now = Date.now(); for (const [ip, ts] of hits) if (!ts.some(t => now - t < 3600_000)) hits.delete(ip); }, 600_000).unref();
 
-/* ---------- the web app (built by Vite) ---------- */
-const clientDir = path.resolve("dist/client");
-if (fs.existsSync(clientDir)) {
-  await app.register(fstatic, { root: clientDir, wildcard: false });
-  app.setNotFoundHandler((req, reply) => (req.url.startsWith("/api/") ? reply.code(404).send({ error: "not found" }) : reply.sendFile("index.html")));
+function readBody(req: http.IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => { size += c.length; if (size > MAX_BODY) { reject(Object.assign(new Error("too large"), { code: "prompt_too_large" })); req.destroy(); } else chunks.push(c); });
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
 }
 
-await app.listen({ port: config.port, host: "0.0.0.0" });
-console.log(`book-study on :${config.port} · storage=${storageKind} · transcriptKey=${config.transcriptKey ? "ok" : "MISSING"} · chatKey=${config.chatKey ? "ok" : "MISSING"}`);
-resumeTranscriptions();
+type Turn = { role: "user" | "assistant"; content: string };
+type Block = Anthropic.Beta.Messages.BetaContentBlockParam;
+
+/** Validates the page's request and builds the Messages API turns (consecutive same-role turns merged, images on the last user turn). */
+function buildMessages(body: unknown): { kind: Kind; messages: Anthropic.Beta.Messages.BetaMessageParam[] } | null {
+  const b = body as { kind?: unknown; messages?: unknown; images?: unknown };
+  const kind = b?.kind === "transcribe" ? "transcribe" : b?.kind === "chat" ? "chat" : null;
+  if (!kind || !Array.isArray(b.messages) || !b.messages.length || b.messages.length > 200) return null;
+  const turns = b.messages as Turn[];
+  if (!turns.every(t => (t?.role === "user" || t?.role === "assistant") && typeof t.content === "string" && t.content.length <= 400_000)) return null;
+  const images = Array.isArray(b.images) ? b.images : [];
+  if (images.length > MAX_IMAGES || !images.every(i => typeof i === "string" && /^[A-Za-z0-9+/=]+$/.test(i))) return null;
+
+  const out: { role: "user" | "assistant"; content: Block[] }[] = [];
+  for (const t of turns) {
+    if (!t.content.trim()) continue;
+    const last = out[out.length - 1];
+    if (last && last.role === t.role) last.content.push({ type: "text", text: t.content });
+    else out.push({ role: t.role, content: [{ type: "text", text: t.content }] });
+  }
+  const last = out[out.length - 1];
+  if (!last || last.role !== "user") return null;
+  last.content.unshift(...images.map((data): Block => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: data as string } })));
+  return { kind, messages: out };
+}
+
+function errorCode(e: unknown): string {
+  if (e instanceof Anthropic.RateLimitError) return "rate_limited";
+  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return "ai_off";
+  if (e instanceof Anthropic.BadRequestError) return /too large|too long|exceed/i.test(e.message) ? "prompt_too_large" : /image/i.test(e.message) ? "image_rejected" : "failed";
+  if (e instanceof Anthropic.APIUserAbortError) return "cancelled";
+  return "failed";
+}
+
+/* ---------- POST /api/ai : streams NDJSON lines {"d":delta} … then {"done":true,"truncated":bool} or {"error":code} ---------- */
+async function ai(req: http.IncomingMessage, res: http.ServerResponse) {
+  if (!allowed(ipOf(req))) return json(res, 429, { error: "rate_limited" });
+  let parsed;
+  try { parsed = buildMessages(JSON.parse(await readBody(req))); }
+  catch (e) { return json(res, 400, { error: (e as { code?: string }).code ?? "bad_request" }); }
+  if (!parsed) return json(res, 400, { error: "bad_request" });
+  const client = clients[parsed.kind];
+  if (!client) return json(res, 503, { error: "ai_off" });
+
+  const ctl = new AbortController();
+  res.on("close", () => { if (!res.writableEnded) ctl.abort(); });
+  res.writeHead(200, { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" });
+  const send = (o: unknown) => res.write(JSON.stringify(o) + "\n");
+  try {
+    const stream = client.beta.messages.stream({
+      model: MODEL,
+      max_tokens: 32000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default", // a safety decline is retried on a fallback model inside the same call
+      output_config: { effort: effortOf[parsed.kind] },
+      messages: parsed.messages,
+    }, { signal: ctl.signal });
+    stream.on("text", d => send({ d }));
+    const msg = await stream.finalMessage();
+    if (msg.stop_reason === "refusal") send({ error: "refused" });
+    else send({ done: true, truncated: msg.stop_reason === "max_tokens" });
+  } catch (e) {
+    if (!ctl.signal.aborted) { console.error("claude:", e instanceof Error ? e.message : e); send({ error: errorCode(e) }); }
+  }
+  res.end();
+}
+
+/* ---------- server ---------- */
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url ?? "/", "http://x");
+  try {
+    if (url.pathname === "/api/health") return json(res, 200, { ok: true });
+    if (url.pathname === "/api/ai" && req.method === "GET") return json(res, 200, { on: !!(clients.chat && clients.transcribe), maxImages: MAX_IMAGES });
+    if (url.pathname === "/api/ai" && req.method === "POST") return await ai(req, res);
+    if (url.pathname.startsWith("/api/")) return json(res, 404, { error: "not_found" });
+    if (req.method !== "GET" && req.method !== "HEAD") return json(res, 405, { error: "method" });
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
+    fs.createReadStream(PAGE).pipe(res);
+  } catch (e) {
+    console.error(e);
+    if (!res.headersSent) json(res, 500, { error: "failed" }); else res.end();
+  }
+});
+server.requestTimeout = 0; // long transcriptions stream for minutes
+server.listen(PORT, "0.0.0.0", () =>
+  console.log(`book-study on :${PORT} · model=${MODEL} · transcribeKey=${keyOf.transcribe ? "ok" : "MISSING"} · chatKey=${keyOf.chat ? "ok" : "MISSING"}`));

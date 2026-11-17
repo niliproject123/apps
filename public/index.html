@@ -494,7 +494,7 @@ function seed() {
   const now = Date.now(), H = 36e5, D = 864e5;
   const pg = (id, folderId, kind, n, notes, pos) => ({ id, folderId, kind, n, title: titleOf(kind, n), notes, imageKey: "gen:" + genKey(kind, n), w: 1240, h: 1754, status: "ready", transcript: trOf(kind, n), demo: true, createdAt: now - 5 * D + pos * H, pos });
   return {
-    v: 4, lastPageId: "p2", settings: { transcribe: "claude", ask: "claude", realAI: false, failNext: false },
+    v: 4, lastPageId: "p2", settings: { transcribe: "claude", ask: "claude", realAI: true, failNext: false },
     folders: {
       root: { id: "root", parentId: null, name: "ראשי", notes: "", pos: 0 },
       f1: { id: "f1", parentId: "root", name: "תלמוד בבלי", notes: "לומד דף יומי בבוקר לפני העבודה. מכיר את המונחים הבסיסיים בארמית, אבל לא את כל הקיצורים.", pos: 1 },
@@ -551,19 +551,59 @@ function ago(t) { const d = Math.round((startOfDay(Date.now()) - startOfDay(t)) 
 function uniqueTitle(t, fid, selfId) { let n = 1, out = t; while (pagesIn(fid).some(p => p.id !== selfId && p.title === out)) out = `${t} (${++n})`; return out; }
 const count = (n, one, many) => n === 1 ? one : `${n} ${many}`;
 
-/* ---------- Claude (sample capability) ---------- */
+/* ---------- Claude: inside claude.ai (sample capability) → the app's own server (/api/ai) → demo ---------- */
 let sampleP = null, limitsP = null;
 async function getSample() {
   if (!db.settings.realAI) return null;
-  if (!sampleP) sampleP = (async () => { try { return window.claude?.use ? await window.claude.use("sample") : null; } catch { return null; } })();
+  if (!sampleP) sampleP = (async () => {
+    try { const s = window.claude?.use ? await window.claude.use("sample") : null; if (s) return s; } catch {}
+    return serverAI();
+  })();
   return sampleP;
+}
+async function serverAI() {
+  try {
+    const r = await fetch("/api/ai", { cache: "no-store" }); if (!r.ok) return null;
+    const st = await r.json(); if (!st?.on) return null;
+    const f = (input, opts) => callServer(input, opts);
+    f.server = true; f.limits = async () => ({ images: { maxCount: st.maxImages || 4 } });
+    return f;
+  } catch { return null; }
+}
+const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+/* same contract as sample(): resolves {text, truncated}, rejects {code, text?}; the server streams NDJSON lines */
+async function callServer(input, { images = [], onText, signal, kind = "chat" } = {}) {
+  const messages = typeof input === "string" ? [{ role: "user", content: input }] : input;
+  const body = JSON.stringify({ kind, messages, images: await Promise.all([...images].map(b64)) });
+  let r, text = "";
+  try { r = await fetch("/api/ai", { method: "POST", headers: { "content-type": "application/json" }, body, signal }); }
+  catch { throw { code: signal?.aborted ? "cancelled" : "offline" }; }
+  if (!r.ok) { let code = "failed"; try { code = (await r.json()).error || code; } catch {} throw { code }; }
+  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+  try {
+    for (;;) {
+      const { value, done } = await rd.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      for (let i; (i = buf.indexOf("\n")) >= 0;) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
+        const m = JSON.parse(line);
+        if (m.d) { text += m.d; onText?.({ text, delta: m.d }); }
+        else if (m.error) throw { code: m.error, text };
+        else if (m.done) return { text, truncated: !!m.truncated };
+      }
+    }
+  } catch (e) { if (e?.code) throw e; throw { code: signal?.aborted ? "cancelled" : "offline", text }; }
+  throw { code: "offline", text };
 }
 async function getLimits() {
   const s = await getSample(); if (!s) return null;
   if (!limitsP) limitsP = s.limits().catch(() => null);
   return limitsP;
 }
+const NO_AI = new Set(["not_granted", "sampling_disabled", "capability_disabled", "session_expired", "images_unavailable", "ai_off"]);
 const ERR = {
+  offline: "אין חיבור לשרת. בדוק את האינטרנט ונסה שוב.",
+  bad_request: "הבקשה לא תקינה.",
   not_granted: "לא אושר שימוש ב-Claude בדף הזה, אז הבקשה לא נשלחה.",
   sampling_disabled: "Claude לא זמין בחשבון הזה.",
   capability_disabled: "Claude לא זמין בתצוגה הזו.",
@@ -734,8 +774,12 @@ async function answer(chatId) {
       });
       const opts = { cache: false, signal: ctl.signal, onText: ({ text }) => onText(text) };
       if (needImg) opts.images = [dataURLtoBlob(lastUser.crop)];
-      const { text } = await s(turns, opts);
-      a.content = text;
+      try { const { text } = await s(turns, opts); a.content = text; }
+      catch (e) {
+        if (!NO_AI.has(e?.code)) throw e;
+        a.demo = true; a.content = "";
+        await fakeStream(mockAnswer(page, msgs.slice(0, -1)), onText, ctl.signal);
+      }
     }
   } catch (e) {
     if (e?.code === "refused") a.content = ""; else if (e?.text) a.content = e.text;
@@ -777,9 +821,11 @@ async function transcribe(id) {
       "אם זה דף גמרא: חלק לפי הקטעים, עם כותרת בשורה נפרדת בצורה \"## משנה\", \"## גמרא\", \"## רש״י\", \"## תוספות\" (וכן הלאה לפי מה שיש בדף). רש״י ותוספות כתובים בכתב רש״י; תמלל אותם באותיות רגילות.\n" +
       "אם זה ספר אחר: כותרת ## לכל חלק ברור בדף, ופסקאות כמו במקור.\n" +
       "מילה שאינה קריאה: כתוב [?]. החזר רק את התמלול.";
-    const { text } = await s(prompt, { images: parts, onText: ({ text }) => { p.transcript = text; livePage(id, true); } });
+    const o = { images: parts, onText: ({ text }) => { p.transcript = text; livePage(id, true); } };
+    const { text } = await s(prompt, s.server ? { ...o, kind: "transcribe" } : o);
     p.transcript = text; p.status = "ready";
   } catch (e) {
+    if (NO_AI.has(e?.code)) return mockTranscribe(p);
     p.status = "error"; p.error = errCopy(e?.code); if (e?.text) p.transcript = e.text;
   }
   save(); livePage(id);
@@ -833,19 +879,19 @@ async function addPhoto(file, folderId) {
   db.pages[p.id] = p; save();
   return p;
 }
-$("#camIn").onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  const p = await addPhoto(f, S.cam?.folder || S.uploadTo || "root"); if (!p) return; S.cam = null;
-  go({ name: "page", id: p.id, tab: "image" }); queueTranscribe(p.id);
-};
-$("#galIn").onchange = async e => {
-  const files = [...e.target.files]; e.target.value = ""; if (!files.length) return;
-  const made = [];
-  for (const f of files) { const p = await addPhoto(f, S.uploadTo || "root"); if (p) made.push(p); }
-  if (made.length === 1) go({ name: "page", id: made[0].id, tab: "image" }); else render();
-  made.forEach(p => queueTranscribe(p.id));
-  if (made.length > 1) toast(`נוספו ${made.length} דפים. התמלול רץ ברקע.`);
-};
+/* photos (camera or gallery) land in the "shots" tray: shoot the next page right away, or open any page and start learning */
+function startShots() { const folder = S.uploadTo || "root"; S.cam = { folder, kind: guessKind(folder), shots: [] }; }
+async function addShots(files) {
+  if (!S.cam) startShots();
+  const c = S.cam; c.adding = (c.adding || 0) + files.length; go({ name: "shots" });
+  for (const f of files) {
+    const p = await addPhoto(f, c.folder); c.adding--;
+    if (p) { c.shots.push(p.id); queueTranscribe(p.id); }
+    if (S.view.name === "shots") renderShots();
+  }
+}
+$("#camIn").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) addShots(f); };
+$("#galIn").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) addShots(f); };
 
 /* ---------- rendering ---------- */
 const screen = $("#screen");
@@ -858,6 +904,7 @@ function render() {
   if (v.name === "folder") renderFolder(v.id);
   else if (v.name === "page") renderPage(v.id, v.tab || "image");
   else if (v.name === "camera") { if (!S.cam) return go({ name: "folder", id: "root" }); renderCamera(); }
+  else if (v.name === "shots") { if (!S.cam) return go({ name: "folder", id: "root" }); renderShots(); }
   else renderChat(v.id);
 }
 
@@ -992,6 +1039,7 @@ const chipBtns = src => CHIPS.map((c, i) => `<button class="chip${i === 0 ? " ma
 function livePage(id, light) {
   const v = S.view;
   if (v.name === "folder") { if (!light) renderFolder(v.id); return; }
+  if (v.name === "shots") { if (!light) renderShots(); return; }
   if (v.name !== "page" || v.id !== id) return;
   const p = db.pages[id];
   const h1 = screen.querySelector(".bar h1"); if (h1) h1.textContent = p.title;
@@ -1168,6 +1216,18 @@ function renderCamera() {
     <div class="cam-kinds" role="group" aria-label="מה מונח מול המצלמה">${KINDS.map(k => `<button data-act="cam-kind" data-k="${k}" aria-pressed="${k === c.kind}">${KIND_LABEL[k]}</button>`).join("")}</div>
     <div class="cam-bottom"><button class="cam-thumb" data-act="cam-done" aria-label="סיום">${last ? `<img src="${imgURL(last)}" alt=""><b>${n}</b>` : ""}</button><button class="shutter" data-act="shutter" aria-label="צלם"></button><button class="cam-done" data-act="cam-done">${n ? "סיום" : "ביטול"}</button></div></div>`;
 }
+function renderShots() {
+  const c = S.cam, ps = c.shots.map(id => db.pages[id]).filter(Boolean), n = ps.length, f = db.folders[c.folder] || db.folders.root;
+  const busy = c.adding ? Array.from({ length: c.adding }, () => '<div class="card"><div class="thumb"></div><div class="m"><span class="badge busy">שומר…</span></div></div>').join("") : "";
+  screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="cam-done" aria-label="סיום">${ic("x")}</button><h1>${n ? (n === 1 ? "דף אחד צולם" : n + " דפים צולמו") : "צילום דפים"}</h1></header>
+    <main class="scroll"><p style="margin:0;color:var(--muted);font-size:15px">נשמר בתיקייה ״${esc(f.name)}״. התמלול רץ ברקע: אפשר לצלם עוד, או לפתוח דף וללמוד כבר עכשיו.</p>
+    ${n || busy ? `<div class="grid">${ps.map((p, i) => `<div class="card"><button data-act="open-page" data-id="${p.id}" style="display:flex;flex-direction:column;gap:6px;text-align:start">
+      <div class="thumb">${imgURL(p) ? `<img src="${imgURL(p)}" alt="">` : ""}</div><div class="t">${i + 1}. ${esc(p.title)}</div><div class="m">${pageBadge(p)}</div></button></div>`).join("")}${busy}</div>`
+      : '<div class="empty-state">עוד לא צולם דף.<br>לחץ ״צלם דף״ כדי לפתוח את המצלמה.</div>'}</main>
+    <footer class="dock"><button class="btn" data-act="shots-gal" aria-label="הוסף מהגלריה">${ic("image")}</button>
+      ${n ? `<button class="btn" data-act="cam-done">ללמוד</button>` : ""}
+      <button class="btn primary" data-act="shots-cam">${ic("camera")}${n ? "צלם עוד דף" : "צלם דף"}</button></footer>`;
+}
 const GAL = [["gemara", 1], ["chumash", 0], ["mishna", 1], ["book", 2], ["gemara", 2], ["chumash", 2]];
 function gallerySheet() {
   S.galSel = new Set();
@@ -1219,9 +1279,9 @@ function settingsSheet() {
   const real = !!db.settings.realAI;
   openSheet(`<h2>הגדרות</h2>
     <div><div class="sec-label">מקור התשובות והתמלול</div><div class="opt"><button data-act="set-real" data-v="0" aria-pressed="${!real}">מדומה</button><button data-act="set-real" data-v="1" aria-pressed="${real}">Claude אמיתי</button></div>
-    <p class="hint" style="margin-top:8px">${real ? "שאלות ותמלולים נשלחים ל-Claude דרך החשבון שלך. בפעם הראשונה תתבקש לאשר." : "הכול עובד בלי חיבור: תמלולים ותשובות מוכנים מראש, לפי סוג הדף והכפתור שלחצת."}</p></div>
+    <p class="hint" style="margin-top:8px">${real ? (window.claude ? "שאלות ותמלולים נשלחים ל-Claude דרך החשבון שלך. בפעם הראשונה תתבקש לאשר." : "שאלות ותמלולים נשלחים ל-Claude דרך השרת של האפליקציה. אם Claude לא זמין, יוצגו תשובות מדומות.") : "הכול עובד בלי חיבור: תמלולים ותשובות מוכנים מראש, לפי סוג הדף והכפתור שלחצת."}</p></div>
     <div><div class="sec-label">מודל לתמלול</div>${seg("transcribe")}</div><div><div class="sec-label">מודל לשאלות</div>${seg("ask")}</div>
-    <p class="hint">באפליקציה האמיתית הבחירה כאן קובעת לאיזה שירות הבקשה נשלחת. הנתונים בהדגמה נשמרים רק בטלפון הזה.</p>
+    <p class="hint">כל הדפים, ההערות והשיחות נשמרים רק בטלפון הזה, בדפדפן. מחיקת נתוני האתר מוחקת אותם.</p>
     <button class="btn" data-act="fail-next" ${real ? "hidden" : ""}>${ic("x")}${db.settings.failNext ? "הבקשה הבאה תיכשל" : "הדמה תקלה בבקשה הבאה"}</button>
     <button class="btn" data-act="reset" id="resetBtn" style="color:var(--danger)">${ic("refresh")}אפס את ההדגמה</button>`);
 }
@@ -1231,6 +1291,7 @@ const A = {
   "close-sheet": () => closeSheet(),
   "open-folder": el => go({ name: "folder", id: el.dataset.id }),
   "open-page": el => {
+    if (S.view.name === "shots") { S.cam = null; S.stripOpen = true; }
     const v = S.view, np = db.pages[el.dataset.id]; let tab = "image";
     if (v.name === "page" && el.dataset.keepTab) {
       tab = v.tab || "image"; const cur = db.pages[v.id];
@@ -1242,7 +1303,13 @@ const A = {
   "back-to-page": el => go({ name: "page", id: el.dataset.id, tab: "chats" }),
   tab: el => { S.editing = null; go({ ...S.view, tab: el.dataset.tab }); },
   settings: () => settingsSheet(),
-  camera: () => { S.cam = { folder: S.uploadTo || "root", kind: guessKind(S.uploadTo || "root"), shots: [] }; go({ name: "camera" }); },
+  camera: () => {
+    startShots();
+    if (!db.settings.realAI) return go({ name: "camera" }); // demo: simulated camera with sample pages
+    go({ name: "shots" }); $("#camIn").click();
+  },
+  "shots-cam": () => $("#camIn").click(),
+  "shots-gal": () => $("#galIn").click(),
   "cam-kind": el => { S.cam.kind = el.dataset.k; renderCamera(); },
   shutter: async () => {
     const c = S.cam; if (!c || c.busy) return; c.busy = true;
@@ -1255,12 +1322,12 @@ const A = {
   "cam-done": () => {
     const c = S.cam; S.cam = null; if (!c) return go({ name: "folder", id: "root" });
     if (!c.shots.length) return go({ name: "folder", id: c.folder });
-    go({ name: "page", id: c.shots[0], tab: "image" });
-    if (c.shots.length > 1) toast(`צולמו ${c.shots.length} דפים. החלק כדי לעבור ביניהם.`);
+    S.stripOpen = true; go({ name: "page", id: c.shots[0], tab: "image" });
+    if (c.shots.length > 1) toast(`צולמו ${c.shots.length} דפים. עבור ביניהם בפס הדפים למטה.`);
   },
   "cam-real": () => $("#camIn").click(),
-  gallery: () => gallerySheet(),
-  "gallery-real": () => { closeSheet(); $("#galIn").click(); },
+  gallery: () => { if (!db.settings.realAI) return gallerySheet(); S.cam = null; $("#galIn").click(); },
+  "gallery-real": () => { closeSheet(); S.cam = null; $("#galIn").click(); },
   "gal-pick": el => {
     const i = +el.dataset.i, sel = S.galSel; sel.has(i) ? sel.delete(i) : sel.add(i);
     document.querySelectorAll(".gph").forEach(b => { const j = +b.dataset.i, on = sel.has(j); b.setAttribute("aria-pressed", on); b.querySelector(".chk").textContent = on ? [...sel].indexOf(j) + 1 : ""; });
@@ -1270,10 +1337,10 @@ const A = {
     const picks = [...S.galSel].map(i => GAL[i]), fid = S.uploadTo || "root"; closeSheet();
     const made = []; for (const [k, n] of picks) made.push(await addGenPhoto(k, n, fid));
     made.forEach(p => queueTranscribe(p.id));
-    go({ name: "page", id: made[0].id, tab: "image" });
-    if (made.length > 1) toast(`נוספו ${made.length} דפים. החלק כדי לעבור ביניהם.`);
+    S.stripOpen = true; go({ name: "page", id: made[0].id, tab: "image" });
+    if (made.length > 1) toast(`נוספו ${made.length} דפים. עבור ביניהם בפס הדפים למטה.`);
   },
-  "set-real": el => { db.settings.realAI = el.dataset.v === "1"; save(); settingsSheet(); },
+  "set-real": el => { db.settings.realAI = el.dataset.v === "1"; sampleP = limitsP = null; save(); settingsSheet(); },
   "fail-next": () => { db.settings.failNext = !db.settings.failNext; save(); settingsSheet(); if (db.settings.failNext) toast("הבקשה הבאה (שאלה או תמלול) תיכשל"); },
   "new-folder": el => nameSheet("תיקייה חדשה", "", "צור", name => {
     const pid = el.dataset.id, fid = "f" + uid();
@@ -1375,8 +1442,10 @@ document.addEventListener("click", e => {
   const raw = await kvGet("state");
   try { db = raw ? JSON.parse(raw) : seed(); } catch { db = seed(); }
   if (!db || db.v !== 4) db = seed();
+  if (!db.settings.aiOn2) { db.settings.realAI = true; db.settings.aiOn2 = 1; }
   Object.values(db.messages).flat().forEach(m => { if (m.pending) { m.pending = false; if (!m.content) m.error = "התשובה נקטעה."; } });
   Object.values(db.pages).forEach(p => { if (p.status === "transcribing") { p.status = "error"; p.error = "התמלול נקטע."; p.phase = null; } });
+  try { navigator.storage?.persist?.(); } catch {} // ask the browser not to evict the local data
   render();
   for (const p of Object.values(db.pages)) if (!p.imageKey.startsWith("gen:")) { const b = await kvGet(p.imageKey); if (b) urls[p.imageKey] = URL.createObjectURL(b); }
   for (const n of [0, 1, 2]) { for (const k of KINDS) GEN[genKey(k, n)] = await genPage(k, n); if (S.view.name !== "camera") render(); }
