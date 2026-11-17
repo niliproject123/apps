@@ -214,7 +214,18 @@ textarea.edit{font-family:var(--f-text);font-size:18px;line-height:1.7;min-heigh
 #app.full.chrome .tabs{display:flex;position:absolute;top:58px;inset-inline:0;z-index:6;box-shadow:var(--shadow)}
 #app.full.chrome .tools{display:flex;z-index:6}
 #app.full.chrome .float-top{display:flex;top:120px}
+#app.full.chrome .strip{display:flex;position:absolute;bottom:0;inset-inline:0;z-index:6;box-shadow:var(--shadow)}
+#app.full.chrome .pane:has(.strip) .tools{bottom:112px}
 #app.full .viewer{background:#111}
+/* answer card: the answer to a marked passage opens over the page, so reading continues right after */
+.anscard{position:absolute;inset-inline:0;bottom:0;z-index:8;max-height:58%;display:flex;flex-direction:column;background:var(--surface);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);padding-bottom:env(safe-area-inset-bottom,0px)}
+.anscard .ah{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 6px;border-bottom:1px solid var(--line);flex:none}
+.anscard .ah .tt{flex:1;min-width:0;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start;padding-inline-start:8px;min-height:40px}
+.anscard .ah .go{color:var(--accent);font-weight:700;font-size:14px;padding:0 8px;min-height:40px;white-space:nowrap}
+.anscard .ab{overflow-y:auto;padding:12px 16px 16px;overscroll-behavior:contain}
+.anscard .msg.ai{border:0;padding:0;background:none;max-width:100%}
+.anscard.min .ab{display:none}
+.has-ans .tools,.has-ans #askbar{display:none!important}
 .vwrap{position:relative;flex:1;min-height:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .strip{flex:none;display:flex;gap:8px;overflow-x:auto;padding:8px max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));background:var(--surface);border-top:1px solid var(--line);scrollbar-width:none}
 .strip::-webkit-scrollbar{display:none}
@@ -1035,6 +1046,7 @@ function render() {
   const full = S.full && v.name === "page" && (v.tab || "image") === "image";
   if (S.full && !full) { S.full = false; S.chrome = false; try { if (document.fullscreenElement) document.exitFullscreen(); } catch {} }
   $("#app").classList.toggle("full", full); $("#app").classList.toggle("chrome", full && !!S.chrome);
+  if (S.ans && !(v.name === "page" && v.id === S.ans.pageId && db.chats[S.ans.chatId])) S.ans = null;
   if (v.name === "folder" && !db.folders[v.id]) v.id = "root";
   if (v.name === "page" && !db.pages[v.id]) return go({ name: "folder", id: "root" }, true);
   if (v.name === "chat" && !db.chats[v.id]) return go({ name: "folder", id: "root" }, true);
@@ -1151,13 +1163,13 @@ function renderPage(id, tab) {
         <button class="round" data-act="clear-lasso" aria-label="נקה סימון">${ic("undo")}</button>
         <button class="round" data-act="rotate" data-dir="1" data-id="${p.id}" aria-label="סובב את התמונה">${ic("rotate")}</button>
         <button class="round" data-act="fullscreen" aria-label="${S.full ? "יציאה ממסך מלא" : "מסך מלא"}">${ic(S.full ? "shrink" : "fit")}</button></div>
-      <button class="round fs-btn" data-act="fs-chrome" aria-label="הצג תפריטים">${ic("menu")}</button></div>${strip}</div>`;
+      <button class="round fs-btn" data-act="fs-chrome" aria-label="הצג תפריטים">${ic("menu")}</button>${ansCard()}</div>${strip}</div>`;
   } else if (tab === "text") {
     h += `<div class="pane"><main class="scroll" style="padding-bottom:140px">
       ${p.notes ? `<section class="notes"><div class="h"><b>רקע לדף</b><button data-act="edit-notes" data-kind="page" data-id="${id}">ערוך</button></div><p>${esc(p.notes)}</p></section>` : `<button class="notes empty" data-act="edit-notes" data-kind="page" data-id="${id}">+ הוסף רקע לדף</button>`}
       <section class="doc" id="docBox">${docInner(p)}</section>
       </main>
-      <div class="askbar selbar" id="selbar" hidden><div class="top"><span class="q" id="selq"></span></div><div class="chips">${chipBtns("sel")}<button class="chip" data-act="ask-more" data-src="sel">שאלה אחרת…</button></div></div>${strip}</div>`;
+      <div class="askbar selbar" id="selbar" hidden><div class="top"><span class="q" id="selq"></span></div><div class="chips">${chipBtns("sel")}<button class="chip" data-act="ask-more" data-src="sel">שאלה אחרת…</button></div></div>${ansCard()}${strip}</div>`;
   } else {
     const cs = chatsOf(id);
     h += `<div class="pane"><main class="scroll">
@@ -1166,6 +1178,7 @@ function renderPage(id, tab) {
       <button class="btn" data-act="ask-more" data-src="none">${ic("plus")}שאלה כללית על הדף</button></main></div>`;
   }
   screen.innerHTML = h;
+  screen.querySelector(".pane")?.classList.toggle("has-ans", !!S.ans);
   if (S.slide) { screen.querySelector(".pane")?.classList.add(S.slide > 0 ? "in-next" : "in-prev"); S.slide = 0; }
   if (tab === "image") mountViewer(p);
   screen.querySelector(".sth.on")?.scrollIntoView({ inline: "center", block: "nearest" });
@@ -1360,8 +1373,22 @@ function renderChat(id) {
   };
   list.scrollTop = list.scrollHeight;
 }
-function refreshChat(id) { if (S.view.name === "chat" && S.view.id === id) renderChat(id); }
+function refreshChat(id) { if (S.view.name === "chat" && S.view.id === id) renderChat(id); paintAns(id); }
+function ansBody() {
+  const id = S.ans.chatId, ms = db.messages[id] || [], i = ms.length - 1, m = ms[i];
+  return m?.role === "assistant" ? bubble(id, m, i) : '<div class="msg ai"><div class="thinking"><i></i><i></i><i></i><span>חושב…</span></div></div>';
+}
+function ansCard() {
+  const a = S.ans; if (!a || a.pageId !== S.view.id) return "";
+  return `<section class="anscard${a.min ? " min" : ""}" id="ansCard" aria-live="polite"><div class="ah">
+    <button class="tt" data-act="ans-min" aria-expanded="${!a.min}">${esc(db.chats[a.chatId].title)}</button>
+    <button class="go" data-act="ans-chat">המשך בשיחה</button>
+    <button class="icon-btn" data-act="ans-close" aria-label="סגור וחזור לקריאה">${ic("x")}</button></div>
+    <div class="ab" id="ansBody">${ansBody()}</div></section>`;
+}
+function paintAns(id) { if (S.ans?.chatId === id) { const b = $("#ansBody"); if (b) b.innerHTML = ansBody(); } }
 function updateBubble(id, i) {
+  paintAns(id);
   if (S.view.name !== "chat" || S.view.id !== id) return;
   const list = $("#msgs"), el = list?.querySelector(`[data-i="${i}"]`); if (!el) return;
   const near = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
@@ -1373,7 +1400,10 @@ function startChat(pageId, q, att, label) {
   const what = att.sel ? "״" + clip(att.sel.replace(/\s+/g, " "), 28) + "״" : att.crop ? "קטע מהתמונה" : clip(q, 34);
   db.chats[id] = { id, pageId, title: (label ? label + " · " : "") + what, createdAt: Date.now(), provider: db.settings.ask };
   db.messages[id] = [{ role: "user", content: q, crop: att.crop, sel: att.sel }];
-  save(); go({ name: "chat", id }); answer(id);
+  save();
+  if (S.view.name === "page" && S.view.id === pageId && (att.crop || att.sel)) { S.ans = { chatId: id, pageId }; closeSheet(); render(); }
+  else go({ name: "chat", id });
+  answer(id);
 }
 
 /* ---------- mock camera & gallery ---------- */
@@ -1638,6 +1668,9 @@ const A = {
   fit: () => VW?.fit(),
   fullscreen: () => setFull(!S.full),
   "fs-chrome": () => setChrome(!S.chrome),
+  "ans-close": () => { const vs = S.vs[S.ans?.pageId]; if (vs) { vs.poly = null; vs.mode = "move"; } S.ans = null; render(); },
+  "ans-min": () => { S.ans.min = !S.ans.min; $("#ansCard")?.classList.toggle("min", S.ans.min); },
+  "ans-chat": () => { const id = S.ans.chatId; S.ans = null; go({ name: "chat", id }); },
   "quick-ask": async el => {
     const c = chips()[+el.dataset.i], pid = S.view.id;
     if (el.dataset.src === "sel") { getSelection().removeAllRanges(); startChat(pid, c.q, { sel: S.lastSel }, c.label); }
