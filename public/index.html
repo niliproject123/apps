@@ -88,6 +88,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .card .more{position:absolute;top:6px;inset-inline-start:6px;width:36px;height:36px;border-radius:10px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center}
 .card .more .ic{width:18px;height:18px}
 /* multi-select pages (e.g. to transcribe several at once) */
+.tbar{display:flex;align-items:center;gap:10px;background:var(--accent-soft);border-radius:12px;padding:6px 6px 6px 12px;font-weight:600;font-size:15px}
+.tbar span:nth-child(2){flex:1}
+.tbar .dot{width:8px;height:8px;border-radius:50%;background:var(--mark);animation:pulse 1s infinite alternate;flex:none}
+.tbar button{background:var(--surface);border:1px solid var(--line);border-radius:10px;min-height:38px;padding:0 12px;font-weight:700;color:var(--danger)}
+.meta .lnk,.doc .lnk{color:var(--accent);font-weight:700}
 .sec-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
 .sec-row .sec-label{margin:0}
 .sec-row .lnk{color:var(--accent);font-weight:700;font-size:14px;min-height:36px;padding:0 4px}
@@ -886,43 +891,73 @@ async function tiles(blob, n) {
   }
   return out;
 }
-const tq = []; let tBusy = false;
-function queueTranscribe(id) { if (tq.includes(id) || db.pages[id]?.status === "transcribing") return; if (!db.settings.realAI) { transcribe(id); return; } tq.push(id); if (!tBusy) runQueue(); }
-async function runQueue() { tBusy = true; while (tq.length) await transcribe(tq.shift()); tBusy = false; }
-async function transcribe(id) {
+/* transcription queue: up to T_PAR pages at once; each can be stopped (the page goes back to how it was) */
+const T_PAR = 3, tq = [], tRun = new Map();
+function queueTranscribe(id) {
+  if (!db.pages[id] || tq.includes(id) || tRun.has(id)) return;
+  tq.push(id); pump(); livePage(id);
+}
+function pump() {
+  while (tRun.size < T_PAR && tq.length) {
+    const id = tq.shift(); if (!db.pages[id]) continue;
+    const ctl = new AbortController(); tRun.set(id, ctl);
+    transcribe(id, ctl.signal).finally(() => { tRun.delete(id); pump(); tRefresh(); });
+  }
+  tRefresh();
+}
+function stopTranscribe(id) {
+  const i = tq.indexOf(id); if (i >= 0) tq.splice(i, 1);
+  tRun.get(id)?.abort(); tRefresh(id);
+}
+function stopAllTranscribe() { const ids = [...tq, ...tRun.keys()]; tq.length = 0; for (const c of tRun.values()) c.abort(); tRefresh(); return ids.length; }
+function tRefresh(id) {
+  const v = S.view;
+  if (v.name === "folder" || v.name === "shots") return livePage(id);
+  const b = $("#tbarSlot"); if (b) b.innerHTML = tBar();
+  if (id) livePage(id);
+}
+const tBar = () => {
+  const r = tRun.size, q = tq.length; if (!r && !q) return "";
+  return `<div class="tbar" role="status"><span class="dot"></span><span>${r === 1 ? "מתמלל דף אחד" : `מתמלל ${r} דפים`}${q ? ` · עוד ${q} בתור` : ""}</span><button data-act="t-stop-all">עצור הכל</button></div>`;
+};
+async function transcribe(id, signal) {
   const p = db.pages[id]; if (!p) return;
+  const before = { status: p.status, transcript: p.transcript, error: p.error, demo: p.demo };
+  const stopped = () => { Object.assign(p, before, { phase: null, progress: 0 }); if (p.status === "transcribing") p.status = p.transcript ? "ready" : "new"; save(); livePage(id); };
   p.status = "transcribing"; p.transcript = ""; p.error = null; p.demo = false; save(); livePage(id);
   const s = await getSample(), lim = s ? await getLimits() : null;
-  if (!s || !lim?.images) return mockTranscribe(p);
+  if (signal?.aborted) return stopped();
+  if (!s || !lim?.images) return mockTranscribe(p, signal, stopped);
   try {
     const blob = p.imageKey.startsWith("gen:") ? GEN[p.imageKey.slice(4)].blob : await kvGet(p.imageKey);
     const n = Math.max(1, Math.min(lim.images.maxCount || 1, p.h > p.w * 1.2 ? 3 : 2));
     const parts = await tiles(blob, n);
     const prompt = transcribePrompt(parts.length);
-    const o = { images: parts, onText: ({ text }) => { p.transcript = text; livePage(id, true); } };
+    const o = { images: parts, signal, onText: ({ text }) => { if (!signal?.aborted) { p.transcript = text; livePage(id, true); } } };
     const entry = { at: Date.now(), kind: "תמלול", via: s.server ? "server" : "claude.ai", page: p.title, images: parts.length, messages: [{ role: "user", content: prompt }] };
     const { text } = await s(prompt, s.server ? { ...o, kind: "transcribe" } : o);
     p.transcript = text; p.status = "ready"; logAI({ ...entry, answer: clipLog(text) });
   } catch (e) {
+    if (signal?.aborted || e?.code === "cancelled") return stopped();
     logAI({ at: Date.now(), kind: "תמלול", page: p.title, error: e?.code || "failed", messages: [] });
-    if (NO_AI.has(e?.code)) { noteAI(e); return mockTranscribe(p); }
+    if (NO_AI.has(e?.code)) { noteAI(e); return mockTranscribe(p, signal, stopped); }
     p.status = "error"; p.error = errCopy(e?.code); if (e?.text) p.transcript = e.text;
   }
   save(); livePage(id);
 }
 
-async function mockTranscribe(p) {
+async function mockTranscribe(p, signal, stopped) {
   const id = p.id;
   p.phase = "upload"; p.progress = 0; livePage(id, true);
-  for (let i = 1; i <= 5; i++) { await sleep(200); p.progress = i * 6; livePage(id, true); }
+  for (let i = 1; i <= 5; i++) { await sleep(200); if (signal?.aborted) return stopped(); p.progress = i * 6; livePage(id, true); }
   p.phase = "read"; livePage(id, true);
-  await sleep(700);
+  await sleep(700); if (signal?.aborted) return stopped();
   if (takeFail()) { p.status = "error"; p.error = "השרת לא הגיב (תקלה מדומה)."; p.phase = null; save(); livePage(id); return; }
   const full = trOf(p.kind, p.n), parts = full.split(/(\s+)/);
   let acc = "";
   for (let i = 0; i < parts.length; i += 6) {
     acc += parts.slice(i, i + 6).join(""); p.transcript = acc; p.progress = 30 + Math.round((70 * i) / parts.length);
-    livePage(id, true); await sleep(55);
+    livePage(id, true); await sleep(55); if (signal?.aborted) return stopped();
   }
   p.transcript = full; p.status = "ready"; p.demo = true; p.phase = null; p.progress = 100;
   if (META[p.kind] && p.title === "דף חדש") p.title = uniqueTitle(titleOf(p.kind, p.n), p.folderId, p.id);
@@ -1085,7 +1120,7 @@ function renderFolder(id) {
     ? `<header class="bar"><h1 class="brand">הלימוד שלי</h1><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`
     : `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${f.parentId}" aria-label="חזרה">${ic("back")}</button><h1>${esc(f.name)}</h1><button class="icon-btn" data-act="folder-menu" data-id="${id}" aria-label="אפשרויות לתיקייה">${ic("more")}</button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>
        <nav class="crumbs" aria-label="מיקום">${path(id).map((x, i, a) => i === a.length - 1 ? `<span class="here">${esc(x.name)}</span>` : `<button data-act="open-folder" data-id="${x.id}">${esc(x.name)}</button><span>›</span>`).join("")}</nav>`;
-  h += `<main class="scroll">`;
+  h += `<main class="scroll">${tBar()}`;
   if (root) {
     const recent = Object.values(db.folders).filter(x => x.lastAt && db.pages[x.lastPageId]?.folderId === x.id).sort((a, b) => b.lastAt - a.lastAt).slice(0, 6);
     if (recent.length) h += `<section><h2 class="sec-label">ממשיכים ללמוד</h2><div class="list">${recent.map(x => {
@@ -1151,7 +1186,8 @@ function md(s) {
 }
 
 function statusPill(p) {
-  if (p.status === "transcribing") return `<span class="pill busy">${p.phase === "upload" ? "מעלה את התמונה" : "מתמלל"}${p.progress ? ` · ${p.progress}%` : "…"} · אפשר כבר לסמן</span>`;
+  if (p.status === "transcribing") return `<span class="pill busy">${p.phase === "upload" ? "מעלה את התמונה" : "מתמלל"}${p.progress ? ` · ${p.progress}%` : "…"}${tRun.has(p.id) ? ` · <button data-act="t-stop" data-id="${p.id}">עצור</button>` : " · אפשר כבר לסמן"}</span>`;
+  if (tq.includes(p.id)) return `<span class="pill">בתור לתמלול · <button data-act="t-stop" data-id="${p.id}">בטל</button></span>`;
   if (p.status === "error") return `<span class="pill">התמלול נכשל · <button data-act="retranscribe" data-id="${p.id}">נסה שוב</button></span>`;
   if (p.status === "new") return `<span class="pill">הדף לא תומלל · <button data-act="retranscribe" data-id="${p.id}">תמלל</button></span>`;
   return "";
@@ -1216,11 +1252,12 @@ function goPage(d) {
   S.slide = d; S.swiped = true; S.editing = null; go({ name: "page", id: ps[j].id, tab: v.tab || "image" });
 }
 function docInner(p) {
-  if (p.status === "new" && S.editing !== p.id) return `<div class="empty-state" style="display:flex;flex-direction:column;gap:12px;align-items:center">הדף עוד לא תומלל.<br>תמלול הוא קריאה ל-Claude ועולה כסף, לכן הוא רץ רק כשתבקש.
+  if (p.status === "new" && S.editing !== p.id && !tq.includes(p.id)) return `<div class="empty-state" style="display:flex;flex-direction:column;gap:12px;align-items:center">הדף עוד לא תומלל.<br>תמלול הוא קריאה ל-Claude ועולה כסף, לכן הוא רץ רק כשתבקש.
     <button class="btn primary" style="flex:none" data-act="retranscribe" data-id="${p.id}">${ic("refresh")}תמלל את הדף</button>
     <button class="btn small" data-act="edit-text" data-id="${p.id}">${ic("pencil")}או הקלד טקסט בעצמך</button></div>`;
   if (S.editing === p.id) return `<textarea class="field edit" id="editArea" aria-label="עריכת התמלול">${esc(p.transcript)}</textarea><div class="row-end" style="margin-top:10px"><button class="btn small" data-act="cancel-edit">ביטול</button><button class="btn small primary" style="flex:none" data-act="save-edit" data-id="${p.id}">שמור</button></div>`;
-  const meta = p.status === "transcribing" ? `מתמלל…${p.progress ? " " + p.progress + "%" : ""}` : `תומלל ע״י ${MODEL[db.settings.transcribe]}${p.demo ? (keyIssue() ? ` (מדומה: ${keyIssue()})` : " (מדומה)") : ""}`;
+  if (p.status !== "transcribing" && tq.includes(p.id)) return `<div class="empty-state" style="display:flex;flex-direction:column;gap:12px;align-items:center">הדף בתור לתמלול.<button class="btn small" data-act="t-stop" data-id="${p.id}">${ic("stop")}בטל</button></div>`;
+  const meta = p.status === "transcribing" ? `מתמלל…${p.progress ? " " + p.progress + "%" : ""}${tRun.has(p.id) ? ` · <button class="lnk" data-act="t-stop" data-id="${p.id}">עצור</button>` : ""}` : `תומלל ע״י ${MODEL[db.settings.transcribe]}${p.demo ? (keyIssue() ? ` (מדומה: ${keyIssue()})` : " (מדומה)") : ""}`;
   return `<div class="tools-row"><span class="meta">${meta} · סמן טקסט כדי לשאול</span>${p.status === "ready" ? `<button class="btn small" data-act="edit-text" data-id="${p.id}">${ic("pencil")}ערוך</button>` : ""}</div>
     ${p.status === "error" ? `<div class="errbox"><span>${esc(p.error)}</span><button class="btn small" data-act="retranscribe" data-id="${p.id}">נסה שוב</button></div>` : ""}
     <div class="transcript" id="transcript">${p.transcript ? mdFlow(p.transcript) : ""}${p.status === "transcribing" ? '<span class="caret"></span>' : ""}</div>`;
@@ -1439,7 +1476,7 @@ function renderShots() {
   const c = S.cam, ps = c.shots.map(id => db.pages[id]).filter(Boolean), n = ps.length, f = db.folders[c.folder] || db.folders.root;
   const busy = c.adding ? Array.from({ length: c.adding }, () => '<div class="card"><div class="thumb"></div><div class="m"><span class="badge busy">שומר…</span></div></div>').join("") : "";
   screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="cam-done" aria-label="סיום">${ic("x")}</button><h1>${n ? (n === 1 ? "דף אחד צולם" : n + " דפים צולמו") : "צילום דפים"}</h1><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>
-    <main class="scroll">
+    <main class="scroll">${tBar()}
     <button class="row target" data-act="shots-folder" aria-label="שנה את התיקייה שאליה נשמרים הדפים"><span class="fi">${ic("folder")}</span><span class="tx"><div class="m">הדפים נשמרים בתיקייה</div><div class="n">${esc(f.name)}</div>${path(f.id).length > 1 ? `<div class="m">${path(f.id).map(x => esc(x.name)).join(" › ")}</div>` : ""}</span><span class="chg">שנה</span></button>
     <p style="margin:0;color:var(--muted);font-size:15px">אפשר לצלם עוד, או לפתוח דף וללמוד כבר עכשיו.${autoT() ? " התמלול רץ ברקע." : ""}</p>
     ${ps.some(p => p.status === "new") ? `<button class="btn" data-act="shots-transcribe">${ic("refresh")}תמלל את ${ps.filter(p => p.status === "new").length === 1 ? "הדף" : ps.filter(p => p.status === "new").length + " הדפים"}</button>` : ""}
@@ -1687,6 +1724,8 @@ const A = {
   fit: () => VW?.fit(),
   fullscreen: () => setFull(!S.full),
   "fs-chrome": () => setChrome(!S.chrome),
+  "t-stop": el => { stopTranscribe(el.dataset.id); toast("התמלול נעצר"); },
+  "t-stop-all": () => { const n = stopAllTranscribe(); toast(n === 1 ? "התמלול נעצר" : `${n} תמלולים נעצרו`); },
   "pick-start": () => { S.pick = { folder: S.view.id, set: new Set() }; render(); },
   "pick-cancel": () => { S.pick = null; render(); },
   "pick-page": el => {
