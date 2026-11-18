@@ -25,6 +25,8 @@ function fullEnv(): NodeJS.ProcessEnv {
 const env = fullEnv();
 const PORT = Number(env.PORT || 8080);
 const MODEL = env.CLAUDE_MODEL || "claude-opus-5-5";
+// the app may pick a cheaper model per request; only these names are accepted
+const MODELS: Record<string, string> = { opus: MODEL, sonnet: "claude-sonnet-5-5", haiku: "claude-haiku-5-5" };
 const RATE_PER_HOUR = Number(env.RATE_PER_HOUR || 150); // per IP, protects the key since there is no login
 const MAX_BODY = 30 * 1024 * 1024;
 const MAX_IMAGES = 4;
@@ -56,7 +58,7 @@ const PAGE = path.resolve("public/index.html");
 const SHELL_HEAD = '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
   '<meta name="theme-color" content="#F3F5F8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0D121A" media="(prefers-color-scheme: dark)">' +
-  '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="לומד הדף">' +
+  '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Limud">' +
   '<style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0}</style></head><body>';
 
 /* ---------- small helpers ---------- */
@@ -88,8 +90,9 @@ type Turn = { role: "user" | "assistant"; content: string };
 type Block = Anthropic.Beta.Messages.BetaContentBlockParam;
 
 /** Validates the page's request and builds the Messages API turns (consecutive same-role turns merged, images on the last user turn). */
-function buildMessages(body: unknown): { kind: Kind; messages: Anthropic.Beta.Messages.BetaMessageParam[] } | null {
-  const b = body as { kind?: unknown; messages?: unknown; images?: unknown };
+function buildMessages(body: unknown): { kind: Kind; model: string; messages: Anthropic.Beta.Messages.BetaMessageParam[] } | null {
+  const b = body as { kind?: unknown; model?: unknown; messages?: unknown; images?: unknown };
+  const model = MODELS[typeof b?.model === "string" ? b.model : "opus"] ?? MODEL;
   const kind = b?.kind === "transcribe" ? "transcribe" : b?.kind === "chat" ? "chat" : null;
   if (!kind || !Array.isArray(b.messages) || !b.messages.length || b.messages.length > 200) return null;
   const turns = b.messages as Turn[];
@@ -111,7 +114,7 @@ function buildMessages(body: unknown): { kind: Kind; messages: Anthropic.Beta.Me
   // chats resend the page context (instructions + transcript) every turn: cache it so follow-ups within 5 minutes cost ~10% for that part
   const first = out[0].content[0];
   if (kind === "chat" && out[0].content.length > 1 && first?.type === "text") (first as Anthropic.Beta.Messages.BetaTextBlockParam).cache_control = { type: "ephemeral" };
-  return { kind, messages: out };
+  return { kind, model, messages: out };
 }
 
 function errorCode(e: unknown): string {
@@ -137,11 +140,12 @@ async function ai(req: http.IncomingMessage, res: http.ServerResponse) {
   res.writeHead(200, { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" });
   const send = (o: unknown) => res.write(JSON.stringify(o) + "\n");
   try {
+    const haiku = parsed.model.startsWith("claude-haiku");
     const stream = client.beta.messages.stream({
-      model: MODEL,
+      model: parsed.model,
       max_tokens: 32000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default", // a safety decline is retried on a fallback model inside the same call
+      // a safety decline is retried on a fallback model inside the same call (Haiku has no server-side fallback)
+      ...(haiku ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
       output_config: { effort: effortOf[parsed.kind] },
       messages: parsed.messages,
     }, { signal: ctl.signal });
