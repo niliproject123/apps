@@ -1351,7 +1351,10 @@ function renderPage(id, tab) {
   pane?.style.setProperty("--top-h", (S.topH || 116) + "px");
   pane?.classList.toggle("has-ans", !!S.ans);
   const sc = screen.querySelector(".reader > main.scroll");
-  if (sc) { let y0 = 0; sc.addEventListener("scroll", () => { const y = sc.scrollTop, d = y - y0; if (Math.abs(d) < 14) return; y0 = y; setBare(d > 0 && y > 60); }, { passive: true }); } // reading down hides the menus, scrolling back up brings them
+  if (sc) { // keeps its place across re-renders (answer card open/close); reading down hides the menus, scrolling back up brings them
+    const sk = id + ":" + tab, sy = (S.scrollY ||= {}); let y0 = sc.scrollTop = sy[sk] || 0;
+    sc.addEventListener("scroll", () => { const y = sy[sk] = sc.scrollTop, d = y - y0; if (Math.abs(d) < 14) return; y0 = y; setBare(d > 0 && y > 60); }, { passive: true });
+  }
   if (S.slide) { screen.querySelector(".pane")?.classList.add(S.slide > 0 ? "in-next" : "in-prev"); S.slide = 0; }
   if (tab === "image") mountViewer(p);
   screen.querySelector(".sth.on")?.scrollIntoView({ inline: "center", block: "nearest" });
