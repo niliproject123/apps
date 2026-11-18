@@ -89,7 +89,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .card .more .ic{width:18px;height:18px}
 /* multi-select pages (e.g. to transcribe several at once) */
 .tbar{display:flex;align-items:center;gap:10px;background:var(--accent-soft);border-radius:12px;padding:6px 6px 6px 12px;font-weight:600;font-size:15px}
-.tbar span:nth-child(2){flex:1}
+.tbar > span:first-child{flex:1}
 .tbar .dot{width:8px;height:8px;border-radius:50%;background:var(--mark);animation:pulse 1s infinite alternate;flex:none}
 .tbar button{background:var(--surface);border:1px solid var(--line);border-radius:10px;min-height:38px;padding:0 12px;font-weight:700;color:var(--danger)}
 .meta .lnk,.doc .lnk{color:var(--accent);font-weight:700}
@@ -134,7 +134,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .lasso{fill:var(--mark-soft);stroke:var(--mark);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
 .float-top{position:absolute;top:10px;inset-inline:0;display:flex;justify-content:center;pointer-events:none;padding-inline:16px}
 .pill{pointer-events:auto;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;box-shadow:var(--shadow);display:inline-flex;gap:8px;align-items:center;max-width:100%}
-.pill.busy::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mark);animation:pulse 1s infinite alternate}
+.dots{display:inline-flex}.dots i{font-style:normal;opacity:0;animation:dot1 1.4s steps(1,end) infinite}
+.dots i:nth-child(2){animation-name:dot2}.dots i:nth-child(3){animation-name:dot3}
+@keyframes dot1{0%{opacity:0}25%{opacity:1}}@keyframes dot2{0%{opacity:0}50%{opacity:1}}@keyframes dot3{0%{opacity:0}75%{opacity:1}}
 .pill button{color:var(--accent);font-weight:700}
 @keyframes pulse{from{opacity:.3}to{opacity:1}}
 .tools{position:absolute;bottom:14px;inset-inline:0;display:flex;justify-content:center;gap:7px;padding-inline:16px;pointer-events:none}
@@ -260,6 +262,11 @@ textarea.edit{font-family:var(--f-text);font-size:18px;line-height:1.7;min-heigh
 .rtoggle{position:absolute;top:8px;inset-inline-end:max(10px,env(safe-area-inset-left,0px));z-index:7;width:44px;height:44px;border-radius:12px;display:grid;place-items:center}
 #app.bare .ovl-top > :not(.float-top),#app.bare .ovl-bot > :not(.askbar){display:none}
 #app.bare .rtoggle{opacity:.7}
+.bnav{display:none;position:absolute;inset-inline:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:6;justify-content:space-between;padding-inline:14px;pointer-events:none}
+.bnav .round{pointer-events:auto;width:52px;height:52px;opacity:.85}
+.bnav .round:disabled{opacity:.25}
+#app.bare .bnav{display:flex}
+#app.bare:has(.anscard) .bnav{display:none}
 #app.reveal .ovl-top > :not(.float-top),#app.reveal .ovl-bot > *{animation:fade .18s}
 /* answer card: the answer to a marked passage opens over the page, so reading continues right after */
 .anscard{position:absolute;inset-inline:0;bottom:0;z-index:8;max-height:58%;display:flex;flex-direction:column;background:var(--surface);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -327,6 +334,7 @@ textarea.edit{font-family:var(--f-text);font-size:18px;line-height:1.7;min-heigh
 <div id="toast" dir="rtl" hidden></div>
 <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="galIn" accept="image/*" multiple hidden>
+<input type="file" id="repIn" accept="image/*" hidden>
 
 <script>
 "use strict";
@@ -605,8 +613,7 @@ function seed() {
 }
 
 const MODEL = { opus: "Opus 5.5", sonnet: "Sonnet 5.5", haiku: "Haiku 5.5" }; // the server maps these to Claude model ids
-const MODEL_FOR = { transcribe: "opus", ask: "opus" }; // fixed per task (tested: Opus reads Rashi script best)
-const modelOf = k => MODEL_FOR[k] || "opus";
+const modelOf = () => MODEL[db.settings.model] ? db.settings.model : "opus"; // one model for transcription and questions, chosen in Settings
 const DEFAULT_CHIPS = [
   { label: "הקשר", q: "תן לי את ההקשר: איפה אנחנו, מה בא לפני ומה אחרי, ולמה זה כתוב כאן." },
   { label: "ראשי תיבות", q: "פענח את ראשי התיבות והקיצורים בקטע, והסבר כל אחד בקצרה." },
@@ -657,7 +664,6 @@ const count = (n, one, many) => n === 1 ? one : `${n} ${many}`;
 /* ---------- Claude: inside claude.ai (sample capability) → the app's own server (/api/ai) → demo ---------- */
 let sampleP = null, limitsP = null, AI_STATUS = "";
 async function getSample() {
-  if (!db.settings.realAI) return null;
   if (!sampleP) sampleP = (async () => {
     try { const s = window.claude?.use ? await window.claude.use("sample") : null; if (s) { AI_STATUS = "account"; return s; } } catch {}
     return serverAI();
@@ -677,7 +683,7 @@ const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.on
 /* same contract as sample(): resolves {text, truncated}, rejects {code, text?}; the server streams NDJSON lines */
 async function callServer(input, { images = [], onText, signal, kind = "chat" } = {}) {
   const messages = typeof input === "string" ? [{ role: "user", content: input }] : input;
-  const body = JSON.stringify({ kind, model: modelOf(kind === "transcribe" ? "transcribe" : "ask"), messages, images: await Promise.all([...images].map(b64)) });
+  const body = JSON.stringify({ kind, model: modelOf(), messages, images: await Promise.all([...images].map(b64)) });
   let r, text = "";
   try { r = await fetch("/api/ai", { method: "POST", headers: { "content-type": "application/json" }, body, signal }); }
   catch { throw { code: signal?.aborted ? "cancelled" : "offline" }; }
@@ -705,7 +711,7 @@ async function getLimits() {
 }
 const NO_AI = new Set(["not_granted", "sampling_disabled", "capability_disabled", "session_expired", "images_unavailable", "ai_off", "bad_key"]);
 const KEY_ISSUE = { no_key: "חסר מפתח Claude בשרת", bad_key: "מפתח Claude בשרת לא תקף או פג תוקף" };
-const keyIssue = () => (db.settings.realAI && KEY_ISSUE[AI_STATUS]) || "";
+const keyIssue = () => KEY_ISSUE[AI_STATUS] || "";
 const noteAI = e => { if (KEY_ISSUE[e?.code]) AI_STATUS = e.code; };
 const ERR = {
   offline: "אין חיבור לשרת. בדוק את האינטרנט ונסה שוב.",
@@ -718,8 +724,12 @@ const ERR = {
   image_rejected: "התמונה לא התקבלה. נסה לסמן קטע קטן יותר.",
   images_unavailable: "בתצוגה הזו אי אפשר לשלוח תמונות. סמן את הטקסט בלשונית ״טקסט״.",
   refused: "Claude לא ענה על זה. נסח את השאלה אחרת.",
-  prompt_too_large: "הבקשה ארוכה מדי."
+  prompt_too_large: "הבקשה ארוכה מדי.",
+  no_key: "Claude לא מחובר: חסר מפתח בשרת.",
+  bad_key: "Claude לא מחובר: המפתח בשרת לא תקף.",
+  ai_off: "Claude לא זמין כרגע."
 };
+const noAI = () => ({ code: KEY_ISSUE[AI_STATUS] ? AI_STATUS : "offline" });
 const errCopy = c => ERR[c] || "משהו השתבש. נסה שוב.";
 
 const CHAT_RULES = "אתה עוזר לימוד שעונה בעברית בלבד. המשתמש לומד מדף שצילם (לרוב גמרא או ספר תורני).\n" +
@@ -733,6 +743,7 @@ const transcribePrompt = n => `מצורפים ${n} חלקים חופפים של 
   "אל תכלול: מילת־הקשר בתחתית העמוד (המילה הראשונה של העמוד הבא), סימני גיליון (כמו \"כט\" בתחתית), כתב יד או מדבקות, וטקסט חתוך מהעמוד הסמוך בצילום. הערות שוליים של הספר עצמו: בסוף, תחת \"## הערות\".\n" +
   "מילה שאינה קריאה: כתוב [?]. החזר רק את התמלול.";
 
+const masterNote = () => { const m = (db.settings.master || "").trim(); return m ? `הנחיה כללית מהמשתמש (חלה על כל בקשה):\n${m}\n\n` : ""; };
 /* every real call to Claude is kept (last 40, text only) so it can be exported as a file */
 async function logAI(entry) { try { const L = (await kvGet("log")) || []; L.push(entry); await kvSet("log", L.slice(-40)); } catch {} }
 const clipLog = t => (t && t.length > 30000 ? t.slice(0, 30000) + "\n…(קוצר)" : t || "");
@@ -740,7 +751,7 @@ function contextFor(page) {
   const trail = path(page.folderId);
   const notes = trail.filter(f => f.notes).map(f => `• ${f.name}: ${f.notes}`);
   if (page.notes) notes.push(`• הדף עצמו: ${page.notes}`);
-  return CHAT_RULES + "\n\n" +
+  return CHAT_RULES + "\n\n" + masterNote() +
     `מיקום הדף: ${trail.filter(f => f.id !== "root").map(f => f.name).join(" › ")} › ${page.title}\n` +
     (notes.length ? `רקע שהמשתמש כתב (מהכללי לפרטי):\n${notes.join("\n")}\n` : "") +
     (page.transcript ? `\nתמלול הדף (ייתכנו טעויות תמלול):\n<<<\n${page.transcript.slice(0, 60000)}\n>>>` : "");
@@ -879,13 +890,9 @@ async function answer(chatId) {
   const lim = s ? await getLimits() : null;
   const needImg = !!lastUser.crop;
   try {
-    if (!s || (needImg && !lim?.images)) {
-      a.demo = true;
-      await sleep(900 + Math.random() * 700);
-      if (ctl.signal.aborted) throw { code: "cancelled" };
-      if (takeFail()) throw { code: "rate_limited" };
-      await fakeStream(mockAnswer(page, msgs.slice(0, -1)), onText, ctl.signal);
-    } else {
+    if (!s) throw noAI();
+    if (needImg && !lim?.images) throw { code: "images_unavailable" };
+    {
       const turns = [{ role: "user", content: contextFor(page) }];
       msgs.slice(0, -1).forEach((m, i, arr) => {
         if (m.role === "user") turns.push({ role: "user", content: userTurn(m, i === arr.length - 1) });
@@ -893,13 +900,11 @@ async function answer(chatId) {
       });
       const opts = { cache: false, signal: ctl.signal, onText: ({ text }) => onText(text) };
       if (needImg) opts.images = [dataURLtoBlob(lastUser.crop)];
-      const entry = { at: Date.now(), kind: "שאלה", via: s.server ? "server · " + MODEL[modelOf("ask")] : "claude.ai", page: page.title, images: needImg ? 1 : 0, messages: turns.map(t => ({ role: t.role, content: clipLog(t.content) })) };
+      const entry = { at: Date.now(), kind: "שאלה", via: s.server ? "server · " + MODEL[modelOf()] : "claude.ai", page: page.title, images: needImg ? 1 : 0, messages: turns.map(t => ({ role: t.role, content: clipLog(t.content) })) };
       try { const { text } = await s(turns, opts); a.content = text; logAI({ ...entry, answer: clipLog(text) }); }
       catch (e) {
         logAI({ ...entry, error: e?.code || "failed", answer: clipLog(e?.text) });
-        if (!NO_AI.has(e?.code)) throw e;
-        noteAI(e); a.demo = true; a.content = "";
-        await fakeStream(mockAnswer(page, msgs.slice(0, -1)), onText, ctl.signal);
+        noteAI(e); throw e;
       }
     }
   } catch (e) {
@@ -952,7 +957,7 @@ function tRefresh(id) {
 }
 const tBar = () => {
   const r = tRun.size, q = tq.length; if (!r && !q) return "";
-  return `<div class="tbar" role="status"><span class="dot"></span><span>${r === 1 ? "מתמלל דף אחד" : `מתמלל ${r} דפים`}${q ? ` · עוד ${q} בתור` : ""}</span><button data-act="t-stop-all">עצור הכל</button></div>`;
+  return `<div class="tbar" role="status"><span>${r === 1 ? "מתמלל דף אחד" : `מתמלל ${r} דפים`}<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>${q ? ` · עוד ${q} בתור` : ""}</span><button data-act="t-stop-all">עצור הכל</button></div>`;
 };
 async function transcribe(id, signal) {
   const p = db.pages[id]; if (!p) return;
@@ -961,20 +966,20 @@ async function transcribe(id, signal) {
   p.status = "transcribing"; p.transcript = ""; p.error = null; p.demo = false; save(); livePage(id);
   const s = await getSample(), lim = s ? await getLimits() : null;
   if (signal?.aborted) return stopped();
-  if (!s || !lim?.images) return mockTranscribe(p, signal, stopped);
+  if (!s || !lim?.images) { p.status = "error"; p.error = errCopy(s ? "images_unavailable" : noAI().code); p.phase = null; save(); livePage(id); return; }
   try {
     const blob = p.imageKey.startsWith("gen:") ? GEN[p.imageKey.slice(4)].blob : await kvGet(p.imageKey);
     const n = Math.max(1, Math.min(lim.images.maxCount || 1, p.h > p.w * 1.2 ? 3 : 2));
     const parts = await tiles(blob, n);
-    const prompt = transcribePrompt(parts.length);
+    const prompt = transcribePrompt(parts.length) + (masterNote() ? "\n\n" + masterNote().trim() : "");
     const o = { images: parts, signal, onText: ({ text }) => { if (!signal?.aborted) { p.transcript = text; livePage(id, true); } } };
-    const entry = { at: Date.now(), kind: "תמלול", via: s.server ? "server · " + MODEL[modelOf("transcribe")] : "claude.ai", page: p.title, images: parts.length, messages: [{ role: "user", content: prompt }] };
+    const entry = { at: Date.now(), kind: "תמלול", via: s.server ? "server · " + MODEL[modelOf()] : "claude.ai", page: p.title, images: parts.length, messages: [{ role: "user", content: prompt }] };
     const { text } = await s(prompt, s.server ? { ...o, kind: "transcribe" } : o);
-    p.transcript = text; p.status = "ready"; p.model = s.server ? modelOf("transcribe") : null; logAI({ ...entry, answer: clipLog(text) });
+    p.transcript = text; p.status = "ready"; p.model = s.server ? modelOf() : null; logAI({ ...entry, answer: clipLog(text) });
   } catch (e) {
     if (signal?.aborted || e?.code === "cancelled") return stopped();
     logAI({ at: Date.now(), kind: "תמלול", page: p.title, error: e?.code || "failed", messages: [] });
-    if (NO_AI.has(e?.code)) { noteAI(e); return mockTranscribe(p, signal, stopped); }
+    noteAI(e);
     p.status = "error"; p.error = errCopy(e?.code); if (e?.text) p.transcript = e.text;
   }
   save(); livePage(id);
@@ -1006,9 +1011,10 @@ async function saveFile(name, blob) {
 async function exportPrompts() {
   const L = ((await kvGet("log")) || []).slice().reverse(), F = "~~~~";
   const when = t => new Date(t).toLocaleString("he-IL");
-  const out = [`# Limud · פרומפטים`, `נוצר: ${when(Date.now())} · מצב: ${db.settings.realAI ? "Claude אמיתי" : "מדומה"}${keyIssue() ? " (" + keyIssue() + ")" : ""}`, "",
+  const out = [`# Limud · פרומפטים`, `נוצר: ${when(Date.now())} · מודל: ${MODEL[modelOf()]}${keyIssue() ? " (" + keyIssue() + ")" : ""}`, "",
     "## תבנית התמלול", F, transcribePrompt(3), F, "",
     "## הוראות לשאלות (נשלחות בתחילת כל שיחה, אחריהן מיקום הדף, תיאורי התיקיות והתמלול)", F, CHAT_RULES, F, "",
+    "## הנחיה כללית", db.settings.master ? F + "\n" + db.settings.master + "\n" + F : "(אין)", "",
     "## כפתורי השאלות", ...chips().map(c => `- **${c.label}**: ${c.q}`), "",
     "## תיאורי תיקיות", ...Object.values(db.folders).filter(f => f.notes).map(f => `- **${f.name}**: ${f.notes}`), "",
     `## הבקשות האחרונות ל-Claude (${L.length}, החדשה ראשונה)`];
@@ -1111,7 +1117,7 @@ async function jpegInfo(file) {
     return { o: o >= 1 && o <= 8 ? o : 1, w, h };
   } catch { return { o: 1, w: 0, h: 0 }; }
 }
-async function addPhoto(file, folderId) {
+async function storePhoto(file) { // file → stored, size-limited JPEG turned upright: { key, thumbKey, w, h }
   let img;
   try { img = await loadImg(URL.createObjectURL(file)); }
   catch { toast("לא הצלחתי לפתוח את התמונה. נסה לצלם שוב או לבחור קובץ JPEG."); return null; }
@@ -1127,13 +1133,18 @@ async function addPhoto(file, folderId) {
   const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
   const key = "img-" + uid(); await kvSet(key, blob); urls[key] = URL.createObjectURL(blob);
   const thumbKey = await makeThumb(blob).catch(() => undefined);
+  return { key, thumbKey, w: c.width, h: c.height };
+}
+async function addPhoto(file, folderId) {
+  const ph = await storePhoto(file); if (!ph) return null;
+  const { key, thumbKey } = ph, c = { width: ph.w, height: ph.h };
   const siblings = pagesIn(folderId);
   const p = { id: "p" + uid(), folderId, kind: "upload", title: `דף ${siblings.length + 1}`, notes: "", imageKey: key, thumbKey, w: c.width, h: c.height, status: "new", transcript: "", createdAt: Date.now(), pos: siblings.length + 1 };
   db.pages[p.id] = p; save();
   return p;
 }
 /* photos (camera or gallery) land in the "shots" tray: shoot the next page right away, or open any page and start learning */
-const autoT = () => !db.settings.realAI || !!db.settings.autoTranscribe; // real transcription costs money: only when asked, unless turned on in Settings
+const autoT = () => !!db.settings.autoTranscribe; // real transcription costs money: only when asked, unless turned on in Settings
 function startShots() { const folder = S.uploadTo || "root"; S.cam = { folder, kind: guessKind(folder), shots: [] }; }
 async function addShots(files) {
   if (!S.cam) startShots();
@@ -1144,6 +1155,20 @@ async function addShots(files) {
     if (S.view.name === "shots") renderShots();
   }
 }
+/* replace a page's photo (camera or gallery): the old image goes, the transcript is cleared since it belonged to the old photo */
+async function replacePhoto(id, file) {
+  const p = db.pages[id]; if (!p) return;
+  stopTranscribe(id);
+  const ph = await storePhoto(file); if (!ph || !db.pages[id]) return;
+  const old = [p.imageKey, p.thumbKey].filter(k => k && !k.startsWith("gen:"));
+  Object.assign(p, { imageKey: ph.key, thumbKey: ph.thumbKey, w: ph.w, h: ph.h, status: "new", transcript: "", error: null, demo: false, model: null, phase: null, progress: 0 });
+  if (p.kind !== "upload") p.kind = "upload";
+  S.vs[id] = { mode: "move", poly: null, s: 0 }; save();
+  try { const d = await idb(), st = d.transaction("kv", "readwrite").objectStore("kv"); old.forEach(k => st.delete(k)); } catch {}
+  if (autoT()) queueTranscribe(id);
+  render(); toast("התמונה הוחלפה");
+}
+$("#repIn").onchange = e => { const f = e.target.files[0], id = S.replaceId; e.target.value = ""; S.replaceId = null; if (f && id) replacePhoto(id, f); };
 $("#camIn").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) addShots(f); };
 $("#galIn").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) addShots(f); };
 
@@ -1159,7 +1184,9 @@ addEventListener("resize", () => { if (S.view.name === "page" && VW && S.vs[VW.p
 /* in-app history: the phone's back button/gesture moves back between screens instead of leaving the app */
 const sameScreen = (a, b) => a && b && a.name === b.name && a.id === b.id;
 function go(v, replace) {
-  const prev = S.view; S.view = v; closeSheet(); render();
+  const prev = S.view; S.view = v; closeSheet();
+  if (v.name === "chat" && prev?.name === "page") S.chatFrom = { id: prev.id, tab: prev.tab || "image" };
+  render();
   try { (replace || sameScreen(prev, S.view) ? history.replaceState : history.pushState).call(history, { v: S.view }, ""); } catch {}
 }
 addEventListener("popstate", e => {
@@ -1187,7 +1214,7 @@ function render() {
 function pageBadge(p) {
   if (p.status === "new" && tq.includes(p.id)) return '<span class="badge busy">בתור לתמלול</span>';
   if (p.status === "new") return '<span class="badge">לא תומלל</span>';
-  if (p.status === "transcribing") return `<span class="badge busy">${p.phase === "upload" ? "מעלה…" : "מתמלל…"}</span>`;
+  if (p.status === "transcribing") return `<span class="badge busy">${p.phase === "upload" ? "מעלה…" : "מתמלל' + D + '"}</span>`;
   if (p.status === "error") return '<span class="badge err">התמלול נכשל</span>';
   const n = chatsOf(p.id).length;
   return n ? `<span class="badge">${count(n, "שיחה אחת", "שיחות")}</span>` : '<span class="badge">מוכן</span>';
@@ -1270,7 +1297,7 @@ function md(s) {
 }
 
 function statusPill(p) {
-  if (p.status === "transcribing") return `<span class="pill busy">${p.phase === "upload" ? "מעלה את התמונה" : "מתמלל"}${p.progress ? ` · ${p.progress}%` : "…"}${tRun.has(p.id) ? ` · <button data-act="t-stop" data-id="${p.id}">עצור</button>` : " · אפשר כבר לסמן"}</span>`;
+  if (p.status === "transcribing") return `<span class="pill busy">${p.phase === "upload" ? "מעלה את התמונה" : "מתמלל"}${p.progress ? ` · ${p.progress}%` : `<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>`}${tRun.has(p.id) ? ` · <button data-act="t-stop" data-id="${p.id}">עצור</button>` : " · אפשר כבר לסמן"}</span>`;
   if (tq.includes(p.id)) return `<span class="pill">בתור לתמלול · <button data-act="t-stop" data-id="${p.id}">בטל</button></span>`;
   if (p.status === "error") return `<span class="pill">התמלול נכשל · <button data-act="retranscribe" data-id="${p.id}">נסה שוב</button></span>`;
   if (p.status === "new") return `<span class="pill">הדף לא תומלל · <button data-act="retranscribe" data-id="${p.id}">תמלל</button></span>`;
@@ -1286,6 +1313,7 @@ function renderPage(id, tab) {
   let h = `<div class="ovl-top"><header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${p.folderId}" aria-label="חזרה לתיקייה">${ic("back")}</button><span style="flex:1"></span><button class="icon-btn" data-act="page-menu" data-id="${id}" aria-label="אפשרויות לדף">${ic("more")}</button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`;
   if (S.attach) h += `<div class="banner"><span>סמן קטע בדף כדי להוסיף אותו לשיחה</span><button data-act="cancel-attach">ביטול</button></div>`;
   const counter = `<button class="mark-btn" data-act="toggle-strip" aria-pressed="${!!S.stripOpen}" aria-label="הצג את כל הדפים">${ic("pages")}<span dir="ltr">${idx + 1}/${ps.length}</span></button>`;
+  const bnav = ps.length > 1 ? `<div class="bnav"><button class="round" data-act="page-step" data-d="-1" aria-label="הדף הקודם"${idx ? "" : " disabled"}>${ic("back")}</button><button class="round" data-act="page-step" data-d="1" aria-label="הדף הבא"${idx < ps.length - 1 ? "" : " disabled"}>${ic("chev")}</button></div>` : "";
   const tog = `<button class="rtoggle" data-act="bare" aria-label="${S.bare ? "הצג תפריטים" : "הסתר תפריטים"}">${ic(S.bare ? "menu" : "fit")}</button>`;
   h += `<div class="tabs" role="tablist">
     <button role="tab" aria-selected="${tab === "image"}" data-act="tab" data-tab="image">תמונה</button>
@@ -1301,9 +1329,8 @@ function renderPage(id, tab) {
       <div class="tools">
         ${counter}
         <button class="mark-btn" data-act="toggle-draw" aria-pressed="${vs.mode === "draw"}">${ic("lasso")}סמן</button>
-        <button class="round" data-act="clear-lasso" aria-label="נקה סימון">${ic("undo")}</button>
         <button class="round" data-act="rotate" data-dir="1" data-id="${p.id}" aria-label="סובב את התמונה">${ic("rotate")}</button></div>
-      ${strip}</div>${tog}${ansCard()}</div>`;
+      ${strip}</div>${bnav}${tog}${ansCard()}</div>`;
   } else if (tab === "text") {
     h += `<div class="pane reader"><main class="scroll" style="padding-bottom:170px">
       ${p.notes ? `<section class="notes"><div class="h"><b>רקע לדף</b><button data-act="edit-notes" data-kind="page" data-id="${id}">ערוך</button></div><p>${esc(p.notes)}</p></section>` : `<button class="notes empty" data-act="edit-notes" data-kind="page" data-id="${id}">+ הוסף רקע לדף</button>`}
@@ -1311,7 +1338,7 @@ function renderPage(id, tab) {
       </main>
       ${top}<div class="ovl-bot"><div class="askbar selbar" id="selbar" hidden><div class="top"><span class="q" id="selq"></span></div><div class="chips">${chipBtns("sel")}<button class="chip" data-act="ask-more" data-src="sel">שאלה אחרת…</button></div></div>
       <div class="tools"><button class="round" data-act="page-step" data-d="-1" aria-label="הדף הקודם"${idx ? "" : " disabled"}>${ic("back")}</button>${counter}<button class="round" data-act="page-step" data-d="1" aria-label="הדף הבא"${idx < ps.length - 1 ? "" : " disabled"}>${ic("chev")}</button></div>
-      ${strip}</div>${tog}${ansCard()}</div>`;
+      ${strip}</div>${bnav}${tog}${ansCard()}</div>`;
   } else {
     const cs = chatsOf(id);
     h += `<div class="pane reader"><main class="scroll">
@@ -1349,7 +1376,7 @@ function docInner(p) {
     <button class="btn small" data-act="edit-text" data-id="${p.id}">${ic("pencil")}או הקלד טקסט בעצמך</button></div>`;
   if (S.editing === p.id) return `<textarea class="field edit" id="editArea" aria-label="עריכת התמלול">${esc(p.transcript)}</textarea><div class="row-end" style="margin-top:10px"><button class="btn small" data-act="cancel-edit">ביטול</button><button class="btn small primary" style="flex:none" data-act="save-edit" data-id="${p.id}">שמור</button></div>`;
   if (p.status !== "transcribing" && tq.includes(p.id)) return `<div class="empty-state" style="display:flex;flex-direction:column;gap:12px;align-items:center">הדף בתור לתמלול.<button class="btn small" data-act="t-stop" data-id="${p.id}">${ic("stop")}בטל</button></div>`;
-  const meta = p.status === "transcribing" ? `מתמלל…${p.progress ? " " + p.progress + "%" : ""}${tRun.has(p.id) ? ` · <button class="lnk" data-act="t-stop" data-id="${p.id}">עצור</button>` : ""}` : `תומלל ע״י Claude${p.model ? " " + MODEL[p.model] : ""}${p.demo ? (keyIssue() ? ` (מדומה: ${keyIssue()})` : " (מדומה)") : ""}`;
+  const meta = p.status === "transcribing" ? `מתמלל<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>${p.progress ? " " + p.progress + "%" : ""}${tRun.has(p.id) ? ` · <button class="lnk" data-act="t-stop" data-id="${p.id}">עצור</button>` : ""}` : `תומלל ע״י Claude${p.model ? " " + MODEL[p.model] : ""}${p.demo ? (keyIssue() ? ` (מדומה: ${keyIssue()})` : " (מדומה)") : ""}`;
   return `<div class="tools-row"><span class="meta">${meta} · סמן טקסט כדי לשאול</span>${p.status === "ready" ? `<button class="btn small" data-act="edit-text" data-id="${p.id}">${ic("pencil")}ערוך</button>` : ""}</div>
     ${p.status === "error" ? `<div class="errbox"><span>${esc(p.error)}</span><button class="btn small" data-act="retranscribe" data-id="${p.id}">נסה שוב</button></div>` : ""}
     <div class="transcript" id="transcript">${p.transcript ? mdFlow(p.transcript) : ""}${p.status === "transcribing" ? '<span class="caret"></span>' : ""}</div>`;
@@ -1502,7 +1529,7 @@ function bubble(chatId, m, i) {
 }
 function renderChat(id) {
   const c = db.chats[id], msgs = db.messages[id] || [], d = S.drafts[id] || {};
-  const prov = (db.settings.ask === "chatgpt" ? "ChatGPT" : "Claude") + (db.settings.realAI ? (db.settings.ask === "chatgpt" ? " · בפועל Claude" : "") : " · מדומה");
+  const prov = window.claude ? "Claude" : MODEL[modelOf()];
   screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="back-to-page" data-id="${c.pageId}" aria-label="חזרה לדף">${ic("back")}</button><h1>${esc(c.title)}</h1><span class="model-chip">${prov}</span><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>
     <main class="scroll msgs" id="msgs">${msgs.map((m, i) => bubble(id, m, i)).join("")}</main>
     <form class="composer" id="composer">
@@ -1628,24 +1655,27 @@ function askSheet(pageId, att) {
   });
 }
 function settingsSheet() {
-  const real = !!db.settings.realAI;
   openSheet(`<h2>הגדרות</h2>
     <div><div class="sec-label">כפתורי שאלות</div><p class="hint" style="margin:0 0 8px">מופיעים כשמסמנים קטע בדף. אפשר להוסיף שאלות משלך.</p>
       <div class="list">${chips().map((c, i) => `<div class="row" style="min-height:52px;padding:8px 12px"><span class="tx"><div class="n" style="font-size:16px">${esc(c.label)}</div><div class="m" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.q)}</div></span>
         <button class="icon-btn" data-act="chip-edit" data-i="${i}" aria-label="ערוך ${esc(c.label)}">${ic("pencil")}</button><button class="icon-btn" data-act="chip-del" data-i="${i}" aria-label="מחק ${esc(c.label)}">${ic("trash")}</button></div>`).join("")}</div>
       <div class="row-end" style="margin-top:8px">${db.settings.chips ? '<button class="btn small" data-act="chip-reset">שחזר ברירת מחדל</button>' : ""}<button class="btn small primary" style="flex:none" data-act="chip-edit" data-i="-1">${ic("plus")}כפתור חדש</button></div></div>
+    <div><label class="sec-label" for="masterIn">הנחיה כללית (לא חובה)</label><p class="hint" style="margin:0 0 8px">נשלחת ל-Claude בכל שאלה ובכל תמלול.</p>
+      <textarea class="field" id="masterIn" rows="3" placeholder="למשל: אני לומד לפי שיטת הרמב״ם. הסבר בקצרה.">${esc(db.settings.master || "")}</textarea></div>
     <details class="more-set" id="moreSet"${S.moreSet ? " open" : ""}><summary>הגדרות נוספות</summary><div class="more-body">
-    <div><div class="sec-label">מקור התשובות והתמלול</div><div class="opt"><button data-act="set-real" data-v="0" aria-pressed="${!real}">מדומה</button><button data-act="set-real" data-v="1" aria-pressed="${real}">Claude אמיתי</button></div>
-    <p class="hint" style="margin-top:8px">${real ? (keyIssue() ? `<b style="color:var(--danger)">Claude לא מחובר: ${keyIssue()} (משתנה limud-transcript / limud-chat ב-Railway). בינתיים מוצגות תשובות מדומות.</b>` : window.claude ? "שאלות ותמלולים נשלחים ל-Claude דרך החשבון שלך. בפעם הראשונה תתבקש לאשר." : "שאלות ותמלולים נשלחים ל-Claude דרך השרת של האפליקציה. אם Claude לא זמין, יוצגו תשובות מדומות.") : "הכול עובד בלי חיבור: תמלולים ותשובות מוכנים מראש, לפי סוג הדף והכפתור שלחצת."}</p></div>
+    <div><div class="sec-label">מודל (לתמלול ולשאלות)</div><div class="opt">${Object.keys(MODEL).map(m => `<button data-act="set-model" data-m="${m}" aria-pressed="${modelOf() === m}">${MODEL[m]}</button>`).join("")}</div>
+      <p class="hint" style="margin-top:8px">${keyIssue() ? `<b style="color:var(--danger)">Claude לא מחובר: ${keyIssue()}</b>` : window.claude ? "בתצוגה הזו הבקשות עוברות דרך החשבון שלך ב-Claude, והבחירה לא חלה." : "Opus מדויק ביותר (מומלץ לתמלול). Sonnet זול בערך פי 2, Haiku בערך פי 40 אבל טועה הרבה בכתב רש״י."}</p></div>
     <div><div class="sec-label">איכות התמונות</div><div class="opt"><button data-act="set-photo" data-v="compressed" aria-pressed="${db.settings.photo !== "original"}">דחוס (מומלץ)</button><button data-act="set-photo" data-v="original" aria-pressed="${db.settings.photo === "original"}">מקורי</button></div>
       <p class="hint" style="margin-top:8px">${db.settings.photo === "original" ? "מקורי: עד 16 מגה־פיקסל, כ-4–5MB לדף." : "דחוס: עד 3840 פיקסלים בצד הארוך (כ-8 מגה־פיקסל, כ-2MB לדף). בבדיקה התמלול היה מדויק כמו במקור."} חל על צילומים חדשים.</p></div>
     <div><div class="sec-label">תמלול דפים חדשים</div><div class="opt"><button data-act="set-auto" data-v="0" aria-pressed="${!db.settings.autoTranscribe}">רק כשאני מבקש</button><button data-act="set-auto" data-v="1" aria-pressed="${!!db.settings.autoTranscribe}">אוטומטי</button></div>
       <p class="hint" style="margin-top:8px">כל תמלול הוא קריאה ל-Claude. ב״רק כשאני מבקש״ לוחצים ״תמלל״ בדף.</p></div>
     <button class="btn" data-act="export-prompts">${ic("note")}ייצוא הפרומפטים לקובץ</button>
     <p class="hint">כל הדפים, ההערות והשיחות נשמרים רק בטלפון הזה, בדפדפן. מחיקת נתוני האתר מוחקת אותם.</p>
-    <button class="btn" data-act="fail-next" ${real ? "hidden" : ""}>${ic("x")}${db.settings.failNext ? "הבקשה הבאה תיכשל" : "הדמה תקלה בבקשה הבאה"}</button>
     <button class="btn" data-act="reset" id="resetBtn" style="color:var(--danger)">${ic("refresh")}אפס את ההדגמה</button>
-    </div></details>`, () => { const d = $("#moreSet"); d.ontoggle = () => { S.moreSet = d.open; }; });
+    </div></details>`, () => {
+    const d = $("#moreSet"); d.ontoggle = () => { S.moreSet = d.open; };
+    const m = $("#masterIn"); m.oninput = () => { db.settings.master = m.value; save(); };
+  });
 }
 
 /* ---------- actions ---------- */
@@ -1662,12 +1692,11 @@ const A = {
     go({ name: "page", id: np.id, tab });
   },
   "open-chat": el => go({ name: "chat", id: el.dataset.id }),
-  "back-to-page": el => go({ name: "page", id: el.dataset.id, tab: "chats" }),
+  "back-to-page": el => { const id = el.dataset.id; go({ name: "page", id, tab: S.chatFrom?.id === id ? S.chatFrom.tab : "image" }); },
   tab: el => { S.editing = null; go({ ...S.view, tab: el.dataset.tab }); },
-  settings: async () => { settingsSheet(); await getSample(); if (!$("#sheetWrap").hidden && $("[data-act=set-real]")) settingsSheet(); },
+  settings: async () => { settingsSheet(); await getSample(); if (!$("#sheetWrap").hidden && $("#moreSet")) settingsSheet(); },
   camera: () => {
     startShots();
-    if (!db.settings.realAI) return go({ name: "camera" }); // demo: simulated camera with sample pages
     go({ name: "shots" }); $("#camIn").click();
   },
   "shots-cam": () => $("#camIn").click(),
@@ -1695,7 +1724,7 @@ const A = {
     if (c.shots.length > 1) toast(`צולמו ${c.shots.length} דפים. עבור ביניהם בפס הדפים למטה.`);
   },
   "cam-real": () => $("#camIn").click(),
-  gallery: () => { if (!db.settings.realAI) return gallerySheet(); S.cam = null; $("#galIn").click(); },
+  gallery: () => { S.cam = null; $("#galIn").click(); },
   "gallery-real": () => { closeSheet(); S.cam = null; $("#galIn").click(); },
   "gal-pick": el => {
     const i = +el.dataset.i, sel = S.galSel; sel.has(i) ? sel.delete(i) : sel.add(i);
@@ -1731,8 +1760,8 @@ const A = {
     db.settings.chips = list; save(); settingsSheet(); toast(`הכפתור ״${gone.label}״ נמחק`);
   },
   "chip-reset": () => { delete db.settings.chips; save(); settingsSheet(); toast("הכפתורים חזרו לברירת המחדל"); },
-  "set-real": el => { db.settings.realAI = el.dataset.v === "1"; sampleP = limitsP = null; save(); settingsSheet(); },
-  "fail-next": () => { db.settings.failNext = !db.settings.failNext; save(); settingsSheet(); if (db.settings.failNext) toast("הבקשה הבאה (שאלה או תמלול) תיכשל"); },
+  "replace-photo": el => { closeSheet(); S.replaceId = el.dataset.id; $("#repIn").click(); },
+  "set-model": el => { db.settings.model = el.dataset.m; save(); settingsSheet(); },
   "new-folder": el => {
     const pid = el.dataset.id;
     openSheet(`<h2>תיקייה חדשה</h2><form id="folderForm" style="display:flex;flex-direction:column;gap:10px">
@@ -1763,6 +1792,7 @@ const A = {
       <button data-act="rename" data-kind="page" data-id="${p.id}">${ic("pencil")}שנה שם</button>
       <button data-act="move" data-kind="page" data-id="${p.id}">${ic("move")}העבר לתיקייה אחרת</button>
       <button data-act="retranscribe" data-id="${p.id}">${ic("refresh")}${p.status === "new" ? "תמלל" : "תמלל מחדש"}</button>
+      <button data-act="replace-photo" data-id="${p.id}">${ic("camera")}החלף תמונה</button>
       <button data-act="rotate" data-dir="1" data-id="${p.id}">${ic("rotate")}סובב ימינה</button>
       <button data-act="rotate" data-dir="-1" data-id="${p.id}">${ic("rotateL")}סובב שמאלה</button>
       <button class="danger" data-act="delete" data-kind="page" data-id="${p.id}">${ic("trash")}מחק דף</button></div>`);
@@ -1813,7 +1843,7 @@ const A = {
   mode: el => { const vs = S.vs[S.view.id]; vs.mode = el.dataset.mode; document.querySelectorAll('[data-act="mode"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === vs.mode)); const tp = $("#topPill"); if (tp) tp.innerHTML = hintPill(db.pages[S.view.id]); },
   "page-nav": el => goPage(+el.dataset.d),
   "toggle-strip": () => { S.stripOpen = !S.stripOpen; render(); },
-  "toggle-draw": el => { const vs = S.vs[S.view.id]; vs.mode = vs.mode === "draw" ? "move" : "draw"; el.setAttribute("aria-pressed", vs.mode === "draw"); const tp = $("#topPill"); if (tp) tp.innerHTML = hintPill(db.pages[S.view.id]); },
+  "toggle-draw": el => { const vs = S.vs[S.view.id]; vs.mode = vs.mode === "draw" ? "move" : "draw"; if (vs.mode === "move" && vs.poly) { vs.poly = null; VW?.paint(); } el.setAttribute("aria-pressed", vs.mode === "draw"); const tp = $("#topPill"); if (tp) tp.innerHTML = hintPill(db.pages[S.view.id]); },
   "clear-lasso": () => { S.vs[S.view.id].poly = null; VW?.paint(); },
   fit: () => VW?.fit(),
   bare: () => setBare(!S.bare),
