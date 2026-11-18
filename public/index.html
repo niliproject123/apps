@@ -1889,6 +1889,10 @@ document.addEventListener("click", e => {
   gcImages();
   render(); try { history.replaceState({ v: S.view }, ""); } catch {}
   setTimeout(backfillThumbs, 1500);
+  try { // anonymous visit count on the app's own server (a random id kept in this browser; no name, nothing else)
+    let v = ""; try { v = localStorage.getItem("limud-v") || ""; if (!v) { v = uid() + uid(); localStorage.setItem("limud-v", v); } } catch {}
+    if (!window.claude) fetch("/api/hit?v=" + encodeURIComponent(v), { cache: "no-store", keepalive: true }).catch(() => {});
+  } catch {}
   for (const n of [0, 1, 2]) { for (const k of KINDS) GEN[genKey(k, n)] = await genPage(k, n); if (S.view.name !== "camera") render(); }
 })();
 </script>

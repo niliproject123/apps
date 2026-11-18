@@ -86,6 +86,64 @@ function readBody(req: http.IncomingMessage): Promise<string> {
   });
 }
 
+/* ---------- usage stats: anonymous counts per day, kept on the Railway volume ---------- */
+// Visitors are counted by a random id the app keeps in the browser (no names, no IPs stored).
+const STATS_DIR = env.STATS_DIR || env.RAILWAY_VOLUME_MOUNT_PATH || "/data";
+const STATS_FILE = path.join(STATS_DIR, "stats.json");
+const STATS_KEY = env.STATS_KEY || "";
+type Day = { visitors: string[]; loads: number; ai: Record<string, number>; errors: number };
+type Stats = { since: string; visitors: string[]; days: Record<string, Day> };
+let stats: Stats = { since: new Date().toISOString(), visitors: [], days: {} };
+let statsOk = false, statsDirty = false;
+try { stats = JSON.parse(fs.readFileSync(STATS_FILE, "utf8")); statsOk = true; }
+catch (e) { statsOk = fs.existsSync(STATS_DIR); if ((e as NodeJS.ErrnoException).code !== "ENOENT") console.error("stats: can't read", STATS_FILE, e); }
+const dayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date()); // 2026-11-18
+const today = () => (stats.days[dayKey()] ||= { visitors: [], loads: 0, ai: {}, errors: 0 });
+const visitorSets = new Map<string, Set<string>>(); // fast lookups; the arrays are what's saved
+const setOf = (key: string, arr: string[]) => { let s = visitorSets.get(key); if (!s) visitorSets.set(key, s = new Set(arr)); return s; };
+function countVisit(id: string) {
+  const d = today(); d.loads++;
+  if (/^[a-z0-9]{6,32}$/.test(id)) {
+    const day = setOf("day:" + dayKey(), d.visitors); if (!day.has(id)) { day.add(id); d.visitors.push(id); }
+    const all = setOf("all", stats.visitors); if (!all.has(id)) { all.add(id); stats.visitors.push(id); }
+  }
+  statsDirty = true;
+}
+function countAI(kind: string, model: string, ok: boolean) {
+  const d = today(), k = `${kind}:${model.replace(/^claude-/, "")}`;
+  d.ai[k] = (d.ai[k] || 0) + 1; if (!ok) d.errors++; statsDirty = true;
+}
+function saveStats() {
+  if (!statsDirty) return; statsDirty = false;
+  try { fs.mkdirSync(STATS_DIR, { recursive: true }); fs.writeFileSync(STATS_FILE + ".tmp", JSON.stringify(stats)); fs.renameSync(STATS_FILE + ".tmp", STATS_FILE); statsOk = true; }
+  catch (e) { statsOk = false; console.error("stats: can't write", STATS_FILE, (e as Error).message); }
+}
+setInterval(saveStats, 15_000).unref();
+for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { saveStats(); process.exit(0); });
+
+function statsPage(): string {
+  const days = Object.keys(stats.days).sort().reverse().slice(0, 60);
+  const sum = (d: Day) => Object.values(d.ai).reduce((a, b) => a + b, 0);
+  const tot = Object.values(stats.days).reduce((t, d) => ({ loads: t.loads + d.loads, ai: t.ai + sum(d) }), { loads: 0, ai: 0 });
+  const cell = (d: Day) => Object.entries(d.ai).sort().map(([k, n]) => `${k.replace("transcribe", "תמלול").replace("chat", "שאלה")} ${n}`).join("<br>") || "–";
+  const esc = (x: string) => x.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+  return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Limud · סטטיסטיקה</title>
+<style>:root{--bg:#F3F5F8;--s:#fff;--ink:#131A25;--mut:#5B6576;--line:#D7DDE6;--acc:#1C4D9E}
+@media (prefers-color-scheme:dark){:root{--bg:#0D121A;--s:#161D28;--ink:#E7ECF3;--mut:#97A2B3;--line:#2A3443;--acc:#86ABEE}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:16px}
+.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0 18px}
+.k div{background:var(--s);border:1px solid var(--line);border-radius:14px;padding:12px}.k b{display:block;font-size:28px;color:var(--acc)}
+table{width:100%;border-collapse:collapse;background:var(--s);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}th{color:var(--mut);font-weight:600}
+td.n{font-variant-numeric:tabular-nums}p{color:var(--mut);font-size:13px}</style></head><body>
+<h1 style="margin:0">Limud · סטטיסטיקה</h1>
+${statsOk ? "" : `<p style="color:#B3261E"><b>לא נשמר לדיסק:</b> התיקייה ${esc(STATS_DIR)} לא זמינה, הספירה תתאפס בפריסה הבאה. בדוק שה-Volume מחובר בנתיב הזה.</p>`}
+<div class="k"><div><b>${stats.visitors.length}</b>מבקרים (סה״כ)</div><div><b>${tot.loads}</b>טעינות של האפליקציה</div><div><b>${tot.ai}</b>בקשות ל-Claude</div><div><b>${today().visitors.length}</b>מבקרים היום</div></div>
+<table><tr><th>יום</th><th>מבקרים</th><th>טעינות</th><th>בקשות ל-Claude</th><th>שגיאות</th></tr>
+${days.map(k => { const d = stats.days[k]; return `<tr><td>${k}</td><td class="n">${d.visitors.length}</td><td class="n">${d.loads}</td><td class="n">${sum(d)}<br><span style="color:var(--mut)">${cell(d)}</span></td><td class="n">${d.errors}</td></tr>`; }).join("")}
+</table><p>סופר מאז ${esc(stats.since.slice(0, 10))}. מבקר = דפדפן אחד (מזהה אקראי בטלפון, בלי שם ובלי כתובת). ימים לפי שעון ישראל.</p></body></html>`;
+}
+
 type Turn = { role: "user" | "assistant"; content: string };
 type Block = Anthropic.Beta.Messages.BetaContentBlockParam;
 
@@ -153,7 +211,9 @@ async function ai(req: http.IncomingMessage, res: http.ServerResponse) {
     const msg = await stream.finalMessage();
     if (msg.stop_reason === "refusal") send({ error: "refused" });
     else send({ done: true, truncated: msg.stop_reason === "max_tokens" });
+    countAI(parsed.kind, parsed.model, msg.stop_reason !== "refusal");
   } catch (e) {
+    countAI(parsed.kind, parsed.model, false);
     if (!ctl.signal.aborted) { console.error("claude:", e instanceof Error ? e.message : e); send({ error: errorCode(e) }); }
   }
   res.end();
@@ -164,6 +224,12 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   try {
     if (url.pathname === "/api/health") return json(res, 200, { ok: true });
+    if (url.pathname === "/api/hit") { countVisit(String(url.searchParams.get("v") ?? "")); res.writeHead(204, { "cache-control": "no-store" }); return res.end(); }
+    if (url.pathname === "/stats") {
+      if (STATS_KEY && url.searchParams.get("key") !== STATS_KEY) return json(res, 404, { error: "not_found" });
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" });
+      return res.end(statsPage());
+    }
     if (url.pathname === "/api/ai" && req.method === "GET") return json(res, 200, { on: !!(clients.chat && clients.transcribe), maxImages: MAX_IMAGES, reason: clients.chat ? undefined : "no_key" });
     if (url.pathname === "/api/ai" && req.method === "POST") return await ai(req, res);
     if (url.pathname.startsWith("/api/")) return json(res, 404, { error: "not_found" });
@@ -178,4 +244,5 @@ const server = http.createServer(async (req, res) => {
 server.requestTimeout = 0; // long transcriptions stream for minutes
 server.listen(PORT, "0.0.0.0", () =>
   console.log(`book-study on :${PORT} · model=${MODEL} · transcribeKey=${keyOf.transcribe ? "ok" : "MISSING"} · chatKey=${keyOf.chat ? "ok" : "MISSING"}` +
+    ` · stats → ${STATS_FILE} (${statsOk ? "ok" : "NOT WRITABLE"})${STATS_KEY ? " · /stats needs ?key=" : " · /stats is open (set STATS_KEY to lock it)"}` +
     ` · key-like variables seen: ${Object.keys(env).filter(k => /limud|anthropic_api|api_?key/i.test(k)).join(", ") || "none"}`));
