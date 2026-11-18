@@ -1300,7 +1300,6 @@ function statusPill(p) {
   if (p.status === "transcribing") return `<span class="pill busy">${p.phase === "upload" ? "מעלה את התמונה" : "מתמלל"}${p.progress ? ` · ${p.progress}%` : `<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>`}${tRun.has(p.id) ? ` · <button data-act="t-stop" data-id="${p.id}">עצור</button>` : " · אפשר כבר לסמן"}</span>`;
   if (tq.includes(p.id)) return `<span class="pill">בתור לתמלול · <button data-act="t-stop" data-id="${p.id}">בטל</button></span>`;
   if (p.status === "error") return `<span class="pill">התמלול נכשל · <button data-act="retranscribe" data-id="${p.id}">נסה שוב</button></span>`;
-  if (p.status === "new") return `<span class="pill">הדף לא תומלל · <button data-act="retranscribe" data-id="${p.id}">תמלל</button></span>`;
   return "";
 }
 const dispK = p => Math.min(1, 2400 / Math.max(p.w, p.h));
