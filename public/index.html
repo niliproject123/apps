@@ -605,7 +605,8 @@ function seed() {
 }
 
 const MODEL = { opus: "Opus 5.5", sonnet: "Sonnet 5.5", haiku: "Haiku 5.5" }; // the server maps these to Claude model ids
-const modelOf = k => MODEL[db.settings[k]] ? db.settings[k] : "opus";
+const MODEL_FOR = { transcribe: "opus", ask: "opus" }; // fixed per task (tested: Opus reads Rashi script best)
+const modelOf = k => MODEL_FOR[k] || "opus";
 const DEFAULT_CHIPS = [
   { label: "הקשר", q: "תן לי את ההקשר: איפה אנחנו, מה בא לפני ומה אחרי, ולמה זה כתוב כאן." },
   { label: "ראשי תיבות", q: "פענח את ראשי התיבות והקיצורים בקטע, והסבר כל אחד בקצרה." },
@@ -1627,7 +1628,6 @@ function askSheet(pageId, att) {
   });
 }
 function settingsSheet() {
-  const seg = k => `<div class="opt">${Object.keys(MODEL).map(m => `<button data-act="set-model" data-k="${k}" data-m="${m}" aria-pressed="${modelOf(k) === m}">${MODEL[m]}</button>`).join("")}</div>`;
   const real = !!db.settings.realAI;
   openSheet(`<h2>הגדרות</h2>
     <div><div class="sec-label">כפתורי שאלות</div><p class="hint" style="margin:0 0 8px">מופיעים כשמסמנים קטע בדף. אפשר להוסיף שאלות משלך.</p>
@@ -1637,8 +1637,6 @@ function settingsSheet() {
     <details class="more-set" id="moreSet"${S.moreSet ? " open" : ""}><summary>הגדרות נוספות</summary><div class="more-body">
     <div><div class="sec-label">מקור התשובות והתמלול</div><div class="opt"><button data-act="set-real" data-v="0" aria-pressed="${!real}">מדומה</button><button data-act="set-real" data-v="1" aria-pressed="${real}">Claude אמיתי</button></div>
     <p class="hint" style="margin-top:8px">${real ? (keyIssue() ? `<b style="color:var(--danger)">Claude לא מחובר: ${keyIssue()} (משתנה limud-transcript / limud-chat ב-Railway). בינתיים מוצגות תשובות מדומות.</b>` : window.claude ? "שאלות ותמלולים נשלחים ל-Claude דרך החשבון שלך. בפעם הראשונה תתבקש לאשר." : "שאלות ותמלולים נשלחים ל-Claude דרך השרת של האפליקציה. אם Claude לא זמין, יוצגו תשובות מדומות.") : "הכול עובד בלי חיבור: תמלולים ותשובות מוכנים מראש, לפי סוג הדף והכפתור שלחצת."}</p></div>
-    <div><div class="sec-label">מודל לתמלול</div>${seg("transcribe")}</div><div><div class="sec-label">מודל לשאלות</div>${seg("ask")}</div>
-    <p class="hint" style="margin:0">מחיר לעומת Opus: Sonnet זול בערך פי 2, Haiku בערך פי 40. חל רק דרך השרת (Railway).</p>
     <div><div class="sec-label">איכות התמונות</div><div class="opt"><button data-act="set-photo" data-v="compressed" aria-pressed="${db.settings.photo !== "original"}">דחוס (מומלץ)</button><button data-act="set-photo" data-v="original" aria-pressed="${db.settings.photo === "original"}">מקורי</button></div>
       <p class="hint" style="margin-top:8px">${db.settings.photo === "original" ? "מקורי: עד 16 מגה־פיקסל, כ-4–5MB לדף." : "דחוס: עד 3840 פיקסלים בצד הארוך (כ-8 מגה־פיקסל, כ-2MB לדף). בבדיקה התמלול היה מדויק כמו במקור."} חל על צילומים חדשים.</p></div>
     <div><div class="sec-label">תמלול דפים חדשים</div><div class="opt"><button data-act="set-auto" data-v="0" aria-pressed="${!db.settings.autoTranscribe}">רק כשאני מבקש</button><button data-act="set-auto" data-v="1" aria-pressed="${!!db.settings.autoTranscribe}">אוטומטי</button></div>
@@ -1865,7 +1863,6 @@ const A = {
   "cancel-attach": () => { const id = S.attach.chatId; S.attach = null; go({ name: "chat", id }); },
   "attach-crop": () => upright(async () => { const id = S.attach.chatId, crop = await cropNow(); (S.drafts[id] ||= {}).crop = crop; S.attach = null; S.vs[S.view.id].poly = null; go({ name: "chat", id }); }),
   "drop-att": el => { S.drafts[el.dataset.id].crop = null; renderChat(el.dataset.id); },
-  "set-model": el => { db.settings[el.dataset.k] = el.dataset.m; save(); settingsSheet(); },
   reset: el => {
     if (!el.dataset.armed) { el.dataset.armed = "1"; el.lastChild.textContent = "לחץ שוב כדי למחוק הכול ולהתחיל מחדש"; return; }
     db = seed(); S.vs = {}; S.drafts = {}; save(); closeSheet(); go({ name: "folder", id: "root" }); toast("ההדגמה אופסה");
