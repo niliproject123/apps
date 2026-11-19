@@ -59,7 +59,15 @@ const SHELL_HEAD = '<!doctype html><html lang="he" dir="rtl"><head><meta charset
   '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
   '<meta name="theme-color" content="#F3F5F8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0D121A" media="(prefers-color-scheme: dark)">' +
   '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Limud">' +
+  '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">' +
+  '<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}))</script>' +
   '<style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0}</style></head><body>';
+
+// installable app (PWA): manifest, service worker and icons, served from public/
+const STATIC: Record<string, string> = {
+  "/manifest.webmanifest": "application/manifest+json", "/sw.js": "text/javascript; charset=utf-8",
+  "/icons/icon-192.png": "image/png", "/icons/icon-512.png": "image/png", "/icons/maskable-512.png": "image/png", "/icons/apple-touch-icon.png": "image/png",
+};
 
 /* ---------- small helpers ---------- */
 const json = (res: http.ServerResponse, code: number, body: unknown) => {
@@ -234,6 +242,11 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/api/ai" && req.method === "POST") return await ai(req, res);
     if (url.pathname.startsWith("/api/")) return json(res, 404, { error: "not_found" });
     if (req.method !== "GET" && req.method !== "HEAD") return json(res, 405, { error: "method" });
+    const type = STATIC[url.pathname];
+    if (type) {
+      res.writeHead(200, { "content-type": type, "cache-control": url.pathname === "/sw.js" ? "no-cache" : "public, max-age=86400", "x-content-type-options": "nosniff" });
+      return res.end(fs.readFileSync(path.resolve("public" + url.pathname)));
+    }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
     res.end(SHELL_HEAD + fs.readFileSync(PAGE, "utf8") + "</body></html>");
   } catch (e) {
