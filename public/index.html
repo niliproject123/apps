@@ -1173,35 +1173,47 @@ async function replacePhoto(id, file) {
 /* text (shared from another app, sent by the bookmark, or pasted) → pages drawn as images; the text itself is the transcript, no transcription needed.
    Markup in the import box: "## " heading, "> " commentary (Rashi etc., drawn in a box), **bold**; other lines are body text. */
 const TAAM = /[\u0591-\u05AF]/; // cantillation marks: only the verses themselves carry them
-/* site noise out, structure in — plain rules on the text (the share menu sends no HTML):
-   menus and tab rows are runs of short items; a short line is a heading only when real content follows it;
-   a verse carries cantillation marks; a line after a verse that opens "phrase. …" is commentary, its opening phrase bold */
+/* site noise out, structure in — general rules on plain text (the share menu sends no HTML), in the spirit of boilerplate removal:
+   1. each line is content (dense: long and punctuated, or vowelled), junk (menu-like: separators, runs of tiny tokens, ©, no words) or neutral
+   2. junk lines cut the text into clusters; the biggest content cluster is the text, smaller ones (header, notes, footer) go
+   3. a cluster's leading/trailing neutral lines go too, except up to two short lines just before the content: those are headings
+   4. structure: verses carry cantillation marks; a line after a verse that opens "phrase. …" is commentary, its phrase bold */
 function cleanImport(raw) {
-  const L = raw.replace(/\r/g, "").split("\n").map(s => {
-    const t = s.replace(/\s+/g, " ").trim();
-    return { t, bare: t.replace(/[\u0591-\u05C7]/g, ""), cells: s.split("\t").map(c => c.trim()).filter(Boolean), n: t ? t.split(" ").length : 0 };
+  const NIK = /[\u05B0-\u05C7]/, SENT = /[.,:;?!׃]/;
+  const L = raw.replace(/\r/g, "").replace(/\s*\{ר\}\s*\n\s*/g, " ").split("\n").map(s => { // {ר}: a line broken for song layout (Mamre-style texts)
+    const t = s.replace(/\{[פסר]\}/g, " ").replace(/\s+/g, " ").trim(), bare = t.replace(/[\u0591-\u05C7]/g, "");
+    const words = bare ? bare.split(" ") : [];
+    return { t, bare, n: words.length, avg: words.length ? words.join("").length / words.length : 0, cells: s.split(/\t|\s{2,}/).map(c => c.trim()).filter(Boolean) };
   }).filter(x => x.t);
-  const short = x => x.n <= 4 && x.t.length < 32;
-  const hard = x => // noise whatever its neighbours are
-    !/[\u05D0-\u05EAA-Za-z]{2}/.test(x.bare) ||                                                  // no words: dates, numbers, stray marks
-    (x.cells.length >= 3 && x.cells.every(c => c.split(" ").length <= 2)) ||                   // a row of tabs or menu items
-    (/\s[›>»|]\s/.test(x.t) && x.n <= 14) ||                                                   // breadcrumb
-    (x.n >= 5 && x.n <= 14 && !/[.,:;?!׃()"'״׳\-–]/.test(x.t) && !/[\u05B0-\u05C7]/.test(x.t)); // a run of bare words: a menu that lost its tabs
-  const pre = L.filter(x => !hard(x));
-  const kept = pre.filter((x, i) => {
-    if (!short(x) || /[\u05B0-\u05C7]/.test(x.t) || /[:׃]$/.test(x.t)) return true; // vowelled or ending a sentence: content, however short
-    const nx = pre[i + 1]; return x.n >= 2 && !!nx && !short(nx); // a button or label leads nowhere; a heading leads into content
+  const kind = x => {
+    if (!/[\u05D0-\u05EAA-Za-z]{2}/.test(x.bare) || /©|כל הזכויות|all rights reserved/i.test(x.t)) return "junk";
+    if (/https?:\/\/|www\.\S/.test(x.t) || /^[↑^]/.test(x.t)) return "junk";                            // web addresses, footnote back-links
+    if ((x.t.match(/\s[|·•›»]\s?|\s>\s/g) || []).length >= 2) return "junk";                          // menu with separators, breadcrumb
+    if (x.cells.length >= 3 && x.cells.every(c => c.split(" ").length <= 2)) return "junk";             // tab row
+    if (x.n >= 5 && x.avg <= 2.3) return "junk";                                                       // run of numbers / letters: page or chapter picker
+    if (x.n >= 5 && x.n <= 14 && !SENT.test(x.t) && !/["'״׳()\-–]/.test(x.t) && !NIK.test(x.t)) return "junk"; // bare words: a menu that lost its separators
+    if ((x.bare.length >= 60 && SENT.test(x.t)) || (NIK.test(x.t) && x.bare.length >= 12) || (x.n >= 3 && /[.:׃]$/.test(x.t) && x.bare.length >= 20)) return "good";
+    return "neutral";
+  };
+  L.forEach(x => { x.k = kind(x); });
+  // clusters of non-junk lines
+  const cl = []; let cur = null;
+  L.forEach(x => { if (x.k === "junk") { cur = null; return; } if (!cur) cl.push(cur = { lines: [], mass: 0 }); cur.lines.push(x); if (x.k === "good") cur.mass += x.bare.length; });
+  const top = Math.max(0, ...cl.map(c => c.mass));
+  const kept = [];
+  cl.filter(c => top && c.mass >= top * 0.2).forEach(c => {
+    const g = c.lines.map(x => x.k === "good"), a = g.indexOf(true), z = g.lastIndexOf(true);
+    let s = a; while (s > 0 && a - s < 2 && c.lines[s - 1].n <= 8 && c.lines[s - 1].n >= 2) s--; // a lone word before the text is a button;                                // up to two heading lines before the content
+    kept.push(...c.lines.slice(s, z + 1));
   });
   const out = []; let prev = "";
   kept.forEach((x, i) => {
     const nx = kept[i + 1];
-    if (x.n <= 7 && !/[.:׃,]$/.test(x.t) && !TAAM.test(x.t) && nx && (nx.n > 7 || TAAM.test(nx.t))) { out.push("## " + x.t); prev = "h"; }
+    if (x.k !== "good" && x.n <= 8 && !NIK.test(x.t) && !/[.:;׃,]$/.test(x.t) && nx && nx.k === "good") { out.push("## " + x.t); prev = "h"; }
     else if (TAAM.test(x.t)) { out.push(x.t); prev = "v"; }
-    else if ((prev === "v" || prev === "c") && /^[^.:]{2,90}\.\s/.test(x.t)) { const k = x.t.indexOf(". ") + 1; out.push(`> **${x.t.slice(0, k)}** ${x.t.slice(k + 1)}`); prev = "c"; }
+    else if ((prev === "v" || prev === "c") && /^[^.:]{2,90}\.\s/.test(x.t) && x.t.slice(0, x.t.indexOf(". ")).split(" ").length <= 8) { const k = x.t.indexOf(". ") + 1; out.push(`> **${x.t.slice(0, k)}** ${x.t.slice(k + 1)}`); prev = "c"; }
     else { out.push(x.t); prev = "p"; }
   });
-  const h0 = out.findIndex(l => l.startsWith("## ")); // short labels before the first heading belong to the site, not the text
-  if (h0 > 0 && out.slice(0, h0).every(l => !TAAM.test(l) && !l.startsWith("> ") && l.split(" ").length < 16)) { out.splice(0, h0); kept.length -= h0; }
   return { md: out.join("\n\n"), removed: L.length - kept.length };
 }
 const TP = { W: 1240, H: 1754, pad: 96 };
