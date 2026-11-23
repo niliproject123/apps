@@ -1186,12 +1186,13 @@ function cleanImport(raw) {
     return { t, bare, n: words.length, avg: words.length ? words.join("").length / words.length : 0, cells: s.split(/\t|\s{2,}/).map(c => c.trim()).filter(Boolean) };
   }).filter(x => x.t);
   const kind = x => {
-    if (!/[\u05D0-\u05EAA-Za-z]{2}/.test(x.bare) || /©|כל הזכויות|all rights reserved/i.test(x.t)) return "junk";
-    if (/https?:\/\/|www\.\S/.test(x.t) || /^[↑^]/.test(x.t)) return "junk";                            // web addresses, footnote back-links
-    if ((x.t.match(/\s[|·•›»]\s?|\s>\s/g) || []).length >= 2) return "junk";                          // menu with separators, breadcrumb
-    if (x.cells.length >= 3 && x.cells.every(c => c.split(" ").length <= 2)) return "junk";             // tab row
-    if (x.n >= 5 && x.avg <= 2.3) return "junk";                                                       // run of numbers / letters: page or chapter picker
-    if (x.n >= 5 && x.n <= 9 && !SENT.test(x.t) && !/["'״׳()\-–]/.test(x.t) && !NIK.test(x.t)) return "junk"; // bare words: a menu that lost its separators
+    const J = r => { x.jr = r; return "junk"; };
+    if (!/[\u05D0-\u05EAA-Za-z]{2}/.test(x.bare) || /©|כל הזכויות|all rights reserved/i.test(x.t)) return J("אין מילים / ©");
+    if (/https?:\/\/|www\.\S/.test(x.t) || /^[↑^]/.test(x.t)) return J("כתובת אתר");                            // web addresses, footnote back-links
+    if ((x.t.match(/\s[|·•›»]\s?|\s>\s/g) || []).length >= 2) return J("תפריט עם מפרידים");                          // menu with separators, breadcrumb
+    if (x.cells.length >= 3 && x.cells.every(c => c.split(" ").length <= 2)) return J("שורת לשוניות");             // tab row
+    if (x.n >= 5 && x.avg <= 2.3) return J("רצף מספרים / אותיות");                                                       // run of numbers / letters: page or chapter picker
+    if (x.n >= 5 && x.n <= 9 && !SENT.test(x.t) && !/["'״׳()\-–]/.test(x.t) && !NIK.test(x.t)) return J("מילים בלי פיסוק"); // bare words: a menu that lost its separators
     if (x.n >= 12 || (x.bare.length >= 60 && SENT.test(x.t)) || (NIK.test(x.t) && x.bare.length >= 12) || (x.n >= 3 && /[.:׃]$/.test(x.t) && x.bare.length >= 20)) return "good";
     return "neutral";
   };
@@ -1202,20 +1203,22 @@ function cleanImport(raw) {
   if (!cl.some(c => c.mass)) cl.forEach(c => { c.mass = c.lines.reduce((m, x) => m + x.bare.length, 0); c.lines.forEach(x => { x.k = "good"; }); }); // nothing looked like content: keep every non-junk line
   const top = Math.max(0, ...cl.map(c => c.mass));
   const kept = [];
+  cl.forEach(c => { if (!(top && c.mass >= top * 0.2)) c.lines.forEach(x => { x.why = "small"; }); });
   cl.filter(c => top && c.mass >= top * 0.2).forEach(c => {
     const g = c.lines.map(x => x.k === "good"), a = g.indexOf(true), z = g.lastIndexOf(true);
     let s = a; while (s > 0 && a - s < 2 && c.lines[s - 1].n <= 8 && c.lines[s - 1].n >= 2) s--; // a lone word before the text is a button;                                // up to two heading lines before the content
+    c.lines.forEach((x, i) => { if (i < s) x.why = "before"; else if (i > z) x.why = "after"; });
     kept.push(...c.lines.slice(s, z + 1));
   });
   const out = []; let prev = "";
   kept.forEach((x, i) => {
-    const nx = kept[i + 1];
-    if (x.k !== "good" && x.n <= 8 && !NIK.test(x.t) && !/[.:;׃,]$/.test(x.t) && nx && nx.k === "good") { out.push("## " + x.t); prev = "h"; }
-    else if (TAAM.test(x.t)) { out.push(x.t); prev = "v"; }
-    else if ((prev === "v" || prev === "c") && /^[^.:]{2,90}\.\s/.test(x.t) && x.t.slice(0, x.t.indexOf(". ")).split(" ").length <= 8) { const k = x.t.indexOf(". ") + 1; out.push(`> **${x.t.slice(0, k)}** ${x.t.slice(k + 1)}`); prev = "c"; }
-    else { out.push(x.t); prev = "p"; }
+    const nx = kept[i + 1]; x.keep = true;
+    if (x.k !== "good" && x.n <= 8 && !NIK.test(x.t) && !/[.:;׃,]$/.test(x.t) && nx && nx.k === "good") { out.push("## " + x.t); prev = x.role = "h"; }
+    else if (TAAM.test(x.t)) { out.push(x.t); prev = x.role = "v"; }
+    else if ((prev === "v" || prev === "c") && /^[^.:]{2,90}\.\s/.test(x.t) && x.t.slice(0, x.t.indexOf(". ")).split(" ").length <= 8) { const k = x.t.indexOf(". ") + 1; out.push(`> **${x.t.slice(0, k)}** ${x.t.slice(k + 1)}`); prev = x.role = "c"; }
+    else { out.push(x.t); prev = x.role = "p"; }
   });
-  return { md: out.join("\n\n"), removed: L.length - kept.length };
+  return { md: out.join("\n\n"), removed: L.length - kept.length, lines: L.map(x => ({ t: x.t, k: x.k, jr: x.jr || "", keep: !!x.keep, role: x.role || "", why: x.why || "" })) };
 }
 const TP = { W: 1240, H: 1754, pad: 96 };
 const TS = { // how each kind of block is drawn
