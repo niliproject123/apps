@@ -166,6 +166,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .transcript{font-family:var(--f-text);font-size:19px;line-height:1.8;user-select:text;-webkit-user-select:text}
 .transcript h4{font-family:var(--f-ui);font-size:13px;color:var(--accent);letter-spacing:.05em;margin:18px 0 2px;font-weight:700}
 .transcript h4:first-child{margin-top:4px}
+.transcript .cm{background:color-mix(in srgb,#C9B27A 20%,transparent);padding:10px 14px;border-radius:8px;font-size:.88em}
 .transcript p{margin:0 0 10px}
 .transcript ::selection{background:var(--mark-soft)}
 .caret{display:inline-block;width:8px;height:18px;background:var(--mark);vertical-align:middle;animation:pulse .8s infinite alternate;margin-inline-start:4px}
@@ -1169,39 +1170,101 @@ async function replacePhoto(id, file) {
   if (autoT()) queueTranscribe(id);
   render(); toast("התמונה הוחלפה");
 }
-/* text (pasted, or sent from another site by the bookmark) → pages drawn as images, the text itself is the transcript: no transcription needed */
-const TP = { W: 1240, H: 1754, pad: 96, fs: 36, lh: 62, gap: 24 };
+/* text (shared from another app, sent by the bookmark, or pasted) → pages drawn as images; the text itself is the transcript, no transcription needed.
+   Markup in the import box: "## " heading, "> " commentary (Rashi etc., drawn in a box), **bold**; other lines are body text. */
+const TAAM = /[\u0591-\u05AF]/; // cantillation marks: only the verses themselves carry them
+/* site noise out, structure in — plain rules on the text (the share menu sends no HTML):
+   menus and tab rows are runs of short items; a short line is a heading only when real content follows it;
+   a verse carries cantillation marks; a line after a verse that opens "phrase. …" is commentary, its opening phrase bold */
+function cleanImport(raw) {
+  const L = raw.replace(/\r/g, "").split("\n").map(s => {
+    const t = s.replace(/\s+/g, " ").trim();
+    return { t, bare: t.replace(/[\u0591-\u05C7]/g, ""), cells: s.split("\t").map(c => c.trim()).filter(Boolean), n: t ? t.split(" ").length : 0 };
+  }).filter(x => x.t);
+  const short = x => x.n <= 4 && x.t.length < 32;
+  const hard = x => // noise whatever its neighbours are
+    !/[\u05D0-\u05EAA-Za-z]{2}/.test(x.bare) ||                                                  // no words: dates, numbers, stray marks
+    (x.cells.length >= 3 && x.cells.every(c => c.split(" ").length <= 2)) ||                   // a row of tabs or menu items
+    (/\s[›>»|]\s/.test(x.t) && x.n <= 14) ||                                                   // breadcrumb
+    (x.n >= 5 && x.n <= 14 && !/[.,:;?!׃()"'״׳\-–]/.test(x.t) && !/[\u05B0-\u05C7]/.test(x.t)); // a run of bare words: a menu that lost its tabs
+  const pre = L.filter(x => !hard(x));
+  const kept = pre.filter((x, i) => {
+    if (!short(x) || /[\u05B0-\u05C7]/.test(x.t) || /[:׃]$/.test(x.t)) return true; // vowelled or ending a sentence: content, however short
+    const nx = pre[i + 1]; return x.n >= 2 && !!nx && !short(nx); // a button or label leads nowhere; a heading leads into content
+  });
+  const out = []; let prev = "";
+  kept.forEach((x, i) => {
+    const nx = kept[i + 1];
+    if (x.n <= 7 && !/[.:׃,]$/.test(x.t) && !TAAM.test(x.t) && nx && (nx.n > 7 || TAAM.test(nx.t))) { out.push("## " + x.t); prev = "h"; }
+    else if (TAAM.test(x.t)) { out.push(x.t); prev = "v"; }
+    else if ((prev === "v" || prev === "c") && /^[^.:]{2,90}\.\s/.test(x.t)) { const k = x.t.indexOf(". ") + 1; out.push(`> **${x.t.slice(0, k)}** ${x.t.slice(k + 1)}`); prev = "c"; }
+    else { out.push(x.t); prev = "p"; }
+  });
+  const h0 = out.findIndex(l => l.startsWith("## ")); // short labels before the first heading belong to the site, not the text
+  if (h0 > 0 && out.slice(0, h0).every(l => !TAAM.test(l) && !l.startsWith("> ") && l.split(" ").length < 16)) { out.splice(0, h0); kept.length -= h0; }
+  return { md: out.join("\n\n"), removed: L.length - kept.length };
+}
+const TP = { W: 1240, H: 1754, pad: 96 };
+const TS = { // how each kind of block is drawn
+  h: { fs: 40, lh: 64, bold: true, color: "#1C4D9E", before: 22, after: 8 },
+  v: { fs: 38, lh: 68, color: "#1B1B1B", before: 0, after: 20 },
+  c: { fs: 32, lh: 54, color: "#262320", before: 4, after: 30, box: 22 },
+  p: { fs: 34, lh: 58, color: "#1B1B1B", before: 0, after: 22 },
+};
+const tFont = (st, bold) => `${bold || st.bold ? 700 : 400} ${st.fs}px "Frank Ruhl Libre", "David", serif`;
 async function textPages(text) {
-  try { await document.fonts.load(`${TP.fs}px "Frank Ruhl Libre"`, "אב"); } catch {}
-  const paras = text.replace(/\r/g, "").split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  try { await Promise.all([document.fonts.load('400 36px "Frank Ruhl Libre"', "אב"), document.fonts.load('700 36px "Frank Ruhl Libre"', "אב")]); } catch {}
+  const blocks = text.replace(/\r/g, "").split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+    const type = l.startsWith("## ") ? "h" : l.startsWith("> ") ? "c" : TAAM.test(l) ? "v" : "p";
+    const body = type === "h" || type === "c" ? l.slice(type === "h" ? 3 : 2) : l, toks = [];
+    body.split(/(\*\*[^*]+\*\*)/).forEach(seg => { const b = /^\*\*.+\*\*$/.test(seg), s = b ? seg.slice(2, -2) : seg; s.split(/\s+/).filter(Boolean).forEach(w => toks.push({ w, b })); });
+    return { type, toks };
+  }).filter(b => b.toks.length);
+  if (!blocks.length) return [];
   const c = document.createElement("canvas"); c.width = TP.W; c.height = TP.H;
-  const g = c.getContext("2d"), font = `${TP.fs}px "Frank Ruhl Libre", "David", serif`, maxW = TP.W - 2 * TP.pad, bottom = TP.H - TP.pad;
-  g.font = font;
+  const g = c.getContext("2d"), bottom = TP.H - TP.pad, wOf = (st, t) => { g.font = tFont(st, t.b); return g.measureText(t.w).width; };
   const pages = []; let pg, y;
-  const newPage = () => { pg = { lines: [], paras: [] }; pages.push(pg); y = TP.pad; };
+  const newPage = () => { pg = { lines: [] }; pages.push(pg); y = TP.pad; };
   newPage();
-  for (const para of paras) {
-    let line = "", part = [];
+  blocks.forEach((bl, bi) => {
+    const st = TS[bl.type], maxW = TP.W - 2 * TP.pad - 2 * (st.box || 0);
+    g.font = tFont(st); const sp = g.measureText(" ").width;
+    if (pg.lines.length) y += st.before;
+    if (bl.type === "h" && y + st.lh + TS.p.lh * 2 > bottom) newPage(); // a heading doesn't sit alone at the foot of a page
+    let line = [], lw = 0;
     const put = () => {
-      if (y + TP.lh > bottom && pg.lines.length) { if (part.length) pg.paras.push(part.join(" ")); part = []; newPage(); }
-      pg.lines.push({ y, t: line }); part.push(line); y += TP.lh; line = "";
+      if (y + st.lh > bottom && pg.lines.length) newPage();
+      pg.lines.push({ y, toks: line, st, type: bl.type, bi }); y += st.lh; line = []; lw = 0;
     };
-    for (const w of para.split(" ")) { const t = line ? line + " " + w : w; if (line && g.measureText(t).width > maxW) { put(); line = w; } else line = t; }
-    if (line) put();
-    if (part.length) pg.paras.push(part.join(" "));
-    y += TP.gap;
-  }
-  if (!pages[0].lines.length) return [];
+    for (const t of bl.toks) { const w = wOf(st, t); if (line.length && lw + sp + w > maxW) put(); lw += (line.length ? sp : 0) + w; line.push({ ...t, wd: w }); }
+    if (line.length) put();
+    y += st.after;
+  });
   if (pages.length > 200) { pages.length = 200; toast("הטקסט ארוך מאוד: נוצרים רק 200 הדפים הראשונים"); }
   const out = [];
   for (const [i, p] of pages.entries()) {
-    g.setTransform(1, 0, 0, 1, 0, 0); g.direction = "rtl"; g.textAlign = "right"; g.textBaseline = "top";
-    g.fillStyle = "#FBF8F1"; g.fillRect(0, 0, TP.W, TP.H);
-    g.fillStyle = "#1B1B1B"; g.font = font;
-    for (const l of p.lines) g.fillText(l.t, TP.W - TP.pad, l.y);
-    if (pages.length > 1) { g.fillStyle = "#8A8579"; g.font = `24px "Frank Ruhl Libre", serif`; g.direction = "ltr"; g.textAlign = "center"; g.fillText(`${i + 1} / ${pages.length}`, TP.W / 2, TP.H - TP.pad / 2 - 12); }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#FBF8F1"; g.fillRect(0, 0, TP.W, TP.H);
+    // commentary boxes first, one per run of lines from the same block on this page
+    p.lines.forEach((l, k) => {
+      if (l.type !== "c" || (k && p.lines[k - 1].bi === l.bi)) return;
+      let e = k; while (p.lines[e + 1]?.bi === l.bi) e++;
+      g.fillStyle = "#EFE9D8"; g.fillRect(TP.pad, l.y - 14, TP.W - 2 * TP.pad, p.lines[e].y + l.st.lh - l.y + 14);
+    });
+    g.direction = "rtl"; g.textAlign = "right"; g.textBaseline = "top";
+    for (const l of p.lines) {
+      let x = TP.W - TP.pad - (l.st.box || 0); g.font = tFont(l.st); const sp = g.measureText(" ").width;
+      for (const t of l.toks) { g.font = tFont(l.st, t.b); g.fillStyle = l.st.color; g.fillText(t.w, x, l.y + 4); x -= t.wd + sp; }
+    }
+    if (pages.length > 1) { g.fillStyle = "#8A8579"; g.font = '24px "Frank Ruhl Libre", serif'; g.direction = "ltr"; g.textAlign = "center"; g.fillText(`${i + 1} / ${pages.length}`, TP.W / 2, TP.H - TP.pad / 2 - 12); }
+    // the transcript of this page: its part of each block, in the same markup
+    const md = [];
+    p.lines.forEach((l, k) => {
+      const words = l.toks.map(t => t.b ? `**${t.w}**` : t.w).join(" ").replace(/\*\* \*\*/g, " ");
+      if (k && p.lines[k - 1].bi === l.bi) md[md.length - 1] += " " + words;
+      else md.push((l.type === "h" ? "## " : l.type === "c" ? "> " : "") + words);
+    });
     const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
-    out.push({ blob, transcript: p.paras.join("\n\n") });
+    out.push({ blob, transcript: md.join("\n\n").replace(/\*\* \*\*/g, " ") });
   }
   return out;
 }
@@ -1222,16 +1285,22 @@ async function addTextPages(text, title, src, folderId) {
   save(); return { first, n: parts.length, folder: parts.length > 1 ? fid : null };
 }
 function textSheet(init = {}) {
-  const fid = S.uploadTo && db.folders[S.uploadTo] ? S.uploadTo : "root";
+  const fid = S.uploadTo && db.folders[S.uploadTo] ? S.uploadTo : "root", raw = init.t || "", cl = raw ? cleanImport(raw) : null;
   openSheet(`<h2>${init.t ? "ייבוא טקסט" : "דף מטקסט"}</h2><form id="txtForm" style="display:flex;flex-direction:column;gap:10px">
     ${init.u ? `<p class="hint" style="margin:0;overflow-wrap:anywhere">מ: ${esc(init.u)}</p>` : ""}
     <label class="sec-label" for="txName">כותרת</label><input class="field" id="txName" maxlength="80" autocomplete="off" value="${esc((init.n || "").trim().slice(0, 80))}" placeholder="למשל: בראשית א עם רש״י">
-    <div class="sec-row" style="margin:0"><label class="sec-label" for="txBody">טקסט</label>${!init.t && navigator.clipboard?.readText ? '<button type="button" class="lnk" id="txPaste">הדבק</button>' : ""}</div>
-    <textarea class="field" id="txBody" rows="9" placeholder="הדבק כאן את הטקסט">${esc(init.t || "")}</textarea>
-    <p class="hint" style="margin:0">${init.t ? "מחק מה שלא שייך (תפריטים, פרסומות) לפני שיוצרים. " : ""}הטקסט יוצג כדף, בלי צורך בתמלול. יישמר בתיקייה ״${esc(db.folders[fid].name)}״.</p>
+    <div class="sec-row" style="margin:0"><label class="sec-label" for="txBody">טקסט</label><span>${!raw && navigator.clipboard?.readText ? '<button type="button" class="lnk" id="txPaste">הדבק</button> · ' : ""}<button type="button" class="lnk" id="txClean">${raw ? "הצג את המקור" : "נקה"}</button></span></div>
+    <textarea class="field" id="txBody" rows="9" placeholder="הדבק כאן את הטקסט">${esc(cl ? cl.md : "")}</textarea>
+    <p class="hint" style="margin:0" id="txInfo">${cl ? (cl.removed ? `הוסרו ${count(cl.removed, "שורה אחת", "שורות")} שנראו כמו תפריטים וכפתורים. ` : "") : ""}## כותרת, &gt; פירוש (במסגרת), **מודגש**. הטקסט יוצג כדף, בלי תמלול. יישמר ב״${esc(db.folders[fid].name)}״.</p>
     <div class="row-end"><button type="submit" class="btn primary" style="flex:none" id="txGo">צור דף</button></div></form>`, () => {
     const pb = $("#txPaste"); if (pb) pb.onclick = async () => { try { $("#txBody").value = await navigator.clipboard.readText(); } catch { toast("לא הצלחתי לקרוא מהלוח. לחץ לחיצה ארוכה בתיבה והדבק."); } };
-    if (!init.t) setTimeout(() => $("#txBody").focus(), 60);
+    if (!raw) setTimeout(() => $("#txBody").focus(), 60);
+    let src = raw, clean = !!raw; // imported text arrives cleaned; the link flips to the original and back
+    $("#txClean").onclick = () => {
+      const b = $("#txBody"), k = $("#txClean");
+      if (!raw) { const r = cleanImport(b.value); b.value = r.md; toast(r.removed ? `הוסרו ${count(r.removed, "שורה אחת", "שורות")}` : "לא נמצא מה לנקות"); return; }
+      clean = !clean; b.value = clean ? cleanImport(src).md : src; k.textContent = clean ? "הצג את המקור" : "נקה";
+    };
     $("#txtForm").onsubmit = async e => {
       e.preventDefault(); const t = $("#txBody").value; if (!t.trim()) return toast("אין טקסט");
       const b = $("#txGo"); b.disabled = true; b.textContent = "יוצר…";
@@ -1355,6 +1424,7 @@ function mdFlow(s) {
     const l = raw.trim();
     if (!l) flush();
     else if (/^#{1,4} /.test(l)) { flush(); out.push(`<h4>${inl(l.replace(/^#+ /, ""))}</h4>`); }
+    else if (l.startsWith("&gt; ")) { flush(); out.push(`<p class="cm">${inl(l.slice(5))}</p>`); } // commentary (pages made from text)
     else para.push(l);
   }
   flush(); return out.join("");
@@ -1455,7 +1525,7 @@ function docInner(p) {
     <button class="btn small" data-act="edit-text" data-id="${p.id}">${ic("pencil")}או הקלד טקסט בעצמך</button></div>`;
   if (S.editing === p.id) return `<textarea class="field edit" id="editArea" aria-label="עריכת התמלול">${esc(p.transcript)}</textarea><div class="row-end" style="margin-top:10px"><button class="btn small" data-act="cancel-edit">ביטול</button><button class="btn small primary" style="flex:none" data-act="save-edit" data-id="${p.id}">שמור</button></div>`;
   if (p.status !== "transcribing" && tq.includes(p.id)) return `<div class="empty-state" style="display:flex;flex-direction:column;gap:12px;align-items:center">הדף בתור לתמלול.<button class="btn small" data-act="t-stop" data-id="${p.id}">${ic("stop")}בטל</button></div>`;
-  const meta = p.status === "transcribing" ? `מתמלל<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>${p.progress ? " " + p.progress + "%" : ""}${tRun.has(p.id) ? ` · <button class="lnk" data-act="t-stop" data-id="${p.id}">עצור</button>` : ""}` : `תומלל ע״י Claude${p.model ? " " + MODEL[p.model] : ""}${p.demo ? (keyIssue() ? ` (מדומה: ${keyIssue()})` : " (מדומה)") : ""}`;
+  const meta = p.status === "transcribing" ? `מתמלל<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>${p.progress ? " " + p.progress + "%" : ""}${tRun.has(p.id) ? ` · <button class="lnk" data-act="t-stop" data-id="${p.id}">עצור</button>` : ""}` : p.fromText ? `מטקסט${p.src ? ` · <a class="lnk" href="${esc(p.src)}" target="_blank" rel="noopener">מקור</a>` : ""}` : `תומלל ע״י Claude${p.model ? " " + MODEL[p.model] : ""}${p.demo ? (keyIssue() ? ` (מדומה: ${keyIssue()})` : " (מדומה)") : ""}`;
   return `<div class="tools-row"><span class="meta">${meta} · סמן טקסט כדי לשאול</span>${p.status === "ready" ? `<button class="btn small" data-act="edit-text" data-id="${p.id}">${ic("pencil")}ערוך</button>` : ""}</div>
     ${p.status === "error" ? `<div class="errbox"><span>${esc(p.error)}</span><button class="btn small" data-act="retranscribe" data-id="${p.id}">נסה שוב</button></div>` : ""}
     <div class="transcript" id="transcript">${p.transcript ? mdFlow(p.transcript) : ""}${p.status === "transcribing" ? '<span class="caret"></span>' : ""}</div>`;
