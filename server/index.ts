@@ -59,7 +59,7 @@ const SHELL_HEAD = '<!doctype html><html lang="he" dir="rtl"><head><meta charset
   '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
   '<meta name="theme-color" content="#F3F5F8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0D121A" media="(prefers-color-scheme: dark)">' +
   '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Limud">' +
-  '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">' +
+  '<link rel="manifest" href="/manifest.webmanifest?v=2"><link rel="icon" type="image/png" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">' +
   '<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}))</script>' +
   '<style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0}</style></head><body>';
 
@@ -250,7 +250,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") return json(res, 405, { error: "method" });
     const type = STATIC[url.pathname];
     if (type) {
-      res.writeHead(200, { "content-type": type, "cache-control": url.pathname === "/sw.js" ? "no-cache" : "public, max-age=86400", "x-content-type-options": "nosniff" });
+      res.writeHead(200, { "content-type": type, "cache-control": url.pathname === "/sw.js" || url.pathname === "/manifest.webmanifest" ? "no-cache" : "public, max-age=86400", "x-content-type-options": "nosniff" });
       return res.end(fs.readFileSync(path.resolve("public" + url.pathname)));
     }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
