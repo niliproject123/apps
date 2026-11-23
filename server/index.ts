@@ -207,16 +207,42 @@ async function ai(req: http.IncomingMessage, res: http.ServerResponse) {
   const send = (o: unknown) => res.write(JSON.stringify(o) + "\n");
   try {
     const haiku = parsed.model.startsWith("claude-haiku");
-    const stream = client.beta.messages.stream({
-      model: parsed.model,
-      max_tokens: 32000,
-      // a safety decline is retried on a fallback model inside the same call (Haiku has no server-side fallback)
-      ...(haiku ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
-      output_config: { effort: effortOf[parsed.kind] },
-      messages: parsed.messages,
-    }, { signal: ctl.signal });
-    stream.on("text", d => send({ d }));
-    const msg = await stream.finalMessage();
+    // questions may search the web and open pages (Anthropic runs both tools); transcription stays offline
+    const tools: Anthropic.Beta.Messages.BetaToolUnion[] | undefined = parsed.kind === "chat" ? [
+      haiku ? { type: "web_search_20250305", name: "web_search", max_uses: 5 } : { type: "web_search_20260209", name: "web_search", max_uses: 5 },
+      haiku ? { type: "web_fetch_20250910", name: "web_fetch", max_uses: 5, max_content_tokens: 60000 } : { type: "web_fetch_20260209", name: "web_fetch", max_uses: 5, max_content_tokens: 60000 },
+    ] : undefined; // Haiku gets the basic variants (no dynamic filtering)
+    const messages = parsed.messages, sources = new Map<string, string>();
+    let msg!: Anthropic.Beta.Messages.BetaMessage, sent = false, prev = "", useTools = !!tools;
+    for (let round = 0; round < 4; round++) { // a long search can pause the turn; we resume it with what it has so far
+      const stream = client.beta.messages.stream({
+        model: parsed.model,
+        max_tokens: 32000,
+        // a safety decline is retried on a fallback model inside the same call (Haiku has no server-side fallback)
+        ...(haiku ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
+        output_config: { effort: effortOf[parsed.kind] },
+        ...(useTools ? { tools } : {}),
+        messages,
+      }, { signal: ctl.signal });
+      stream.on("streamEvent", ev => {
+        if (ev.type !== "content_block_start") return;
+        if (ev.content_block.type === "text" && sent && prev !== "text") send({ d: "\n\n" }); // text after a search starts a new paragraph
+        prev = ev.content_block.type;
+      });
+      stream.on("text", d => { sent = true; send({ d }); });
+      try { msg = await stream.finalMessage(); }
+      catch (e) { // web tools turned off for the organization (Console > Privacy): answer without them rather than fail
+        if (useTools && round === 0 && !sent && e instanceof Anthropic.BadRequestError) { console.error("web tools rejected, answering without:", e.message); useTools = false; round--; continue; }
+        throw e;
+      }
+      for (const b of msg.content) {
+        if (b.type === "text") for (const c of b.citations ?? []) if ("url" in c && c.url) sources.set(c.url, ("title" in c && c.title) || c.url);
+        if (b.type === "web_fetch_tool_result" && b.content.type === "web_fetch_result") sources.set(b.content.url, b.content.content.title || b.content.url);
+      }
+      if (msg.stop_reason !== "pause_turn") break;
+      messages.push({ role: "assistant", content: msg.content as Anthropic.Beta.Messages.BetaContentBlockParam[] });
+    }
+    if (sources.size && msg.stop_reason !== "refusal") send({ d: "\n\n**מקורות:**\n\n" + [...sources].slice(0, 8).map(([u, t]) => `- ${t.replace(/\s+/g, " ").slice(0, 120)} ${u}`).join("\n") });
     if (msg.stop_reason === "refusal") send({ error: "refused" });
     else send({ done: true, truncated: msg.stop_reason === "max_tokens" });
     countAI(parsed.kind, parsed.model, msg.stop_reason !== "refusal");
