@@ -372,6 +372,7 @@ const ICONS = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   up: '<path d="M12 20V5M5.5 11.5L12 5l6.5 6.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  text: '<path d="M5 6h14M5 10h14M5 14h14M9 18h10"/>',
   pages: '<rect x="8" y="3" width="12" height="15" rx="2"/><path d="M5 7v12a2 2 0 0 0 2 2h9"/>'
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -1168,6 +1169,81 @@ async function replacePhoto(id, file) {
   if (autoT()) queueTranscribe(id);
   render(); toast("התמונה הוחלפה");
 }
+/* text (pasted, or sent from another site by the bookmark) → pages drawn as images, the text itself is the transcript: no transcription needed */
+const TP = { W: 1240, H: 1754, pad: 96, fs: 36, lh: 62, gap: 24 };
+async function textPages(text) {
+  try { await document.fonts.load(`${TP.fs}px "Frank Ruhl Libre"`, "אב"); } catch {}
+  const paras = text.replace(/\r/g, "").split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const c = document.createElement("canvas"); c.width = TP.W; c.height = TP.H;
+  const g = c.getContext("2d"), font = `${TP.fs}px "Frank Ruhl Libre", "David", serif`, maxW = TP.W - 2 * TP.pad, bottom = TP.H - TP.pad;
+  g.font = font;
+  const pages = []; let pg, y;
+  const newPage = () => { pg = { lines: [], paras: [] }; pages.push(pg); y = TP.pad; };
+  newPage();
+  for (const para of paras) {
+    let line = "", part = [];
+    const put = () => {
+      if (y + TP.lh > bottom && pg.lines.length) { if (part.length) pg.paras.push(part.join(" ")); part = []; newPage(); }
+      pg.lines.push({ y, t: line }); part.push(line); y += TP.lh; line = "";
+    };
+    for (const w of para.split(" ")) { const t = line ? line + " " + w : w; if (line && g.measureText(t).width > maxW) { put(); line = w; } else line = t; }
+    if (line) put();
+    if (part.length) pg.paras.push(part.join(" "));
+    y += TP.gap;
+  }
+  if (!pages[0].lines.length) return [];
+  if (pages.length > 200) { pages.length = 200; toast("הטקסט ארוך מאוד: נוצרים רק 200 הדפים הראשונים"); }
+  const out = [];
+  for (const [i, p] of pages.entries()) {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.direction = "rtl"; g.textAlign = "right"; g.textBaseline = "top";
+    g.fillStyle = "#FBF8F1"; g.fillRect(0, 0, TP.W, TP.H);
+    g.fillStyle = "#1B1B1B"; g.font = font;
+    for (const l of p.lines) g.fillText(l.t, TP.W - TP.pad, l.y);
+    if (pages.length > 1) { g.fillStyle = "#8A8579"; g.font = `24px "Frank Ruhl Libre", serif`; g.direction = "ltr"; g.textAlign = "center"; g.fillText(`${i + 1} / ${pages.length}`, TP.W / 2, TP.H - TP.pad / 2 - 12); }
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+    out.push({ blob, transcript: p.paras.join("\n\n") });
+  }
+  return out;
+}
+async function addTextPages(text, title, src, folderId) {
+  const parts = await textPages(text); if (!parts.length) return null;
+  title = (title || "").trim().slice(0, 80) || "טקסט";
+  let fid = folderId;
+  if (parts.length > 1) { // many pages: they get a folder of their own
+    fid = "f" + uid(); db.folders[fid] = { id: fid, parentId: folderId, name: title, notes: src ? `מקור: ${src}` : "", pos: kids(folderId).length + 1 };
+  }
+  let first = null;
+  for (const [i, pt] of parts.entries()) {
+    const key = "img-" + uid(); await kvSet(key, pt.blob); urls[key] = URL.createObjectURL(pt.blob);
+    const thumbKey = await makeThumb(pt.blob).catch(() => undefined), sib = pagesIn(fid);
+    const p = { id: "p" + uid(), folderId: fid, kind: "upload", title: parts.length > 1 ? `${title} · ${i + 1}` : uniqueTitle(title, fid), notes: src ? `מקור: ${src}` : "", imageKey: key, thumbKey, w: TP.W, h: TP.H, status: "ready", transcript: pt.transcript, src: src || null, fromText: true, createdAt: Date.now(), pos: sib.length + 1 };
+    db.pages[p.id] = p; first ||= p;
+  }
+  save(); return { first, n: parts.length, folder: parts.length > 1 ? fid : null };
+}
+function textSheet(init = {}) {
+  const fid = S.uploadTo && db.folders[S.uploadTo] ? S.uploadTo : "root";
+  openSheet(`<h2>${init.t ? "ייבוא טקסט" : "דף מטקסט"}</h2><form id="txtForm" style="display:flex;flex-direction:column;gap:10px">
+    ${init.u ? `<p class="hint" style="margin:0;overflow-wrap:anywhere">מ: ${esc(init.u)}</p>` : ""}
+    <label class="sec-label" for="txName">כותרת</label><input class="field" id="txName" maxlength="80" autocomplete="off" value="${esc((init.n || "").trim().slice(0, 80))}" placeholder="למשל: בראשית א עם רש״י">
+    <div class="sec-row" style="margin:0"><label class="sec-label" for="txBody">טקסט</label>${!init.t && navigator.clipboard?.readText ? '<button type="button" class="lnk" id="txPaste">הדבק</button>' : ""}</div>
+    <textarea class="field" id="txBody" rows="9" placeholder="הדבק כאן את הטקסט">${esc(init.t || "")}</textarea>
+    <p class="hint" style="margin:0">${init.t ? "מחק מה שלא שייך (תפריטים, פרסומות) לפני שיוצרים. " : ""}הטקסט יוצג כדף, בלי צורך בתמלול. יישמר בתיקייה ״${esc(db.folders[fid].name)}״.</p>
+    <div class="row-end"><button type="submit" class="btn primary" style="flex:none" id="txGo">צור דף</button></div></form>`, () => {
+    const pb = $("#txPaste"); if (pb) pb.onclick = async () => { try { $("#txBody").value = await navigator.clipboard.readText(); } catch { toast("לא הצלחתי לקרוא מהלוח. לחץ לחיצה ארוכה בתיבה והדבק."); } };
+    if (!init.t) setTimeout(() => $("#txBody").focus(), 60);
+    $("#txtForm").onsubmit = async e => {
+      e.preventDefault(); const t = $("#txBody").value; if (!t.trim()) return toast("אין טקסט");
+      const b = $("#txGo"); b.disabled = true; b.textContent = "יוצר…";
+      const r = await addTextPages(t, $("#txName").value, init.u, fid);
+      closeSheet(); if (!r) return toast("אין טקסט");
+      if (r.folder) go({ name: "folder", id: r.folder }); else go({ name: "page", id: r.first.id, tab: "image" });
+      toast(r.n > 1 ? `נוצרו ${r.n} דפים` : "הדף נוצר");
+    };
+  });
+}
+/* the "send to Limud" bookmark: runs on any site, takes the selected text (or the page's main text) and posts it to /import */
+const bookmarklet = () => `javascript:(()=>{let t=String(getSelection()||"").trim();if(t.length<30){const m=document.querySelector("main,article,[role=main]"),r=m&&m.innerText.length>400?m:document.body,h=[...r.querySelectorAll("nav,header,footer,aside,form,button,iframe,noscript,[role=navigation],[role=banner],[role=contentinfo],[aria-hidden=true]")],o=h.map(e=>e.style.display);h.forEach(e=>e.style.display="none");t=r.innerText;h.forEach((e,i)=>e.style.display=o[i])}const f=document.createElement("form");f.method="post";f.action="${location.origin}/import";f.acceptCharset="utf-8";f.hidden=true;[["t",t],["n",document.title],["u",location.href]].forEach(([k,v])=>{const i=document.createElement("textarea");i.name=k;i.value=v;f.append(i)});document.body.append(f);f.submit()})()`;
 $("#repIn").onchange = e => { const f = e.target.files[0], id = S.replaceId; e.target.value = ""; S.replaceId = null; if (f && id) replacePhoto(id, f); };
 $("#camIn").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) addShots(f); };
 $("#galIn").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) addShots(f); };
@@ -1265,6 +1341,7 @@ function renderFolder(id) {
   else h += `</main><footer class="dock">
     <button class="btn" data-act="new-folder" data-id="${id}" aria-label="תיקייה חדשה">${ic("folderPlus")}<span>תיקייה</span></button>
     <button class="btn" data-act="gallery" aria-label="בחר מהגלריה">${ic("image")}</button>
+    <button class="btn" data-act="add-text" aria-label="דף מטקסט">${ic("text")}</button>
     <button class="btn primary" data-act="camera">${ic("camera")}צלם דף</button></footer>`;
   screen.innerHTML = h;
 }
@@ -1664,6 +1741,15 @@ function settingsSheet() {
       <div class="row-end" style="margin-top:8px">${db.settings.chips ? '<button class="btn small" data-act="chip-reset">שחזר ברירת מחדל</button>' : ""}<button class="btn small primary" style="flex:none" data-act="chip-edit" data-i="-1">${ic("plus")}כפתור חדש</button></div></div>
     <div><label class="sec-label" for="masterIn">הנחיה כללית (לא חובה)</label><p class="hint" style="margin:0 0 8px">נשלחת ל-Claude בכל שאלה ובכל תמלול.</p>
       <textarea class="field" id="masterIn" rows="3" placeholder="למשל: אני לומד לפי שיטת הרמב״ם. הסבר בקצרה.">${esc(db.settings.master || "")}</textarea></div>
+    ${window.claude ? "" : `<details class="more-set"><summary>ייבוא טקסט מכל אתר</summary><div class="more-body">
+      <p class="hint" style="margin:0">סימנייה בדפדפן ששולחת את הטקסט של האתר שאתה נמצא בו ל-Limud, והוא נפתח כדף. אם סימנת קטע, נשלח רק הקטע.</p>
+      <ol class="hint" style="margin:0;padding-inline-start:20px;display:grid;gap:4px">
+        <li>העתק את הקוד שלמטה.</li>
+        <li>ב-Chrome: פתח אתר כלשהו, לחץ ⋮ ואז ☆ כדי לשמור סימנייה. לחץ ״עריכה״.</li>
+        <li>בשם כתוב <b>limud</b>. בכתובת מחק הכל והדבק את הקוד. שמור.</li>
+        <li>לשימוש: באתר עם הטקסט, כתוב <b>limud</b> בשורת הכתובת ובחר את הסימנייה (עם הכוכב).</li></ol>
+      <textarea class="field" id="bmCode" rows="3" readonly style="direction:ltr;font-size:12px">${esc(bookmarklet())}</textarea>
+      <button class="btn" data-act="copy-bm">העתק את הקוד</button></div></details>`}
     <details class="more-set" id="moreSet"${S.moreSet ? " open" : ""}><summary>הגדרות נוספות</summary><div class="more-body">
     <div><div class="sec-label">מודל (לתמלול ולשאלות)</div><div class="opt">${Object.keys(MODEL).map(m => `<button data-act="set-model" data-m="${m}" aria-pressed="${modelOf() === m}">${MODEL[m]}</button>`).join("")}</div>
       <p class="hint" style="margin-top:8px">${keyIssue() ? `<b style="color:var(--danger)">Claude לא מחובר: ${keyIssue()}</b>` : window.claude ? "בתצוגה הזו הבקשות עוברות דרך החשבון שלך ב-Claude, והבחירה לא חלה." : "Opus מדויק ביותר (מומלץ לתמלול). Sonnet זול בערך פי 2, Haiku בערך פי 40 אבל טועה הרבה בכתב רש״י."}</p></div>
@@ -1683,6 +1769,8 @@ function settingsSheet() {
 /* ---------- actions ---------- */
 const A = {
   "close-sheet": () => closeSheet(),
+  "add-text": () => textSheet(),
+  "copy-bm": async () => { const t = $("#bmCode"); try { await navigator.clipboard.writeText(t.value); toast("הועתק"); } catch { t.focus(); t.select(); toast("סמן והעתק ידנית"); } },
   "open-folder": el => go({ name: "folder", id: el.dataset.id }),
   "open-page": el => {
     if (S.view.name === "shots") { S.cam = null; S.stripOpen = true; }
@@ -1916,7 +2004,8 @@ document.addEventListener("click", e => {
   Object.values(db.pages).forEach(p => { if (p.status === "transcribing") { p.status = "error"; p.error = "התמלול נקטע."; p.phase = null; } });
   try { navigator.storage?.persist?.(); } catch {} // ask the browser not to evict the local data
   gcImages();
-  render(); try { history.replaceState({ v: S.view }, ""); } catch {}
+  render(); try { history.replaceState({ v: S.view }, "", window.__IMPORT ? "/" : undefined); } catch {}
+  if (window.__IMPORT) { const im = window.__IMPORT; window.__IMPORT = null; S.uploadTo = db.pages[db.lastPageId]?.folderId; textSheet(im.t ? im : { ...im, t: "" }); if (!im.t) toast("לא נמצא טקסט באתר. סמן קטע ונסה שוב, או הדבק."); }
   setTimeout(backfillThumbs, 1500);
   try { // anonymous visit count on the app's own server (a random id kept in this browser; no name, nothing else)
     let v = ""; try { v = localStorage.getItem("limud-v") || ""; if (!v) { v = uid() + uid(); localStorage.setItem("limud-v", v); } } catch {}

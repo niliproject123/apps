@@ -241,6 +241,12 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/api/ai" && req.method === "GET") return json(res, 200, { on: !!(clients.chat && clients.transcribe), maxImages: MAX_IMAGES, reason: clients.chat ? undefined : "no_key" });
     if (url.pathname === "/api/ai" && req.method === "POST") return await ai(req, res);
     if (url.pathname.startsWith("/api/")) return json(res, 404, { error: "not_found" });
+    if (url.pathname === "/import" && req.method === "POST") { // the "send to Limud" bookmark posts a page's text here; it goes straight back into the app, nothing is kept
+      const f = new URLSearchParams(await readBody(req)), cut = (k: string, n: number) => String(f.get(k) ?? "").slice(0, n);
+      const data = JSON.stringify({ t: cut("t", 3_000_000), n: cut("n", 300), u: cut("u", 2000) }).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
+      return res.end(SHELL_HEAD + `<script>window.__IMPORT=${data}</script>` + fs.readFileSync(PAGE, "utf8") + "</body></html>");
+    }
     if (req.method !== "GET" && req.method !== "HEAD") return json(res, 405, { error: "method" });
     const type = STATIC[url.pathname];
     if (type) {
