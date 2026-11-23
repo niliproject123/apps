@@ -74,6 +74,23 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .row .m{font-size:13px;color:var(--muted)}
 .row .m.desc{color:var(--ink);opacity:.8;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .row .chev{color:var(--muted)}
+.frow{display:flex;align-items:stretch;border-top:1px solid var(--line)}.frow:first-child{border-top:0}.frow .row{border-top:0;flex:1;min-width:0}
+.frow .fm{width:48px;flex:none;display:grid;place-items:center;color:var(--muted)}.frow .fm:active{background:var(--surface2)}
+.hbtn{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:6px 12px;white-space:nowrap}.hbtn .ic{width:18px;height:18px}
+/* all folders: the whole tree, with guide lines for nesting */
+.otree{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px}
+.otree .sub{margin-inline-start:20px;border-inline-start:2px solid var(--line);padding-inline-start:4px}
+.tr{display:flex;align-items:center;min-height:46px;border-radius:10px}
+.tr .tn{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:start;padding:8px 6px;border-radius:10px;font-size:16px;font-weight:600}
+.tr .tn span:first-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr .tn .c{font-size:12px;font-weight:400;color:var(--muted);flex:none}
+.tr.pg .tn{font-weight:400;font-size:15px;font-family:var(--f-text)}.tr.pg .tn .ic{color:var(--muted)}
+.tr .tn .ic{color:var(--accent);flex:none}
+.tr .tn:active,.tr .tb:active{background:var(--surface2)}
+.tr .tb{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:10px;color:var(--muted)}.tr .tb .ic{width:19px;height:19px}
+.tr.here{background:var(--accent-soft)}
+.dest{display:flex;align-items:center;gap:8px;width:100%;text-align:start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.dest .p{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}.dest .ch{color:var(--accent);font-size:14px;font-weight:600;flex:none}
 
 /* page grid */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
@@ -374,6 +391,7 @@ const ICONS = {
   up: '<path d="M12 20V5M5.5 11.5L12 5l6.5 6.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   text: '<path d="M5 6h14M5 10h14M5 14h14M9 18h10"/>',
+  tree: '<rect x="3" y="3.5" width="7" height="5" rx="1.5"/><rect x="14" y="10" width="7" height="5" rx="1.5"/><rect x="14" y="16.5" width="7" height="5" rx="1.5"/><path d="M6.5 8.5v10.5H14M6.5 12.5H14"/>',
   pages: '<rect x="8" y="3" width="12" height="15" rx="2"/><path d="M5 7v12a2 2 0 0 0 2 2h9"/>'
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -1301,18 +1319,23 @@ async function addTextPages(text, title, src, folderId) {
   }
   save(); return { first, n: parts.length, folder: parts.length > 1 ? fid : null };
 }
+const pathLabel = fid => path(fid).map(f => f.id === "root" ? "ראשי" : f.name).join(" › ");
 function textSheet(init = {}) {
-  const fid = S.uploadTo && db.folders[S.uploadTo] ? S.uploadTo : "root", raw = init.t || "", cl = raw ? cleanImport(raw) : null;
+  // shared pages go where the user last chose to save shared pages (asked, not guessed); "page from text" goes to the open folder
+  const pickTo = id => id && db.folders[id] ? id : null;
+  const fid = pickTo(init.to) || (init.imp ? pickTo(db.settings.importTo) : pickTo(S.uploadTo)) || "root", raw = init.t || "", cl = raw && init.body == null ? cleanImport(raw) : null;
   openSheet(`<h2>${init.t ? "ייבוא טקסט" : "דף מטקסט"}</h2><form id="txtForm" style="display:flex;flex-direction:column;gap:10px">
     ${init.u ? `<p class="hint" style="margin:0;overflow-wrap:anywhere">מ: ${esc(init.u)}</p>` : ""}
+    <span class="sec-label">יישמר בתיקייה</span><button type="button" class="dest" id="txDest">${ic("folder")}<span class="p">${esc(pathLabel(fid))}</span><span class="ch">שנה</span></button>
     <label class="sec-label" for="txName">כותרת</label><input class="field" id="txName" maxlength="80" autocomplete="off" value="${esc((init.n || "").trim().slice(0, 80))}" placeholder="למשל: בראשית א עם רש״י">
-    <div class="sec-row" style="margin:0"><label class="sec-label" for="txBody">טקסט</label><span>${!raw && navigator.clipboard?.readText ? '<button type="button" class="lnk" id="txPaste">הדבק</button> · ' : ""}<button type="button" class="lnk" id="txClean">${raw ? "הצג את המקור" : "נקה"}</button></span></div>
-    <textarea class="field" id="txBody" rows="9" placeholder="הדבק כאן את הטקסט">${esc(cl ? cl.md : "")}</textarea>
-    <p class="hint" style="margin:0" id="txInfo">${cl ? (cl.removed ? `הוסרו ${count(cl.removed, "שורה אחת", "שורות")} שנראו כמו תפריטים וכפתורים. ` : "") : ""}## כותרת, &gt; פירוש (במסגרת), **מודגש**. הטקסט יוצג כדף, בלי תמלול. יישמר ב״${esc(db.folders[fid].name)}״.</p>
+    <div class="sec-row" style="margin:0"><label class="sec-label" for="txBody">טקסט</label><span>${!raw && navigator.clipboard?.readText ? '<button type="button" class="lnk" id="txPaste">הדבק</button> · ' : ""}<button type="button" class="lnk" id="txClean">${raw ? (init.body != null && !init.wasClean ? "נקה" : "הצג את המקור") : "נקה"}</button></span></div>
+    <textarea class="field" id="txBody" rows="9" placeholder="הדבק כאן את הטקסט">${esc(init.body ?? (cl ? cl.md : ""))}</textarea>
+    <p class="hint" style="margin:0" id="txInfo">${cl ? (cl.removed ? `הוסרו ${count(cl.removed, "שורה אחת", "שורות")} שנראו כמו תפריטים וכפתורים. ` : "") : ""}## כותרת, &gt; פירוש (במסגרת), **מודגש**. הטקסט יוצג כדף, בלי תמלול.</p>
     <div class="row-end"><button type="submit" class="btn primary" style="flex:none" id="txGo">צור דף</button></div></form>`, () => {
     const pb = $("#txPaste"); if (pb) pb.onclick = async () => { try { $("#txBody").value = await navigator.clipboard.readText(); } catch { toast("לא הצלחתי לקרוא מהלוח. לחץ לחיצה ארוכה בתיבה והדבק."); } };
-    if (!raw) setTimeout(() => $("#txBody").focus(), 60);
-    let src = raw, clean = !!raw; // imported text arrives cleaned; the link flips to the original and back
+    if (!raw && init.body == null) setTimeout(() => $("#txBody").focus(), 60);
+    let src = raw, clean = init.body != null ? !!init.wasClean : !!raw; // imported text arrives cleaned; the link flips to the original and back
+    $("#txDest").onclick = () => { S.txState = { init: { ...init, to: fid }, body: $("#txBody").value, name: $("#txName").value, clean }; moveSheet("import", "import"); };
     $("#txClean").onclick = () => {
       const b = $("#txBody"), k = $("#txClean");
       if (!raw) { const r = cleanImport(b.value); b.value = r.md; toast(r.removed ? `הוסרו ${count(r.removed, "שורה אחת", "שורות")}` : "לא נמצא מה לנקות"); return; }
@@ -1323,8 +1346,9 @@ function textSheet(init = {}) {
       const b = $("#txGo"); b.disabled = true; b.textContent = "יוצר…";
       const r = await addTextPages(t, $("#txName").value, init.u, fid);
       closeSheet(); if (!r) return toast("אין טקסט");
+      if (init.imp) { db.settings.importTo = fid; save(); }
       if (r.folder) go({ name: "folder", id: r.folder }); else go({ name: "page", id: r.first.id, tab: "image" });
-      toast(r.n > 1 ? `נוצרו ${r.n} דפים` : "הדף נוצר");
+      toast(`${r.n > 1 ? `נוצרו ${r.n} דפים` : "הדף נוצר"} ב: ${pathLabel(fid)}`);
     };
   });
 }
@@ -1352,7 +1376,7 @@ function go(v, replace) {
   try { (replace || sameScreen(prev, S.view) ? history.replaceState : history.pushState).call(history, { v: S.view }, ""); } catch {}
 }
 addEventListener("popstate", e => {
-  if (!$("#sheetWrap").hidden) { closeSheet(); try { history.pushState({ v: S.view }, ""); } catch {} return; } // back closes an open sheet first
+  if (!$("#sheetWrap").hidden) { dismissSheet(); try { history.pushState({ v: S.view }, ""); } catch {} return; } // back closes an open sheet first
   const v = e.state?.v; if (!v) return;
   S.view = v; S.editing = null; render();
   try { history.replaceState({ v: S.view }, ""); } catch {}
@@ -1368,6 +1392,7 @@ function render() {
   if (v.name === "chat" && !db.chats[v.id]) return go({ name: "folder", id: "root" }, true);
   if (v.name === "folder") renderFolder(v.id);
   else if (v.name === "page") renderPage(v.id, v.tab || "image");
+  else if (v.name === "tree") renderTree();
   else if (v.name === "camera") { if (!S.cam) return go({ name: "folder", id: "root" }, true); renderCamera(); }
   else if (v.name === "shots") { if (!S.cam) return go({ name: "folder", id: "root" }, true); renderShots(); }
   else renderChat(v.id);
@@ -1386,13 +1411,28 @@ function pickTranscribe(ids) {
   ids.forEach(queueTranscribe); S.pick = null; save(); render();
   toast(ids.length === 1 ? "הדף בתמלול" : `${ids.length} דפים בתור לתמלול`);
 }
+/* every folder (and, on request, every page) in one indented tree: see what is where, move things in one tap */
+function renderTree() {
+  const showP = !!db.settings.treePages, here = S.treeHere;
+  const cnt = fid => { const a = kids(fid).length, b = pagesIn(fid).length; return [a ? count(a, "תיקייה", "תיקיות") : "", b ? count(b, "דף", "דפים") : ""].filter(Boolean).join(" · "); };
+  const node = fid => {
+    const f = db.folders[fid], r = fid === "root";
+    let h = `<div class="tr${fid === here ? " here" : ""}"><button class="tn" data-act="open-folder" data-id="${fid}">${ic("folder")}<span>${esc(r ? "ראשי" : f.name)}</span><span class="c">${cnt(fid)}</span></button>${r ? "" : `<button class="tb" data-act="move" data-kind="folder" data-id="${fid}" aria-label="העבר את ${esc(f.name)}">${ic("move")}</button><button class="tb" data-act="folder-menu" data-id="${fid}" aria-label="אפשרויות ל${esc(f.name)}">${ic("more")}</button>`}</div>`;
+    const inner = kids(fid).map(k => node(k.id)).join("") + (showP ? pagesIn(fid).map(p => `<div class="tr pg"><button class="tn" data-act="open-page" data-id="${p.id}">${ic("image")}<span>${esc(p.title)}</span></button><button class="tb" data-act="move" data-kind="page" data-id="${p.id}" aria-label="העבר את ${esc(p.title)}">${ic("move")}</button></div>`).join("") : "");
+    return h + (inner ? `<div class="sub">${inner}</div>` : "");
+  };
+  screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${here && db.folders[here] ? here : "root"}" aria-label="חזרה">${ic("back")}</button><h1>כל התיקיות</h1>
+    <button class="hbtn" data-act="tree-pages" aria-pressed="${showP}">${showP ? "הסתר דפים" : "הצג דפים"}</button></header>
+    <main class="scroll"><p style="margin:0;font-size:14px;color:var(--muted)">לחיצה על שם פותחת. ${ic("move")} מעביר לתיקייה אחרת (גם לתוך תיקייה אחרת).</p><div class="otree">${node("root")}</div></main>
+    <footer class="dock"><button class="btn" data-act="new-folder" data-id="root">${ic("folderPlus")}<span>תיקייה חדשה בראשי</span></button></footer>`;
+}
 function renderFolder(id) {
   const f = db.folders[id], subs = kids(id), pages = pagesIn(id), root = id === "root";
   S.uploadTo = id;
   let h = root
-    ? `<header class="bar"><h1 class="brand">Limud</h1><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`
+    ? `<header class="bar"><h1 class="brand">Limud</h1><button class="hbtn" data-act="tree">${ic("tree")}<span>כל התיקיות</span></button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`
     : `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${f.parentId}" aria-label="חזרה">${ic("back")}</button><h1>${esc(f.name)}</h1><button class="icon-btn" data-act="folder-menu" data-id="${id}" aria-label="אפשרויות לתיקייה">${ic("more")}</button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>
-       <nav class="crumbs" aria-label="מיקום">${path(id).map((x, i, a) => i === a.length - 1 ? `<span class="here">${esc(x.name)}</span>` : `<button data-act="open-folder" data-id="${x.id}">${esc(x.name)}</button><span>›</span>`).join("")}</nav>`;
+       <nav class="crumbs" aria-label="מיקום"><button data-act="tree" aria-label="כל התיקיות" style="display:flex;align-items:center">${ic("tree")}</button>${path(id).map((x, i, a) => i === a.length - 1 ? `<span class="here">${esc(x.name)}</span>` : `<button data-act="open-folder" data-id="${x.id}">${esc(x.name)}</button><span>›</span>`).join("")}</nav>`;
   h += `<main class="scroll">${tBar()}`;
   if (root) {
     const recent = Object.values(db.folders).filter(x => x.lastAt && db.pages[x.lastPageId]?.folderId === x.id).sort((a, b) => b.lastAt - a.lastAt).slice(0, 6);
@@ -1411,7 +1451,7 @@ function renderFolder(id) {
   if (subs.length) h += `<section><h2 class="sec-label">${root ? "הספרים שלי" : "תיקיות"}</h2><div class="list">${subs.map(s => {
     const n1 = kids(s.id).length, n2 = pagesIn(s.id).length;
     const meta = [n1 ? count(n1, "תיקייה אחת", "תיקיות") : "", n2 ? count(n2, "דף אחד", "דפים") : ""].filter(Boolean).join(" · ") || "ריקה";
-    return `<button class="row" data-act="open-folder" data-id="${s.id}"><span class="fi">${ic("folder")}</span><span class="tx"><div class="n">${esc(s.name)}</div>${s.notes ? `<div class="m desc">${esc(s.notes)}</div>` : ""}<div class="m">${meta}</div></span><span class="chev">${ic("chev")}</span></button>`;
+    return `<div class="frow"><button class="row" data-act="open-folder" data-id="${s.id}"><span class="fi">${ic("folder")}</span><span class="tx"><div class="n">${esc(s.name)}</div>${s.notes ? `<div class="m desc">${esc(s.notes)}</div>` : ""}<div class="m">${meta}</div></span></button><button class="fm" data-act="folder-menu" data-id="${s.id}" aria-label="אפשרויות לתיקייה ${esc(s.name)}">${ic("more")}</button></div>`;
   }).join("")}</div></section>`;
   const pk = S.pick?.folder === id ? S.pick.set : null;
   if (pages.length) h += `<section><div class="sec-row"><h2 class="sec-label">דפים</h2>${pk
@@ -1783,9 +1823,10 @@ function gallerySheet() {
 }
 
 /* ---------- sheets & toast ---------- */
-function openSheet(html, mount) { $("#sheetBody").innerHTML = html; $("#sheetWrap").hidden = false; mount && mount(); }
-function closeSheet() { $("#sheetWrap").hidden = true; $("#sheetBody").innerHTML = ""; }
-addEventListener("keydown", e => { if (e.key === "Escape" && !$("#sheetWrap").hidden) closeSheet(); });
+function openSheet(html, mount, onBack) { S.sheetBack = onBack || null; $("#sheetBody").innerHTML = html; $("#sheetWrap").hidden = false; mount && mount(); }
+function closeSheet() { S.sheetBack = null; $("#sheetWrap").hidden = true; $("#sheetBody").innerHTML = ""; }
+function dismissSheet() { const b = S.sheetBack; if (b) b(); else closeSheet(); } // the user backed out: a sub-sheet returns to its parent (e.g. the folder picker back to the shared text)
+addEventListener("keydown", e => { if (e.key === "Escape" && !$("#sheetWrap").hidden) dismissSheet(); });
 let toastT = null;
 function toast(msg, undo) {
   const t = $("#toast"); t.innerHTML = `<div><span>${esc(msg)}</span>${undo ? '<button id="undoBtn">בטל</button>' : ""}</div>`; t.hidden = false;
@@ -1799,14 +1840,15 @@ function nameSheet(title, value, btn, onOk) {
   });
 }
 function moveSheet(kind, id) {
-  const cur = kind === "folder" ? db.folders[id].parentId : kind === "shots" ? S.cam.folder : db.pages[id].folderId;
+  const cur = kind === "folder" ? db.folders[id].parentId : kind === "shots" ? S.cam.folder : kind === "import" ? S.txState?.init.to : db.pages[id].folderId;
   const rows = [];
   (function walk(fid, depth) {
     const f = db.folders[fid], bad = kind === "folder" && isUnder(fid, id);
-    rows.push(`<button data-act="move-to" data-kind="${kind}" data-id="${id}" data-to="${fid}" ${bad || fid === cur ? "disabled" : ""} style="padding-inline-start:${8 + depth * 22}px">${ic("folder")}<span>${esc(f.name)}</span>${fid === cur ? '<span class="cur">כאן עכשיו</span>' : ""}</button>`);
+    rows.push(`<button data-act="move-to" data-kind="${kind}" data-id="${id}" data-to="${fid}" ${bad || (fid === cur && kind !== "import") ? "disabled" : ""} style="padding-inline-start:${8 + depth * 22}px">${ic("folder")}<span>${esc(fid === "root" ? "ראשי" : f.name)}</span>${fid === cur ? '<span class="cur">כאן עכשיו</span>' : ""}</button>`);
     if (!(kind === "folder" && fid === id)) kids(fid).forEach(k => walk(k.id, depth + 1));
   })("root", 0);
-  openSheet(`<h2>${kind === "shots" ? "לאיזו תיקייה לשמור את הדפים?" : "להעביר לאן?"}</h2><div class="tree">${rows.join("")}</div>`);
+  const what = kind === "folder" ? `את התיקייה ״${esc(db.folders[id].name)}״` : kind === "page" ? `את ״${esc(db.pages[id].title)}״` : "";
+  openSheet(`<h2>${kind === "shots" || kind === "import" ? "לאיזו תיקייה לשמור?" : `להעביר ${what} לאן?`}</h2>${kind === "folder" ? '<p class="hint">בחר תיקייה, והתיקייה תיכנס לתוכה עם כל מה שבה.</p>' : ""}<div class="tree">${rows.join("")}</div>`, null, kind === "import" ? () => { const st = S.txState; if (st) textSheet({ ...st.init, n: st.name, body: st.body, wasClean: st.clean }); } : null);
 }
 function askSheet(pageId, att) {
   S.pendingAsk = { pageId, att };
@@ -1855,7 +1897,7 @@ function settingsSheet() {
 
 /* ---------- actions ---------- */
 const A = {
-  "close-sheet": () => closeSheet(),
+  "close-sheet": () => dismissSheet(),
   "add-text": () => textSheet(),
   "copy-bm": async () => { const t = $("#bmCode"); try { await navigator.clipboard.writeText(t.value); toast("הועתק"); } catch { t.focus(); t.select(); toast("סמן והעתק ידנית"); } },
   "open-folder": el => go({ name: "folder", id: el.dataset.id }),
@@ -1988,8 +2030,11 @@ const A = {
     });
   },
   move: el => moveSheet(el.dataset.kind, el.dataset.id),
+  tree: () => { S.treeHere = S.view.name === "folder" ? S.view.id : S.view.name === "page" ? db.pages[S.view.id]?.folderId : null; go({ name: "tree" }); },
+  "tree-pages": () => { db.settings.treePages = !db.settings.treePages; save(); render(); },
   "move-to": el => {
     const { kind, id, to } = el.dataset;
+    if (kind === "import") { const st = S.txState; S.txState = null; if (!st) return closeSheet(); return textSheet({ ...st.init, to, n: st.name, body: st.body, wasClean: st.clean }); }
     if (kind === "shots") { // change where the photos go; pages already taken move along
       const c = S.cam; if (!c) return closeSheet();
       c.folder = to; c.kind = guessKind(to);
@@ -2093,12 +2138,12 @@ document.addEventListener("click", e => {
   gcImages();
   render(); try { history.replaceState({ v: S.view }, "", window.__IMPORT ? "/" : undefined); } catch {}
   if (window.__IMPORT) { // from the bookmark, or from Android's share menu (select text → Share → Limud)
-    const im = window.__IMPORT; window.__IMPORT = null; S.uploadTo = db.pages[db.lastPageId]?.folderId;
+    const im = window.__IMPORT; window.__IMPORT = null;
     let t = (im.t || "").trim(), u = (im.u || "").trim();
     const last = t.split("\n").pop().trim(); // Chrome adds a link to the highlight at the end of shared text
     if (/^https?:\/\/\S+$/.test(last)) { t = t.slice(0, t.length - last.length).trim(); u ||= last.replace(/#:~:text=.*$/, ""); }
     if (!u && /^https?:\/\/\S+$/.test(t)) { u = t; t = ""; }
-    textSheet({ n: im.n, u, t });
+    textSheet({ n: im.n, u, t, imp: true });
     if (!t) toast("הגיע רק קישור, בלי טקסט. סמן את הטקסט באתר ושתף אותו.");
   }
   setTimeout(backfillThumbs, 1500);
