@@ -2005,7 +2005,15 @@ document.addEventListener("click", e => {
   try { navigator.storage?.persist?.(); } catch {} // ask the browser not to evict the local data
   gcImages();
   render(); try { history.replaceState({ v: S.view }, "", window.__IMPORT ? "/" : undefined); } catch {}
-  if (window.__IMPORT) { const im = window.__IMPORT; window.__IMPORT = null; S.uploadTo = db.pages[db.lastPageId]?.folderId; textSheet(im.t ? im : { ...im, t: "" }); if (!im.t) toast("לא נמצא טקסט באתר. סמן קטע ונסה שוב, או הדבק."); }
+  if (window.__IMPORT) { // from the bookmark, or from Android's share menu (select text → Share → Limud)
+    const im = window.__IMPORT; window.__IMPORT = null; S.uploadTo = db.pages[db.lastPageId]?.folderId;
+    let t = (im.t || "").trim(), u = (im.u || "").trim();
+    const last = t.split("\n").pop().trim(); // Chrome adds a link to the highlight at the end of shared text
+    if (/^https?:\/\/\S+$/.test(last)) { t = t.slice(0, t.length - last.length).trim(); u ||= last.replace(/#:~:text=.*$/, ""); }
+    if (!u && /^https?:\/\/\S+$/.test(t)) { u = t; t = ""; }
+    textSheet({ n: im.n, u, t });
+    if (!t) toast("הגיע רק קישור, בלי טקסט. סמן את הטקסט באתר ושתף אותו.");
+  }
   setTimeout(backfillThumbs, 1500);
   try { // anonymous visit count on the app's own server (a random id kept in this browser; no name, nothing else)
     let v = ""; try { v = localStorage.getItem("limud-v") || ""; if (!v) { v = uid() + uid(); localStorage.setItem("limud-v", v); } } catch {}
