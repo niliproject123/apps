@@ -391,6 +391,7 @@ const ICONS = {
   up: '<path d="M12 20V5M5.5 11.5L12 5l6.5 6.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   text: '<path d="M5 6h14M5 10h14M5 14h14M9 18h10"/>',
+  home: '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z"/>',
   tree: '<rect x="3" y="3.5" width="7" height="5" rx="1.5"/><rect x="14" y="10" width="7" height="5" rx="1.5"/><rect x="14" y="16.5" width="7" height="5" rx="1.5"/><path d="M6.5 8.5v10.5H14M6.5 12.5H14"/>',
   pages: '<rect x="8" y="3" width="12" height="15" rx="2"/><path d="M5 7v12a2 2 0 0 0 2 2h9"/>'
 };
@@ -1242,22 +1243,34 @@ function cleanImport(raw) {
 const TP = { W: 1240, H: 1754, pad: 96 };
 const TS = { // how each kind of block is drawn
   h: { fs: 40, lh: 64, bold: true, color: "#1C4D9E", before: 22, after: 8 },
-  v: { fs: 38, lh: 68, color: "#1B1B1B", before: 0, after: 20 },
-  c: { fs: 32, lh: 54, color: "#262320", before: 4, after: 30, box: 22 },
-  p: { fs: 34, lh: 58, color: "#1B1B1B", before: 0, after: 22 },
+  v: { fs: 36, lh: 64, color: "#1B1B1B", before: 0, after: 20 },
+  c: { fs: 32, lh: 56, color: "#262320", before: 4, after: 30, box: 22 },
+  p: { fs: 36, lh: 64, color: "#1B1B1B", before: 0, after: 20 },
 };
 const tFont = (st, bold) => `${bold || st.bold ? 700 : 400} ${st.fs}px "Frank Ruhl Libre", "David", serif`;
+/* verse numbers (א, יח, קיט, 12, (ג)): split off when glued to the verse, and drawn apart so they don't read as a word */
+const VN = /^(?:\(?(?:(?:\u05E7?(?:\u05D8\u05D5|\u05D8\u05D6|[יכלמנסעפצ]?[א-ט]?))|\d{1,3})\)?|\d{1,3}\.)$/, NIK = /[\u0591-\u05C7]/, VN_NOT = new Set(["לא", "מה", "כה", "לו", "עז", "גד", "כד", "יה"]);
+const VN_GLUE = new RegExp("(^|[׃:]\\s+)(" + "(?:\\u05E7?(?:\\u05D8\\u05D5|\\u05D8\\u05D6|[יכלמנסעפצ]?[א-ט]?))" + ")(?=[\\u05D0-\\u05EA][\\u0591-\\u05C7])", "g");
+function markVerseNums(body, toks) {
+  const voc = NIK.test(body);
+  toks.forEach((t, i) => {
+    if (t.b || !VN.test(t.w) || NIK.test(t.w)) return;
+    const prev = toks[i - 1]?.w || "";
+    if (i === 0 ? (voc || !VN_NOT.has(t.w)) : voc && /[׃:]$/.test(prev)) t.n = true;
+  });
+}
 async function textPages(text) {
   try { await Promise.all([document.fonts.load('400 36px "Frank Ruhl Libre"', "אב"), document.fonts.load('700 36px "Frank Ruhl Libre"', "אב")]); } catch {}
   const blocks = text.replace(/\r/g, "").split("\n").map(l => l.trim()).filter(Boolean).map(l => {
     const type = l.startsWith("## ") ? "h" : l.startsWith("> ") ? "c" : TAAM.test(l) ? "v" : "p";
-    const body = type === "h" || type === "c" ? l.slice(type === "h" ? 3 : 2) : l, toks = [];
+    const body = (type === "h" || type === "c" ? l.slice(type === "h" ? 3 : 2) : l).replace(VN_GLUE, (m, a, n) => n ? a + n + " " : m), toks = [];
     body.split(/(\*\*[^*]+\*\*)/).forEach(seg => { const b = /^\*\*.+\*\*$/.test(seg), s = b ? seg.slice(2, -2) : seg; s.split(/\s+/).filter(Boolean).forEach(w => toks.push({ w, b })); });
+    if (type !== "h") markVerseNums(body, toks);
     return { type, toks };
   }).filter(b => b.toks.length);
   if (!blocks.length) return [];
   const c = document.createElement("canvas"); c.width = TP.W; c.height = TP.H;
-  const g = c.getContext("2d"), bottom = TP.H - TP.pad, wOf = (st, t) => { g.font = tFont(st, t.b); return g.measureText(t.w).width; };
+  const g = c.getContext("2d"), bottom = TP.H - TP.pad, wOf = (st, t) => { g.font = tFont(st, t.b || t.n); return g.measureText(t.w).width + (t.n ? st.fs * 0.35 : 0); };
   const pages = []; let pg, y;
   const newPage = () => { pg = { lines: [] }; pages.push(pg); y = TP.pad; };
   newPage();
@@ -1288,7 +1301,7 @@ async function textPages(text) {
     g.direction = "rtl"; g.textAlign = "right"; g.textBaseline = "top";
     for (const l of p.lines) {
       let x = TP.W - TP.pad - (l.st.box || 0); g.font = tFont(l.st); const sp = g.measureText(" ").width;
-      for (const t of l.toks) { g.font = tFont(l.st, t.b); g.fillStyle = l.st.color; g.fillText(t.w, x, l.y + 4); x -= t.wd + sp; }
+      for (const t of l.toks) { g.font = tFont(l.st, t.b || t.n); g.fillStyle = t.n ? "#9A7B3A" : l.st.color; g.fillText(t.w, x, l.y + 4); x -= t.wd + sp; }
     }
     if (pages.length > 1) { g.fillStyle = "#8A8579"; g.font = '24px "Frank Ruhl Libre", serif'; g.direction = "ltr"; g.textAlign = "center"; g.fillText(`${i + 1} / ${pages.length}`, TP.W / 2, TP.H - TP.pad / 2 - 12); }
     // the transcript of this page: its part of each block, in the same markup
@@ -1421,7 +1434,7 @@ function renderTree() {
     const inner = kids(fid).map(k => node(k.id)).join("") + (showP ? pagesIn(fid).map(p => `<div class="tr pg"><button class="tn" data-act="open-page" data-id="${p.id}">${ic("image")}<span>${esc(p.title)}</span></button><button class="tb" data-act="move" data-kind="page" data-id="${p.id}" aria-label="העבר את ${esc(p.title)}">${ic("move")}</button></div>`).join("") : "");
     return h + (inner ? `<div class="sub">${inner}</div>` : "");
   };
-  screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${here && db.folders[here] ? here : "root"}" aria-label="חזרה">${ic("back")}</button><h1>כל התיקיות</h1>
+  screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${here && db.folders[here] ? here : "root"}" aria-label="חזרה">${ic("back")}</button><h1>כל התיקיות</h1><button class="icon-btn" data-act="open-folder" data-id="root" aria-label="דף הבית">${ic("home")}</button>
     <button class="hbtn" data-act="tree-pages" aria-pressed="${showP}">${showP ? "הסתר דפים" : "הצג דפים"}</button></header>
     <main class="scroll"><p style="margin:0;font-size:14px;color:var(--muted)">לחיצה על שם פותחת. ${ic("move")} מעביר לתיקייה אחרת (גם לתוך תיקייה אחרת).</p><div class="otree">${node("root")}</div></main>
     <footer class="dock"><button class="btn" data-act="new-folder" data-id="root">${ic("folderPlus")}<span>תיקייה חדשה בראשי</span></button></footer>`;
@@ -1431,7 +1444,7 @@ function renderFolder(id) {
   S.uploadTo = id;
   let h = root
     ? `<header class="bar"><h1 class="brand">Limud</h1><button class="hbtn" data-act="tree">${ic("tree")}<span>כל התיקיות</span></button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`
-    : `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${f.parentId}" aria-label="חזרה">${ic("back")}</button><h1>${esc(f.name)}</h1><button class="icon-btn" data-act="folder-menu" data-id="${id}" aria-label="אפשרויות לתיקייה">${ic("more")}</button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>
+    : `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${f.parentId}" aria-label="חזרה">${ic("back")}</button><h1>${esc(f.name)}</h1><button class="icon-btn" data-act="open-folder" data-id="root" aria-label="דף הבית">${ic("home")}</button><button class="icon-btn" data-act="folder-menu" data-id="${id}" aria-label="אפשרויות לתיקייה">${ic("more")}</button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>
        <nav class="crumbs" aria-label="מיקום"><button data-act="tree" aria-label="כל התיקיות" style="display:flex;align-items:center">${ic("tree")}</button>${path(id).map((x, i, a) => i === a.length - 1 ? `<span class="here">${esc(x.name)}</span>` : `<button data-act="open-folder" data-id="${x.id}">${esc(x.name)}</button><span>›</span>`).join("")}</nav>`;
   h += `<main class="scroll">${tBar()}`;
   if (root) {
@@ -1513,7 +1526,7 @@ function renderPage(id, tab) {
   db.lastPageId = id; S.uploadTo = p.folderId; save();
   const nChats = chatsOf(id).length, ps = pagesIn(p.folderId), idx = ps.indexOf(p);
   const strip = !S.stripOpen ? "" : `<nav class="strip" aria-label="הדפים בתיקייה">${ps.map((q, i) => `<button class="sth${q.id === id ? " on" : ""}" data-act="open-page" data-keep-tab="1" data-id="${q.id}" aria-label="${esc(q.title)}"><img ${pic(q)} alt="" loading="lazy"><span>${i + 1}</span></button>`).join("")}<button class="sth add" data-act="camera" aria-label="צלם עוד דפים לתיקייה">${ic("camera")}</button></nav>`;
-  let h = `<div class="ovl-top"><header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${p.folderId}" aria-label="חזרה לתיקייה">${ic("back")}</button><span style="flex:1"></span><button class="icon-btn" data-act="page-menu" data-id="${id}" aria-label="אפשרויות לדף">${ic("more")}</button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`;
+  let h = `<div class="ovl-top"><header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${p.folderId}" aria-label="חזרה לתיקייה">${ic("back")}</button><span style="flex:1"></span><button class="icon-btn" data-act="open-folder" data-id="root" aria-label="דף הבית">${ic("home")}</button><button class="icon-btn" data-act="page-menu" data-id="${id}" aria-label="אפשרויות לדף">${ic("more")}</button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`;
   if (S.attach) h += `<div class="banner"><span>סמן קטע בדף כדי להוסיף אותו לשיחה</span><button data-act="cancel-attach">ביטול</button></div>`;
   const counter = `<button class="mark-btn" data-act="toggle-strip" aria-pressed="${!!S.stripOpen}" aria-label="הצג את כל הדפים">${ic("pages")}<span dir="ltr">${idx + 1}/${ps.length}</span></button>`;
   const bnav = ps.length > 1 ? `<div class="bnav"><button class="round" data-act="page-step" data-d="-1" aria-label="הדף הקודם"${idx ? "" : " disabled"}>${ic("back")}</button><button class="round" data-act="page-step" data-d="1" aria-label="הדף הבא"${idx < ps.length - 1 ? "" : " disabled"}>${ic("chev")}</button></div>` : "";
@@ -1736,7 +1749,7 @@ function bubble(chatId, m, i) {
 function renderChat(id) {
   const c = db.chats[id], msgs = db.messages[id] || [], d = S.drafts[id] || {};
   const prov = window.claude ? "Claude" : MODEL[modelOf()];
-  screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="back-to-page" data-id="${c.pageId}" aria-label="חזרה לדף">${ic("back")}</button><h1>${esc(c.title)}</h1><span class="model-chip">${prov}</span><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>
+  screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="back-to-page" data-id="${c.pageId}" aria-label="חזרה לדף">${ic("back")}</button><h1>${esc(c.title)}</h1><span class="model-chip">${prov}</span><button class="icon-btn" data-act="open-folder" data-id="root" aria-label="דף הבית">${ic("home")}</button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>
     <main class="scroll msgs" id="msgs">${msgs.map((m, i) => bubble(id, m, i)).join("")}</main>
     <form class="composer" id="composer">
       ${d.crop ? `<div class="att"><img src="${d.crop}" alt="קטע מצורף"><span style="flex:1">קטע מהדף מצורף</span><button type="button" class="icon-btn" data-act="drop-att" data-id="${id}" aria-label="הסר קטע">${ic("x")}</button></div>` : ""}
