@@ -1191,14 +1191,15 @@ function cleanImport(raw) {
     if ((x.t.match(/\s[|·•›»]\s?|\s>\s/g) || []).length >= 2) return "junk";                          // menu with separators, breadcrumb
     if (x.cells.length >= 3 && x.cells.every(c => c.split(" ").length <= 2)) return "junk";             // tab row
     if (x.n >= 5 && x.avg <= 2.3) return "junk";                                                       // run of numbers / letters: page or chapter picker
-    if (x.n >= 5 && x.n <= 14 && !SENT.test(x.t) && !/["'״׳()\-–]/.test(x.t) && !NIK.test(x.t)) return "junk"; // bare words: a menu that lost its separators
-    if ((x.bare.length >= 60 && SENT.test(x.t)) || (NIK.test(x.t) && x.bare.length >= 12) || (x.n >= 3 && /[.:׃]$/.test(x.t) && x.bare.length >= 20)) return "good";
+    if (x.n >= 5 && x.n <= 9 && !SENT.test(x.t) && !/["'״׳()\-–]/.test(x.t) && !NIK.test(x.t)) return "junk"; // bare words: a menu that lost its separators
+    if (x.n >= 12 || (x.bare.length >= 60 && SENT.test(x.t)) || (NIK.test(x.t) && x.bare.length >= 12) || (x.n >= 3 && /[.:׃]$/.test(x.t) && x.bare.length >= 20)) return "good";
     return "neutral";
   };
   L.forEach(x => { x.k = kind(x); });
   // clusters of non-junk lines
   const cl = []; let cur = null;
   L.forEach(x => { if (x.k === "junk") { cur = null; return; } if (!cur) cl.push(cur = { lines: [], mass: 0 }); cur.lines.push(x); if (x.k === "good") cur.mass += x.bare.length; });
+  if (!cl.some(c => c.mass)) cl.forEach(c => { c.mass = c.lines.reduce((m, x) => m + x.bare.length, 0); c.lines.forEach(x => { x.k = "good"; }); }); // nothing looked like content: keep every non-junk line
   const top = Math.max(0, ...cl.map(c => c.mass));
   const kept = [];
   cl.filter(c => top && c.mass >= top * 0.2).forEach(c => {
