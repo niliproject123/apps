@@ -407,6 +407,7 @@ function idb() {
   return idbP;
 }
 async function kvGet(k) { try { const d = await idb(); return await new Promise((res, rej) => { const q = d.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch { return undefined; } }
+async function kvDel(k) { try { const d = await idb(); await new Promise((res, rej) => { const t = d.transaction("kv", "readwrite"); t.objectStore("kv").delete(k); t.oncomplete = res; t.onerror = () => rej(t.error); }); } catch {} }
 async function kvSet(k, v) { try { const d = await idb(); await new Promise((res, rej) => { const t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); } catch {} }
 let saveT = null;
 function save() { clearTimeout(saveT); saveT = setTimeout(() => kvSet("state", JSON.stringify(db)), 300); }
@@ -1259,7 +1260,8 @@ function markVerseNums(body, toks) {
     if (i === 0 ? (voc || !VN_NOT.has(t.w)) : voc && /[׃:]$/.test(prev)) t.n = true;
   });
 }
-async function textPages(text) {
+const TEXT_RV = 2; // bump when the look of text pages changes: every page made from text is redrawn from its text on the next launch
+async function textPages(text, one) { // one = {num}: redraw a single existing page (no page breaks; the page grows if the text no longer fits)
   try { await Promise.all([document.fonts.load('400 36px "Frank Ruhl Libre"', "אב"), document.fonts.load('700 36px "Frank Ruhl Libre"', "אב")]); } catch {}
   const blocks = text.replace(/\r/g, "").split("\n").map(l => l.trim()).filter(Boolean).map(l => {
     const type = l.startsWith("## ") ? "h" : l.startsWith("> ") ? "c" : TAAM.test(l) ? "v" : "p";
@@ -1270,7 +1272,7 @@ async function textPages(text) {
   }).filter(b => b.toks.length);
   if (!blocks.length) return [];
   const c = document.createElement("canvas"); c.width = TP.W; c.height = TP.H;
-  const g = c.getContext("2d"), bottom = TP.H - TP.pad, wOf = (st, t) => { g.font = tFont(st, t.b || t.n); return g.measureText(t.w).width + (t.n ? st.fs * 0.35 : 0); };
+  const g = c.getContext("2d"), bottom = one ? Infinity : TP.H - TP.pad, wOf = (st, t) => { g.font = tFont(st, t.b || t.n); return g.measureText(t.w).width + (t.n ? st.fs * 0.35 : 0); };
   const pages = []; let pg, y;
   const newPage = () => { pg = { lines: [] }; pages.push(pg); y = TP.pad; };
   newPage();
@@ -1289,9 +1291,10 @@ async function textPages(text) {
     y += st.after;
   });
   if (pages.length > 200) { pages.length = 200; toast("הטקסט ארוך מאוד: נוצרים רק 200 הדפים הראשונים"); }
+  if (one) { c.height = Math.max(TP.H, Math.ceil(y + TP.pad + (one.num ? 40 : 0))); }
   const out = [];
   for (const [i, p] of pages.entries()) {
-    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#FBF8F1"; g.fillRect(0, 0, TP.W, TP.H);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#FBF8F1"; g.fillRect(0, 0, TP.W, c.height);
     // commentary boxes first, one per run of lines from the same block on this page
     p.lines.forEach((l, k) => {
       if (l.type !== "c" || (k && p.lines[k - 1].bi === l.bi)) return;
@@ -1303,7 +1306,8 @@ async function textPages(text) {
       let x = TP.W - TP.pad - (l.st.box || 0); g.font = tFont(l.st); const sp = g.measureText(" ").width;
       for (const t of l.toks) { g.font = tFont(l.st, t.b || t.n); g.fillStyle = t.n ? "#9A7B3A" : l.st.color; g.fillText(t.w, x, l.y + 4); x -= t.wd + sp; }
     }
-    if (pages.length > 1) { g.fillStyle = "#8A8579"; g.font = '24px "Frank Ruhl Libre", serif'; g.direction = "ltr"; g.textAlign = "center"; g.fillText(`${i + 1} / ${pages.length}`, TP.W / 2, TP.H - TP.pad / 2 - 12); }
+    const num = one ? one.num : pages.length > 1 ? `${i + 1} / ${pages.length}` : "";
+    if (num) { g.fillStyle = "#8A8579"; g.font = '24px "Frank Ruhl Libre", serif'; g.direction = "ltr"; g.textAlign = "center"; g.fillText(num, TP.W / 2, c.height - TP.pad / 2 - 12); }
     // the transcript of this page: its part of each block, in the same markup
     const md = [];
     p.lines.forEach((l, k) => {
@@ -1312,9 +1316,25 @@ async function textPages(text) {
       else md.push((l.type === "h" ? "## " : l.type === "c" ? "> " : "") + words);
     });
     const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
-    out.push({ blob, transcript: md.join("\n\n").replace(/\*\* \*\*/g, " ") });
+    out.push({ blob, h: c.height, transcript: md.join("\n\n").replace(/\*\* \*\*/g, " ") });
   }
   return out;
+}
+/* the text is the source of a text page; its picture is redrawn whenever the look changes (TEXT_RV) */
+async function refreshTextPages() {
+  const todo = Object.values(db.pages).filter(p => p.fromText && p.rv !== TEXT_RV && p.transcript && !p.imageKey.startsWith("gen:"));
+  for (const p of todo) {
+    try {
+      let num = p.num;
+      if (num == null) { const m = / · (\d+)$/.exec(p.title), n = pagesIn(p.folderId).filter(x => x.fromText && x.src === p.src).length; num = m && n > 1 ? `${m[1]} / ${n}` : ""; }
+      const [pt] = await textPages(p.transcript, { num }); if (!pt) continue;
+      await kvSet(p.imageKey, pt.blob); if (urls[p.imageKey]) URL.revokeObjectURL(urls[p.imageKey]); urls[p.imageKey] = URL.createObjectURL(pt.blob);
+      const oldThumb = p.thumbKey; p.thumbKey = await makeThumb(pt.blob).catch(() => oldThumb);
+      if (oldThumb && oldThumb !== p.thumbKey) { kvDel(oldThumb); if (urls[oldThumb]) { URL.revokeObjectURL(urls[oldThumb]); delete urls[oldThumb]; } }
+      Object.assign(p, { h: pt.h, transcript: pt.transcript, num, rv: TEXT_RV });
+    } catch (e) { console.warn("text page redraw:", e); }
+  }
+  if (todo.length) { save(); if (!S.sheetBack && $("#sheetWrap").hidden) render(); }
 }
 async function addTextPages(text, title, src, folderId) {
   const parts = await textPages(text); if (!parts.length) return null;
@@ -1327,7 +1347,7 @@ async function addTextPages(text, title, src, folderId) {
   for (const [i, pt] of parts.entries()) {
     const key = "img-" + uid(); await kvSet(key, pt.blob); urls[key] = URL.createObjectURL(pt.blob);
     const thumbKey = await makeThumb(pt.blob).catch(() => undefined), sib = pagesIn(fid);
-    const p = { id: "p" + uid(), folderId: fid, kind: "upload", title: parts.length > 1 ? `${title} · ${i + 1}` : uniqueTitle(title, fid), notes: src ? `מקור: ${src}` : "", imageKey: key, thumbKey, w: TP.W, h: TP.H, status: "ready", transcript: pt.transcript, src: src || null, fromText: true, createdAt: Date.now(), pos: sib.length + 1 };
+    const p = { id: "p" + uid(), folderId: fid, kind: "upload", title: parts.length > 1 ? `${title} · ${i + 1}` : uniqueTitle(title, fid), notes: src ? `מקור: ${src}` : "", imageKey: key, thumbKey, w: TP.W, h: pt.h, status: "ready", transcript: pt.transcript, src: src || null, fromText: true, rv: TEXT_RV, num: parts.length > 1 ? `${i + 1} / ${parts.length}` : "", createdAt: Date.now(), pos: sib.length + 1 };
     db.pages[p.id] = p; first ||= p;
   }
   save(); return { first, n: parts.length, folder: parts.length > 1 ? fid : null };
@@ -2150,6 +2170,7 @@ document.addEventListener("click", e => {
   try { navigator.storage?.persist?.(); } catch {} // ask the browser not to evict the local data
   gcImages();
   render(); try { history.replaceState({ v: S.view }, "", window.__IMPORT ? "/" : undefined); } catch {}
+  refreshTextPages();
   if (window.__IMPORT) { // from the bookmark, or from Android's share menu (select text → Share → Limud)
     const im = window.__IMPORT; window.__IMPORT = null;
     let t = (im.t || "").trim(), u = (im.u || "").trim();
