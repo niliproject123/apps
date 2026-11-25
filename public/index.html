@@ -293,7 +293,10 @@ textarea.edit{font-family:var(--f-text);font-size:18px;line-height:1.7;min-heigh
 .anscard .ah .go{color:var(--accent);font-weight:700;font-size:14px;padding:0 8px;min-height:40px;white-space:nowrap}
 .anscard .ab{overflow-y:auto;padding:12px 16px 16px;overscroll-behavior:contain}
 .anscard .msg.ai{border:0;padding:0;background:none;max-width:100%}
-.anscard.min .ab{display:none}
+.anscard.min .ab,.anscard.min .acomp{display:none}
+.anscard .ab .msg{margin-bottom:10px}.anscard .ab .msg.user{max-width:88%}
+.acomp{flex:none;display:flex;gap:6px;align-items:flex-end;padding:8px 10px;border-top:1px solid var(--line)}
+.acomp textarea{flex:1;min-height:42px;max-height:110px;padding:9px 12px;font-size:16px;resize:none}
 .has-ans .tools,.has-ans #askbar{display:none!important}
 .vwrap{position:relative;flex:1;min-height:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .strip{flex:none;display:flex;gap:8px;overflow-x:auto;padding:8px max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));background:var(--surface);border-top:1px solid var(--line);scrollbar-width:none}
@@ -704,7 +707,7 @@ async function serverAI() {
 const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
 /* same contract as sample(): resolves {text, truncated}, rejects {code, text?}; the server streams NDJSON lines */
 async function callServer(input, { images = [], onText, signal, kind = "chat" } = {}) {
-  const messages = typeof input === "string" ? [{ role: "user", content: input }] : input;
+  const messages = await Promise.all((typeof input === "string" ? [{ role: "user", content: input }] : input).map(async t => t.imgs ? { role: t.role, content: t.content, images: await Promise.all(t.imgs.map(b64)) } : t));
   const body = JSON.stringify({ kind, model: modelOf(), messages, images: await Promise.all([...images].map(b64)) });
   let r, text = "";
   try { r = await fetch("/api/ai", { method: "POST", headers: { "content-type": "application/json" }, body, signal }); }
@@ -914,16 +917,18 @@ async function answer(chatId) {
   const needImg = !!lastUser.crop;
   try {
     if (!s) throw noAI();
-    if (needImg && !lim?.images) throw { code: "images_unavailable" };
+    if ((needImg || msgs.some(m => m.crop)) && !lim?.images) throw { code: "images_unavailable" };
     {
-      const turns = [{ role: "user", content: contextFor(page) }];
+      // the API keeps no memory: every call resends the whole chat. On our server each earlier crop goes again with its own question.
+      const all = !!s.server, turns = [{ role: "user", content: contextFor(page) }];
       msgs.slice(0, -1).forEach((m, i, arr) => {
-        if (m.role === "user") turns.push({ role: "user", content: userTurn(m, i === arr.length - 1) });
+        const last = i === arr.length - 1;
+        if (m.role === "user") turns.push({ role: "user", content: userTurn(m, all || last), ...(all && m.crop ? { imgs: [dataURLtoBlob(m.crop)] } : {}) });
         else if (m.content) turns.push({ role: "assistant", content: m.content });
       });
       const opts = { cache: false, signal: ctl.signal, onText: ({ text }) => onText(text) };
-      if (needImg) opts.images = [dataURLtoBlob(lastUser.crop)];
-      const entry = { at: Date.now(), kind: "שאלה", via: s.server ? "server · " + MODEL[modelOf()] : "claude.ai", page: page.title, images: needImg ? 1 : 0, messages: turns.map(t => ({ role: t.role, content: clipLog(t.content) })) };
+      if (needImg && !all) opts.images = [dataURLtoBlob(lastUser.crop)];
+      const entry = { at: Date.now(), kind: "שאלה", via: s.server ? "server · " + MODEL[modelOf()] : "claude.ai", page: page.title, images: turns.filter(t => t.imgs).length + (opts.images?.length || 0), messages: turns.map(t => ({ role: t.role, content: clipLog(t.content) })) };
       try { const { text } = await s(turns, opts); a.content = text; logAI({ ...entry, answer: clipLog(text) }); }
       catch (e) {
         logAI({ ...entry, error: e?.code || "failed", answer: clipLog(e?.text) });
@@ -1594,6 +1599,7 @@ function renderPage(id, tab) {
   }
   if (S.slide) { screen.querySelector(".pane")?.classList.add(S.slide > 0 ? "in-next" : "in-prev"); S.slide = 0; }
   if (tab === "image") mountViewer(p);
+  mountAns();
   screen.querySelector(".sth.on")?.scrollIntoView({ inline: "center", block: "nearest" });
   if (tab === "text") $("#selbar").addEventListener("mousedown", e => e.preventDefault());
 }
@@ -1789,19 +1795,36 @@ function renderChat(id) {
   list.scrollTop = list.scrollHeight;
 }
 function refreshChat(id) { if (S.view.name === "chat" && S.view.id === id) renderChat(id); paintAns(id); }
-function ansBody() {
-  const id = S.ans.chatId, ms = db.messages[id] || [], i = ms.length - 1, m = ms[i];
-  return m?.role === "assistant" ? bubble(id, m, i) : '<div class="msg ai"><div class="thinking"><i></i><i></i><i></i><span>חושב…</span></div></div>';
+function ansBody() { // the whole exchange after the first question (that one is the marked spot on the page)
+  const id = S.ans.chatId, ms = db.messages[id] || [], m = ms[ms.length - 1];
+  return ms.map((x, i) => i ? bubble(id, x, i) : "").join("") + (m?.role === "assistant" ? "" : '<div class="msg ai"><div class="thinking"><i></i><i></i><i></i><span>חושב…</span></div></div>');
 }
 function ansCard() {
   const a = S.ans; if (!a || a.pageId !== S.view.id) return "";
   return `<section class="anscard${a.min ? " min" : ""}" id="ansCard" aria-live="polite"><div class="ah">
     <button class="tt" data-act="ans-min" aria-expanded="${!a.min}">${esc(db.chats[a.chatId].title)}</button>
-    <button class="go" data-act="ans-chat">המשך בשיחה</button>
+    <button class="go" data-act="ans-chat">מסך מלא</button>
     <button class="icon-btn" data-act="ans-close" aria-label="סגור וחזור לקריאה">${ic("x")}</button></div>
-    <div class="ab" id="ansBody">${ansBody()}</div></section>`;
+    <div class="ab" id="ansBody">${ansBody()}</div>
+    <form class="acomp" id="ansForm"><textarea class="field" id="ansIn" rows="1" placeholder="שאלת המשך…" aria-label="שאלת המשך">${esc(S.drafts[a.chatId]?.text || "")}</textarea><button type="submit" class="send" aria-label="שלח">${ic("send")}</button></form></section>`;
 }
-function paintAns(id) { if (S.ans?.chatId === id) { const b = $("#ansBody"); if (b) b.innerHTML = ansBody(); } }
+function paintAns(id) {
+  if (S.ans?.chatId !== id) return; const b = $("#ansBody"); if (!b) return;
+  const near = b.scrollHeight - b.scrollTop - b.clientHeight < 80; b.innerHTML = ansBody(); if (near) b.scrollTop = b.scrollHeight;
+}
+function mountAns() { // follow-up questions straight from the card over the page
+  const f = $("#ansForm"), ta = $("#ansIn"), b = $("#ansBody"); if (!f) return;
+  const id = S.ans.chatId; b.scrollTop = b.scrollHeight;
+  const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 110) + "px"; };
+  ta.oninput = () => { (S.drafts[id] ||= {}).text = ta.value; grow(); }; grow();
+  ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); f.requestSubmit(); } };
+  f.onsubmit = e => {
+    e.preventDefault(); const t = ta.value.trim(); if (!t) return;
+    if (S.running[id]) return toast("מחכה לסוף התשובה הקודמת…");
+    db.messages[id].push({ role: "user", content: t }); (S.drafts[id] ||= {}).text = ""; ta.value = ""; grow();
+    S.ans.min = false; save(); answer(id);
+  };
+}
 function updateBubble(id, i) {
   paintAns(id);
   if (S.view.name !== "chat" || S.view.id !== id) return;

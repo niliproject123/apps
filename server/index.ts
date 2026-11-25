@@ -29,7 +29,7 @@ const MODEL = env.CLAUDE_MODEL || "claude-opus-5-5";
 const MODELS: Record<string, string> = { opus: MODEL, sonnet: "claude-sonnet-5-5", haiku: "claude-haiku-5-5" };
 const RATE_PER_HOUR = Number(env.RATE_PER_HOUR || 150); // per IP, protects the key since there is no login
 const MAX_BODY = 30 * 1024 * 1024;
-const MAX_IMAGES = 4;
+const MAX_IMAGES = 4, MAX_IMAGES_TOTAL = 16; // per turn / per request (a chat resends its earlier crops)
 
 type Kind = "transcribe" | "chat";
 type Effort = "low" | "medium" | "high";
@@ -152,10 +152,12 @@ ${days.map(k => { const d = stats.days[k]; return `<tr><td>${k}</td><td class="n
 </table><p>סופר מאז ${esc(stats.since.slice(0, 10))}. מבקר = דפדפן אחד (מזהה אקראי בטלפון, בלי שם ובלי כתובת). ימים לפי שעון ישראל.</p></body></html>`;
 }
 
-type Turn = { role: "user" | "assistant"; content: string };
+type Turn = { role: "user" | "assistant"; content: string; images?: unknown };
 type Block = Anthropic.Beta.Messages.BetaContentBlockParam;
 
-/** Validates the page's request and builds the Messages API turns (consecutive same-role turns merged, images on the last user turn). */
+/** Validates the page's request and builds the Messages API turns (consecutive same-role turns merged).
+ *  Images ride on the user turn they belong to (a chat resends every earlier crop: the API keeps no memory between calls);
+ *  the old top-level `images` still lands on the last user turn. */
 function buildMessages(body: unknown): { kind: Kind; model: string; messages: Anthropic.Beta.Messages.BetaMessageParam[] } | null {
   const b = body as { kind?: unknown; model?: unknown; messages?: unknown; images?: unknown };
   const model = MODELS[typeof b?.model === "string" ? b.model : "opus"] ?? MODEL;
@@ -163,23 +165,31 @@ function buildMessages(body: unknown): { kind: Kind; model: string; messages: An
   if (!kind || !Array.isArray(b.messages) || !b.messages.length || b.messages.length > 200) return null;
   const turns = b.messages as Turn[];
   if (!turns.every(t => (t?.role === "user" || t?.role === "assistant") && typeof t.content === "string" && t.content.length <= 400_000)) return null;
-  const images = Array.isArray(b.images) ? b.images : [];
-  if (images.length > MAX_IMAGES || !images.every(i => typeof i === "string" && /^[A-Za-z0-9+/=]+$/.test(i))) return null;
+  const okImgs = (a: unknown): a is string[] => Array.isArray(a) && a.length <= MAX_IMAGES && a.every(i => typeof i === "string" && /^[A-Za-z0-9+/=]+$/.test(i));
+  const images = b.images == null ? [] : b.images;
+  if (!okImgs(images) || !turns.every(t => t.images == null || (t.role === "user" && okImgs(t.images)))) return null;
+  if (images.length + turns.reduce((n, t) => n + ((t.images as string[] | undefined)?.length ?? 0), 0) > MAX_IMAGES_TOTAL) return null;
+  const img = (data: string): Block => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } });
 
   const out: { role: "user" | "assistant"; content: Block[] }[] = [];
   for (const t of turns) {
-    if (!t.content.trim()) continue;
+    const imgs = ((t.images as string[] | undefined) ?? []).map(img);
+    if (!t.content.trim() && !imgs.length) continue;
+    const blocks: Block[] = [...imgs, ...(t.content.trim() ? [{ type: "text", text: t.content } as Block] : [])];
     const last = out[out.length - 1];
-    if (last && last.role === t.role) last.content.push({ type: "text", text: t.content });
-    else out.push({ role: t.role, content: [{ type: "text", text: t.content }] });
+    if (last && last.role === t.role) last.content.push(...blocks);
+    else out.push({ role: t.role, content: blocks });
   }
   const last = out[out.length - 1];
   if (!last || last.role !== "user") return null;
   // images go right before the newest text (the question), so the earlier blocks stay identical between turns and can be cached
-  last.content.splice(last.content.length - 1, 0, ...images.map((data): Block => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: data as string } })));
+  last.content.splice(last.content.length - 1, 0, ...images.map(img));
   // chats resend the page context (instructions + transcript) every turn: cache it so follow-ups within 5 minutes cost ~10% for that part
   const first = out[0].content[0];
   if (kind === "chat" && out[0].content.length > 1 && first?.type === "text") (first as Anthropic.Beta.Messages.BetaTextBlockParam).cache_control = { type: "ephemeral" };
+  // and cache the whole conversation so far: the next follow-up resends all of it (earlier images included) and reads it back at ~10%
+  const end = last.content[last.content.length - 1];
+  if (kind === "chat" && out.length > 1 && end && end !== first && (end.type === "text" || end.type === "image")) (end as Anthropic.Beta.Messages.BetaTextBlockParam).cache_control = { type: "ephemeral" };
   return { kind, model, messages: out };
 }
 
