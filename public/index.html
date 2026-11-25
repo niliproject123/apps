@@ -1935,8 +1935,7 @@ async function checkUpdate() {
   const d = document.createElement("div"); d.className = "upd"; d.innerHTML = `<b>יש גרסה חדשה (${esc(v)})</b><button>עדכן</button>`;
   d.querySelector("button").onclick = () => location.reload(); document.body.append(d);
 }
-document.addEventListener("visibilitychange", checkUpdate);
-setInterval(checkUpdate, 20 * 60 * 1000);
+document.addEventListener("visibilitychange", checkUpdate); // only when the app is opened again (a fresh load already has the newest version)
 function settingsSheet() {
   openSheet(`<h2>הגדרות</h2>
     <div><div class="sec-label">כפתורי שאלות</div><p class="hint" style="margin:0 0 8px">מופיעים כשמסמנים קטע בדף. אפשר להוסיף שאלות משלך.</p>
