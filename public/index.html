@@ -197,7 +197,12 @@ textarea.edit{font-family:var(--f-text);font-size:18px;line-height:1.7;min-heigh
 .msg{max-width:92%;display:flex;flex-direction:column;gap:8px}
 .msg.user{align-self:flex-start;background:var(--accent-soft);border-radius:16px 16px 16px 4px;padding:10px 12px}
 .msg.user p{margin:0;font-weight:600}
-.msg.user .crop{max-width:100%;max-height:200px;object-fit:contain;background:#fff;border-radius:10px;border:1px solid var(--line);align-self:flex-start}
+.upchip{display:flex;align-items:center;gap:4px;white-space:nowrap;flex:none}.upchip .ic{width:16px;height:16px}
+.msg.user .cropbtn{align-self:flex-start;padding:0;line-height:0}
+.msg.user .crop{max-width:140px;max-height:90px;object-fit:contain;background:#fff;border-radius:8px;border:1px solid var(--line)}
+.lightbox{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;overflow:auto;padding:16px}
+.lightbox img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:6px;touch-action:pinch-zoom}
+.lightbox .x{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));inset-inline-end:12px;width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.18);color:#fff;display:grid;place-items:center}
 .msg blockquote{margin:0;padding:2px 10px;border-inline-start:3px solid var(--mark);font-family:var(--f-text);font-size:17px}
 .msg.ai{align-self:stretch;max-width:100%;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
 .md{font-size:16.5px;line-height:1.65}
@@ -1096,12 +1101,12 @@ function vertMark(p) {
   const xs = poly.map(q => q.x), ys = poly.map(q => q.y);
   return Math.max(...ys) - Math.min(...ys) > 1.3 * (Math.max(...xs) - Math.min(...xs));
 }
-async function upright(then) {
+async function upright(then, force) {
   const p = db.pages[S.view.id];
-  if (!vertMark(p)) return then();
+  if (!force && !vertMark(p)) return then();
   S.upNext = then;
   const crop = await cropNow();
-  openSheet(`<div class="grip"></div><h2>איפה למעלה?</h2><p class="hint">הסימון לאורך, כנראה שהצילום שוכב. הקש על הצד שהוא למעלה; הדף יסתובב כך מעכשיו.</p>
+  openSheet(`<div class="grip"></div><h2>איפה למעלה?</h2><p class="hint">${force ? "הקש על הצד שהוא למעלה" : "הסימון לאורך, כנראה שהצילום שוכב. הקש על הצד שהוא למעלה"}; הדף יסתובב כך מעכשיו.</p>
     <div class="orient"><div class="upfit"><img src="${crop}" alt="הקטע שסימנת">${UP_EDGES.map(([e, q, l]) => `<button class="upbtn" data-act="set-up" data-q="${q}" data-edge="${e}" aria-label="${l}">${ic("up")}<span>למעלה</span></button>`).join("")}</div></div>`);
 }
 async function setUp(q) {
@@ -1114,7 +1119,7 @@ async function setUp(q) {
     if (!await rotatePage(p.id, q)) return;
     S.vs[p.id].poly = poly.map(turn); render();
   }
-  then?.();
+  if (then) then(); else render();
 }
 
 /* ---------- uploads ---------- */
@@ -1418,6 +1423,7 @@ function go(v, replace) {
   try { (replace || sameScreen(prev, S.view) ? history.replaceState : history.pushState).call(history, { v: S.view }, ""); } catch {}
 }
 addEventListener("popstate", e => {
+  if ($("#lightbox")) { $("#lightbox").remove(); try { history.pushState({ v: S.view }, ""); } catch {} return; }
   if (!$("#sheetWrap").hidden) { dismissSheet(); try { history.pushState({ v: S.view }, ""); } catch {} return; } // back closes an open sheet first
   const v = e.state?.v; if (!v) return;
   S.view = v; S.editing = null; render();
@@ -1738,7 +1744,7 @@ function showAskbar(p) {
   bar.hidden = false;
   bar.innerHTML = S.attach
     ? `<div class="top"><span class="q">הקטע המסומן יתווסף לשיחה</span></div><button class="btn primary" data-act="attach-crop">${ic("plus")}הוסף לשיחה</button>`
-    : `<div class="top"><span class="q">שאל על הקטע שסימנת</span></div><div class="chips">${chipBtns("crop")}<button class="chip" data-act="ask-more" data-src="crop">שאלה אחרת…</button></div>`;
+    : `<div class="top"><span class="q">שאל על הקטע שסימנת</span><button class="chip upchip" data-act="pick-up" aria-label="בחר איזה צד למעלה">${ic("rotate")}למעלה</button></div><div class="chips">${chipBtns("crop")}<button class="chip" data-act="ask-more" data-src="crop">שאלה אחרת…</button></div>`;
 }
 async function cropNow() {
   const { img, p } = VW, poly = S.vs[p.id].poly;
@@ -1768,7 +1774,7 @@ document.addEventListener("selectionchange", () => {
 
 /* ---------- chat ---------- */
 function bubble(chatId, m, i) {
-  if (m.role === "user") return `<div class="msg user">${m.crop ? `<img class="crop" src="${m.crop}" alt="הקטע שסומן בדף">` : ""}${m.sel ? `<blockquote>${esc(clip(m.sel, 400))}</blockquote>` : ""}<p>${esc(m.content)}</p></div>`;
+  if (m.role === "user") return `<div class="msg user">${m.crop ? `<button class="cropbtn" data-act="zoom" data-c="${chatId}" data-i="${i}" aria-label="הגדל את הקטע שסומן"><img class="crop" src="${m.crop}" alt="הקטע שסומן בדף"></button>` : ""}${m.sel ? `<blockquote>${esc(clip(m.sel, 400))}</blockquote>` : ""}<p>${esc(m.content)}</p></div>`;
   const body = m.pending && !m.content ? '<div class="thinking"><i></i><i></i><i></i><span>חושב…</span></div>' : `<div class="md">${md(m.content)}</div>`;
   let foot = "";
   if (m.pending) foot = `<div class="foot"><button data-act="stop" data-id="${chatId}">${ic("stop")}עצור</button></div>`;
@@ -1799,9 +1805,15 @@ function renderChat(id) {
   list.scrollTop = list.scrollHeight;
 }
 function refreshChat(id) { if (S.view.name === "chat" && S.view.id === id) renderChat(id); paintAns(id); }
-function ansBody() { // the whole exchange after the first question (that one is the marked spot on the page)
+function lightbox(src) {
+  $("#lightbox")?.remove();
+  const d = document.createElement("div"); d.id = "lightbox"; d.className = "lightbox"; d.dataset.act = "lb-close";
+  d.innerHTML = `<img src="${src}" alt="הקטע שסומן"><button class="x" data-act="lb-close" aria-label="סגור">${ic("x")}</button>`;
+  document.body.append(d);
+}
+function ansBody() { // the whole exchange; a marked spot shows as a small picture that opens large
   const id = S.ans.chatId, ms = db.messages[id] || [], m = ms[ms.length - 1];
-  return ms.map((x, i) => i ? bubble(id, x, i) : "").join("") + (m?.role === "assistant" ? "" : '<div class="msg ai"><div class="thinking"><i></i><i></i><i></i><span>חושב…</span></div></div>');
+  return ms.map((x, i) => i || x.crop ? bubble(id, x, i) : "").join("") + (m?.role === "assistant" ? "" : '<div class="msg ai"><div class="thinking"><i></i><i></i><i></i><span>חושב…</span></div></div>');
 }
 function ansCard() {
   const a = S.ans; if (!a || a.pageId !== S.view.id) return "";
@@ -1886,7 +1898,7 @@ function gallerySheet() {
 function openSheet(html, mount, onBack) { S.sheetBack = onBack || null; $("#sheetBody").innerHTML = html; $("#sheetWrap").hidden = false; mount && mount(); }
 function closeSheet() { S.sheetBack = null; $("#sheetWrap").hidden = true; $("#sheetBody").innerHTML = ""; }
 function dismissSheet() { const b = S.sheetBack; if (b) b(); else closeSheet(); } // the user backed out: a sub-sheet returns to its parent (e.g. the folder picker back to the shared text)
-addEventListener("keydown", e => { if (e.key === "Escape" && !$("#sheetWrap").hidden) dismissSheet(); });
+addEventListener("keydown", e => { if (e.key !== "Escape") return; if ($("#lightbox")) return $("#lightbox").remove(); if (!$("#sheetWrap").hidden) dismissSheet(); });
 let toastT = null;
 function toast(msg, undo) {
   const t = $("#toast"); t.innerHTML = `<div><span>${esc(msg)}</span>${undo ? '<button id="undoBtn">בטל</button>' : ""}</div>`; t.hidden = false;
@@ -1997,6 +2009,9 @@ const A = {
   "shots-transcribe": () => { S.cam?.shots.forEach(id => { if (db.pages[id]?.status === "new") queueTranscribe(id); }); renderShots(); },
   rotate: el => { closeSheet(); rotatePage(el.dataset.id, +el.dataset.dir); },
   "set-up": el => setUp(+el.dataset.q),
+  "pick-up": () => upright(null, true), // re-choose the up side of the photo at any time (it turns the photo and the mark)
+  zoom: el => { const m = db.messages[el.dataset.c]?.[+el.dataset.i]; if (m?.crop) lightbox(m.crop); },
+  "lb-close": () => $("#lightbox")?.remove(),
   "export-prompts": () => exportPrompts(),
   "set-photo": el => { db.settings.photo = el.dataset.v; save(); settingsSheet(); },
   "set-auto": el => { db.settings.autoTranscribe = el.dataset.v === "1"; save(); settingsSheet(); },
