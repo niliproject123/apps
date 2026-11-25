@@ -280,6 +280,10 @@ textarea.edit{font-family:var(--f-text);font-size:18px;line-height:1.7;min-heigh
 .rtoggle{position:absolute;top:8px;inset-inline-end:max(10px,env(safe-area-inset-left,0px));z-index:7;width:44px;height:44px;border-radius:12px;display:grid;place-items:center}
 #app.bare .ovl-top > :not(.float-top),#app.bare .ovl-bot > :not(.askbar){display:none}
 #app.bare .rtoggle{opacity:.7}
+#app.bare .ovl-bot > .tools{display:flex}#app.bare .ovl-bot .tools > :not(.mark-btn){display:none} /* "סמן" stays while reading */
+.vbadge{font-size:12px;font-weight:600;color:var(--muted);margin-inline-start:6px;align-self:center}
+.upd{position:fixed;inset-inline:12px;top:calc(10px + env(safe-area-inset-top,0px));z-index:60;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:15px}
+.upd b{flex:1}.upd button{background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:8px 14px;font-weight:700}
 .bnav{display:none;position:absolute;inset-inline:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:6;justify-content:space-between;padding-inline:14px;pointer-events:none}
 .bnav .round{pointer-events:auto;width:52px;height:52px;opacity:.85}
 .bnav .round:disabled{opacity:.25}
@@ -1468,7 +1472,7 @@ function renderFolder(id) {
   const f = db.folders[id], subs = kids(id), pages = pagesIn(id), root = id === "root";
   S.uploadTo = id;
   let h = root
-    ? `<header class="bar"><h1 class="brand">Limud</h1><button class="hbtn" data-act="tree">${ic("tree")}<span>כל התיקיות</span></button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`
+    ? `<header class="bar"><h1 class="brand">Limud</h1>${APP_V ? `<span class="vbadge">גרסה ${esc(APP_V)}</span>` : ""}<button class="hbtn" data-act="tree">${ic("tree")}<span>כל התיקיות</span></button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>`
     : `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${f.parentId}" aria-label="חזרה">${ic("back")}</button><h1>${esc(f.name)}</h1><button class="icon-btn" data-act="open-folder" data-id="root" aria-label="דף הבית">${ic("home")}</button><button class="icon-btn" data-act="folder-menu" data-id="${id}" aria-label="אפשרויות לתיקייה">${ic("more")}</button><button class="icon-btn" data-act="settings" aria-label="הגדרות">${ic("gear")}</button></header>
        <nav class="crumbs" aria-label="מיקום"><button data-act="tree" aria-label="כל התיקיות" style="display:flex;align-items:center">${ic("tree")}</button>${path(id).map((x, i, a) => i === a.length - 1 ? `<span class="here">${esc(x.name)}</span>` : `<button data-act="open-folder" data-id="${x.id}">${esc(x.name)}</button><span>›</span>`).join("")}</nav>`;
   h += `<main class="scroll">${tBar()}`;
@@ -1918,6 +1922,21 @@ function askSheet(pageId, att) {
     $("#askForm").onsubmit = e => { e.preventDefault(); const q = $("#askIn").value.trim(); if (q) startChat(pageId, q, att); };
   });
 }
+/* updates: an installed app can stay open for days without reloading, so when it comes back to the screen it asks the server for its version */
+const APP_V = window.__V || "";
+let updShown = false;
+async function checkUpdate() {
+  if (!APP_V || document.hidden) return;
+  let v; try { v = (await (await fetch("/api/version", { cache: "no-store" })).json()).v; } catch { return; }
+  if (!v || v === APP_V) return;
+  const busy = !$("#sheetWrap").hidden || Object.keys(S.running || {}).length || tRun.size || tq.length || S.cam || /^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName || "");
+  if (!busy) return location.reload();
+  if (updShown) return; updShown = true;
+  const d = document.createElement("div"); d.className = "upd"; d.innerHTML = `<b>יש גרסה חדשה (${esc(v)})</b><button>עדכן</button>`;
+  d.querySelector("button").onclick = () => location.reload(); document.body.append(d);
+}
+document.addEventListener("visibilitychange", checkUpdate);
+setInterval(checkUpdate, 20 * 60 * 1000);
 function settingsSheet() {
   openSheet(`<h2>הגדרות</h2>
     <div><div class="sec-label">כפתורי שאלות</div><p class="hint" style="margin:0 0 8px">מופיעים כשמסמנים קטע בדף. אפשר להוסיף שאלות משלך.</p>
@@ -1943,7 +1962,7 @@ function settingsSheet() {
     <div><div class="sec-label">תמלול דפים חדשים</div><div class="opt"><button data-act="set-auto" data-v="0" aria-pressed="${!db.settings.autoTranscribe}">רק כשאני מבקש</button><button data-act="set-auto" data-v="1" aria-pressed="${!!db.settings.autoTranscribe}">אוטומטי</button></div>
       <p class="hint" style="margin-top:8px">כל תמלול הוא קריאה ל-Claude. ב״רק כשאני מבקש״ לוחצים ״תמלל״ בדף.</p></div>
     <button class="btn" data-act="export-prompts">${ic("note")}ייצוא הפרומפטים לקובץ</button>
-    <p class="hint">כל הדפים, ההערות והשיחות נשמרים רק בטלפון הזה, בדפדפן. מחיקת נתוני האתר מוחקת אותם.</p>
+    <p class="hint">כל הדפים, ההערות והשיחות נשמרים רק בטלפון הזה, בדפדפן. מחיקת נתוני האתר מוחקת אותם.</p>${APP_V ? `<p class="hint">גרסה ${esc(APP_V)}</p>` : ""}
     <button class="btn" data-act="reset" id="resetBtn" style="color:var(--danger)">${ic("refresh")}אפס את ההדגמה</button>
     </div></details>`, () => {
     const d = $("#moreSet"); d.ontoggle = () => { S.moreSet = d.open; };

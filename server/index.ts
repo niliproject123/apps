@@ -54,6 +54,9 @@ const clients: Record<Kind, Anthropic | null> = {
 };
 
 const PAGE = path.resolve("public/index.html");
+// the app's version: a counter in /VERSION, raised with every push; the open app compares it with the server's to know it is out of date
+const APP_VERSION = (() => { try { return fs.readFileSync(path.resolve("VERSION"), "utf8").trim() || "0"; } catch { return "0"; } })();
+const VSCRIPT = `<script>window.__V=${JSON.stringify(APP_VERSION)}</script>`;
 // public/index.html is written like a claude.ai artifact (no <head>), so the server adds the document shell a phone needs.
 const SHELL_HEAD = '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
@@ -267,7 +270,8 @@ async function ai(req: http.IncomingMessage, res: http.ServerResponse) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   try {
-    if (url.pathname === "/api/health") return json(res, 200, { ok: true });
+    if (url.pathname === "/api/health") return json(res, 200, { ok: true, v: APP_VERSION });
+    if (url.pathname === "/api/version") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end(JSON.stringify({ v: APP_VERSION })); }
     if (url.pathname === "/api/hit") { countVisit(String(url.searchParams.get("v") ?? "")); res.writeHead(204, { "cache-control": "no-store" }); return res.end(); }
     if (url.pathname === "/stats") {
       if (STATS_KEY && url.searchParams.get("key") !== STATS_KEY) return json(res, 404, { error: "not_found" });
@@ -281,7 +285,7 @@ const server = http.createServer(async (req, res) => {
       const f = new URLSearchParams(await readBody(req)), cut = (k: string, n: number) => String(f.get(k) ?? "").slice(0, n);
       const data = JSON.stringify({ t: cut("t", 3_000_000), n: cut("n", 300), u: cut("u", 2000) }).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
-      return res.end(SHELL_HEAD + `<script>window.__IMPORT=${data}</script>` + fs.readFileSync(PAGE, "utf8") + "</body></html>");
+      return res.end(SHELL_HEAD + VSCRIPT + `<script>window.__IMPORT=${data}</script>` + fs.readFileSync(PAGE, "utf8") + "</body></html>");
     }
     if (req.method !== "GET" && req.method !== "HEAD") return json(res, 405, { error: "method" });
     const type = STATIC[url.pathname];
@@ -290,7 +294,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(fs.readFileSync(path.resolve("public" + url.pathname)));
     }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
-    res.end(SHELL_HEAD + fs.readFileSync(PAGE, "utf8") + "</body></html>");
+    res.end(SHELL_HEAD + VSCRIPT + fs.readFileSync(PAGE, "utf8") + "</body></html>");
   } catch (e) {
     console.error(e);
     if (!res.headersSent) json(res, 500, { error: "failed" }); else res.end();
