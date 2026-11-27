@@ -1712,7 +1712,7 @@ function mountViewer(p) {
         lastTap = 0;
         if (vs.fitted || vs.s <= vs.fitS * 1.05) { const s = vs.s * 2.5; vs.tx = q.x - (q.x - vs.tx) * 2.5; vs.ty = q.y - (q.y - vs.ty) * 2.5; vs.s = s; vs.fitted = false; apply(); }
         else fit();
-      } else { lastTap = now; tapTimer = setTimeout(() => setBare(!S.bare), 330); }
+      } else { lastTap = now; tapTimer = setTimeout(() => { if (S.stripOpen) { S.stripOpen = false; render(); } else setBare(!S.bare); }, 330); } // a tap first closes the page strip
     }
     if (pts.size === 0) {
       pan = null; vp.classList.remove("moving");
