@@ -168,6 +168,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .askbar{position:absolute;inset-inline:12px;bottom:78px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:10px;display:flex;flex-direction:column;gap:8px}
 .askbar .top{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
 .askbar .top img{width:44px;height:44px;object-fit:contain;background:#fff;border-radius:8px;border:1px solid var(--line)}
+.chip.cgear{padding-inline:10px;color:var(--muted)}.chip.cgear svg{width:18px;height:18px}
 .askbar .top .q{flex:1;min-width:0;font-family:var(--f-text);color:var(--ink);font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:15px}
@@ -1587,7 +1588,7 @@ function renderPage(id, tab) {
       ${p.notes ? `<section class="notes"><div class="h"><b>רקע לדף</b><button data-act="edit-notes" data-kind="page" data-id="${id}">ערוך</button></div><p>${esc(p.notes)}</p></section>` : `<button class="notes empty" data-act="edit-notes" data-kind="page" data-id="${id}">+ הוסף רקע לדף</button>`}
       <section class="doc" id="docBox">${docInner(p)}</section>
       </main>
-      ${top}<div class="ovl-bot"><div class="askbar selbar" id="selbar" hidden><div class="top"><span class="q" id="selq"></span></div><div class="chips">${chipBtns("sel")}<button class="chip" data-act="ask-more" data-src="sel">שאלה אחרת…</button></div></div>
+      ${top}<div class="ovl-bot"><div class="askbar selbar" id="selbar" hidden><div class="top"><span class="q" id="selq"></span></div><div class="chips">${chipBtns("sel")}<button class="chip" data-act="ask-more" data-src="sel">שאלה אחרת…</button>${chipGear}</div></div>
       <div class="tools"><button class="round" data-act="page-step" data-d="-1" aria-label="הדף הקודם"${idx ? "" : " disabled"}>${ic("back")}</button>${counter}<button class="round" data-act="page-step" data-d="1" aria-label="הדף הבא"${idx < ps.length - 1 ? "" : " disabled"}>${ic("chev")}</button></div>
       ${strip}</div>${bnav}${tog}${ansCard()}</div>`;
   } else {
@@ -1744,7 +1745,7 @@ function showAskbar(p) {
   bar.hidden = false;
   bar.innerHTML = S.attach
     ? `<div class="top"><span class="q">הקטע המסומן יתווסף לשיחה</span></div><button class="btn primary" data-act="attach-crop">${ic("plus")}הוסף לשיחה</button>`
-    : `<div class="top"><span class="q">שאל על הקטע שסימנת</span><button class="chip upchip" data-act="pick-up" aria-label="בחר איזה צד למעלה">${ic("rotate")}למעלה</button></div><div class="chips">${chipBtns("crop")}<button class="chip" data-act="ask-more" data-src="crop">שאלה אחרת…</button></div>`;
+    : `<div class="top"><span class="q">שאל על הקטע שסימנת</span><button class="chip upchip" data-act="pick-up" aria-label="בחר איזה צד למעלה">${ic("rotate")}למעלה</button></div><div class="chips">${chipBtns("crop")}<button class="chip" data-act="ask-more" data-src="crop">שאלה אחרת…</button>${chipGear}</div>`;
 }
 async function cropNow() {
   const { img, p } = VW, poly = S.vs[p.id].poly;
@@ -1896,7 +1897,7 @@ function gallerySheet() {
 
 /* ---------- sheets & toast ---------- */
 function openSheet(html, mount, onBack) { S.sheetBack = onBack || null; $("#sheetBody").innerHTML = html; $("#sheetWrap").hidden = false; mount && mount(); }
-function closeSheet() { S.sheetBack = null; $("#sheetWrap").hidden = true; $("#sheetBody").innerHTML = ""; }
+function closeSheet() { S.sheetBack = null; $("#sheetWrap").hidden = true; $("#sheetBody").innerHTML = ""; const b = $("#askbar"); if (b && !b.hidden && VW && S.view.name === "page") showAskbar(VW.p); }
 function dismissSheet() { const b = S.sheetBack; if (b) b(); else closeSheet(); } // the user backed out: a sub-sheet returns to its parent (e.g. the folder picker back to the shared text)
 addEventListener("keydown", e => { if (e.key !== "Escape") return; if ($("#lightbox")) return $("#lightbox").remove(); if (!$("#sheetWrap").hidden) dismissSheet(); });
 let toastT = null;
@@ -1927,7 +1928,7 @@ function askSheet(pageId, att) {
   openSheet(`<h2>${att.crop || att.sel ? "שאלה על הקטע" : "שאלה על הדף"}</h2>
     ${att.crop ? `<img class="preview-img" src="${att.crop}" alt="הקטע שסימנת">` : ""}
     ${att.sel ? `<blockquote style="margin:0;padding:4px 12px;border-inline-start:3px solid var(--mark);font-family:var(--f-text);font-size:18px">${esc(clip(att.sel, 300))}</blockquote>` : ""}
-    <div class="chips">${chips().map((c, i) => `<button class="chip${i === 0 ? " main" : ""}" data-act="sheet-chip" data-i="${i}">${c.label}</button>`).join("")}</div>
+    <div class="chips">${chips().map((c, i) => `<button class="chip${i === 0 ? " main" : ""}" data-act="sheet-chip" data-i="${i}">${c.label}</button>`).join("")}${chipGear}</div>
     <form id="askForm" style="display:flex;flex-direction:column;gap:10px"><textarea class="field" id="askIn" rows="3" placeholder="או כתוב שאלה משלך…" aria-label="שאלה"></textarea>
     <div class="row-end"><button type="submit" class="btn primary" style="flex:none">${ic("send")}שאל</button></div>
     <p class="hint">Claude יקבל גם את הרקע של התיקיות ושל הדף, ואת התמלול.</p></form>`, () => {
@@ -1948,12 +1949,26 @@ async function checkUpdate() {
   d.querySelector("button").onclick = () => location.reload(); document.body.append(d);
 }
 document.addEventListener("visibilitychange", checkUpdate); // only when the app is opened again (a fresh load already has the newest version)
+const chipList = () => `<div class="list">${chips().map((c, i) => `<div class="row" style="min-height:52px;padding:8px 12px"><span class="tx"><div class="n" style="font-size:16px">${esc(c.label)}</div><div class="m" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.q)}</div></span>
+        <button class="icon-btn" data-act="chip-edit" data-i="${i}" aria-label="ערוך ${esc(c.label)}">${ic("pencil")}</button><button class="icon-btn" data-act="chip-del" data-i="${i}" aria-label="מחק ${esc(c.label)}">${ic("trash")}</button></div>`).join("")}</div>
+      <div class="row-end" style="margin-top:8px">${db.settings.chips ? '<button class="btn small" data-act="chip-reset">שחזר ברירת מחדל</button>' : ""}<button class="btn small primary" style="flex:none" data-act="chip-edit" data-i="-1">${ic("plus")}כפתור חדש</button></div>`;
+const chipGear = `<button class="chip cgear" data-act="chips-sheet" aria-label="עריכת כפתורי השאלות">${ic("gear")}</button>`;
+/* the question buttons can be edited right where they are used: a gear next to them opens this sheet */
+function chipsSheet(from) {
+  if (from) S.chipsFrom = from;
+  openSheet(`<h2>כפתורי שאלות</h2><p class="hint" style="margin:0">הכפתורים שמופיעים כשמסמנים קטע. אפשר להוסיף שאלות משלך, לערוך ולמחוק.</p>
+    <div>${chipList()}</div><button class="btn" data-act="chips-done">סיום</button>`, null, chipsDone);
+}
+function chipsBack() { S.chipsFrom === "settings" ? settingsSheet() : chipsSheet(); } // after editing one button
+function chipsDone() { // leaving the buttons sheet: back to where it was opened from
+  const f = S.chipsFrom; S.chipsFrom = null;
+  if (f === "ask" && S.pendingAsk) askSheet(S.pendingAsk.pageId, S.pendingAsk.att); else closeSheet();
+}
 function settingsSheet() {
+  S.chipsFrom = "settings";
   openSheet(`<h2>הגדרות</h2>
     <div><div class="sec-label">כפתורי שאלות</div><p class="hint" style="margin:0 0 8px">מופיעים כשמסמנים קטע בדף. אפשר להוסיף שאלות משלך.</p>
-      <div class="list">${chips().map((c, i) => `<div class="row" style="min-height:52px;padding:8px 12px"><span class="tx"><div class="n" style="font-size:16px">${esc(c.label)}</div><div class="m" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.q)}</div></span>
-        <button class="icon-btn" data-act="chip-edit" data-i="${i}" aria-label="ערוך ${esc(c.label)}">${ic("pencil")}</button><button class="icon-btn" data-act="chip-del" data-i="${i}" aria-label="מחק ${esc(c.label)}">${ic("trash")}</button></div>`).join("")}</div>
-      <div class="row-end" style="margin-top:8px">${db.settings.chips ? '<button class="btn small" data-act="chip-reset">שחזר ברירת מחדל</button>' : ""}<button class="btn small primary" style="flex:none" data-act="chip-edit" data-i="-1">${ic("plus")}כפתור חדש</button></div></div>
+      ${chipList()}</div>
     <div><label class="sec-label" for="masterIn">הנחיה כללית (לא חובה)</label><p class="hint" style="margin:0 0 8px">נשלחת ל-Claude בכל שאלה ובכל תמלול.</p>
       <textarea class="field" id="masterIn" rows="3" placeholder="למשל: אני לומד לפי שיטת הרמב״ם. הסבר בקצרה.">${esc(db.settings.master || "")}</textarea></div>
     ${window.claude ? "" : `<details class="more-set"><summary>ייבוא טקסט מכל אתר</summary><div class="more-body">
@@ -2052,22 +2067,25 @@ const A = {
       <form id="chipForm" style="display:flex;flex-direction:column;gap:10px">
       <label class="sec-label" for="chipLabel">שם הכפתור</label><input class="field" id="chipLabel" maxlength="24" autocomplete="off" placeholder="למשל: תרגום" value="${esc(c.label)}">
       <label class="sec-label" for="chipQ">השאלה ש-Claude יקבל</label><textarea class="field" id="chipQ" rows="4" placeholder="למשל: תרגם את הקטע לעברית של היום, מילה במילה.">${esc(c.q)}</textarea>
-      <div class="row-end"><button type="button" class="btn small" data-act="settings">ביטול</button><button type="submit" class="btn primary" style="flex:none">שמור</button></div></form>`, () => {
+      <div class="row-end"><button type="button" class="btn small" data-act="chips-back">ביטול</button><button type="submit" class="btn primary" style="flex:none">שמור</button></div></form>`, () => {
       $("#chipForm").onsubmit = e => {
         e.preventDefault(); const label = $("#chipLabel").value.trim(), q = $("#chipQ").value.trim();
         if (!label || !q) return toast("צריך שם לכפתור וגם שאלה");
         const list = [...chips()]; if (i < 0) list.push({ label, q }); else list[i] = { label, q };
-        db.settings.chips = list; save(); settingsSheet(); toast(i < 0 ? `נוסף הכפתור ״${label}״` : "הכפתור עודכן");
+        db.settings.chips = list; save(); chipsBack(); toast(i < 0 ? `נוסף הכפתור ״${label}״` : "הכפתור עודכן");
       };
       setTimeout(() => $("#chipLabel")?.focus(), 60);
-    });
+    }, chipsBack);
   },
   "chip-del": el => {
     const list = [...chips()], [gone] = list.splice(+el.dataset.i, 1);
     if (!list.length) return toast("צריך להשאיר לפחות כפתור אחד");
-    db.settings.chips = list; save(); settingsSheet(); toast(`הכפתור ״${gone.label}״ נמחק`);
+    db.settings.chips = list; save(); chipsBack(); toast(`הכפתור ״${gone.label}״ נמחק`);
   },
-  "chip-reset": () => { delete db.settings.chips; save(); settingsSheet(); toast("הכפתורים חזרו לברירת המחדל"); },
+  "chip-reset": () => { delete db.settings.chips; save(); chipsBack(); toast("הכפתורים חזרו לברירת המחדל"); },
+  "chips-sheet": () => chipsSheet(S.pendingAsk && !$("#sheetWrap").hidden ? "ask" : "page"),
+  "chips-back": () => chipsBack(),
+  "chips-done": () => chipsDone(),
   "replace-photo": el => { closeSheet(); S.replaceId = el.dataset.id; $("#repIn").click(); },
   "set-model": el => { db.settings.model = el.dataset.m; save(); settingsSheet(); },
   "new-folder": el => {
