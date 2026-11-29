@@ -9,16 +9,16 @@
   --accent:#1C4D9E; --accent-ink:#FFFFFF; --accent-soft:#E2EAF7; --mark:#E8A900; --mark-soft:rgba(232,169,0,.18);
   --danger:#B3261E; --ok:#1E7A4C; --shade:rgba(10,14,22,.5);
   --toast-bg:#131A25; --toast-fg:#F3F5F8; --shadow:0 8px 28px rgba(19,26,37,.16);
-  --f-ui:"Assistant","Segoe UI",Arial,sans-serif; --f-text:"Frank Ruhl Libre","David","Times New Roman",serif;
+  --vn:#9A7B3A; --f-ui:"Assistant","Segoe UI",Arial,sans-serif; --f-text:"Frank Ruhl Libre","David","Times New Roman",serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0D121A; --surface:#161D28; --surface2:#1E2734; --ink:#E7ECF3; --muted:#97A2B3; --line:#2A3443;
   --accent:#86ABEE; --accent-ink:#0A1220; --accent-soft:#1B2A44; --mark:#F4C430; --mark-soft:rgba(244,196,48,.16);
-  --danger:#F28B82; --ok:#63C792; --toast-bg:#E7ECF3; --toast-fg:#0D121A; --shadow:0 8px 28px rgba(0,0,0,.45); color-scheme:dark}}
+  --danger:#F28B82; --ok:#63C792; --vn:#C9A863; --toast-bg:#E7ECF3; --toast-fg:#0D121A; --shadow:0 8px 28px rgba(0,0,0,.45); color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0D121A; --surface:#161D28; --surface2:#1E2734; --ink:#E7ECF3; --muted:#97A2B3; --line:#2A3443;
   --accent:#86ABEE; --accent-ink:#0A1220; --accent-soft:#1B2A44; --mark:#F4C430; --mark-soft:rgba(244,196,48,.16);
-  --danger:#F28B82; --ok:#63C792; --toast-bg:#E7ECF3; --toast-fg:#0D121A; --shadow:0 8px 28px rgba(0,0,0,.45); color-scheme:dark}
+  --danger:#F28B82; --ok:#63C792; --vn:#C9A863; --toast-bg:#E7ECF3; --toast-fg:#0D121A; --shadow:0 8px 28px rgba(0,0,0,.45); color-scheme:dark}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -186,6 +186,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .transcript h4:first-child{margin-top:4px}
 .transcript .cm{background:color-mix(in srgb,#C9B27A 20%,transparent);padding:10px 14px;border-radius:8px;font-size:.88em}
 .transcript p{margin:0 0 10px}
+.transcript p.v{line-height:1.6;margin-bottom:.75em}
+.transcript .vn{font-weight:700;font-size:.8em;color:var(--vn);margin-inline-end:.3em}
+.transcript .mq{white-space:nowrap}
+.transcript .kq{font-size:.8em;color:var(--muted)}
 .transcript ::selection{background:var(--mark-soft)}
 .caret{display:inline-block;width:8px;height:18px;background:var(--mark);vertical-align:middle;animation:pulse .8s infinite alternate;margin-inline-start:4px}
 textarea.field,input.field{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;resize:none}
@@ -1522,18 +1526,37 @@ function renderFolder(id) {
 }
 
 /* transcripts: join the printed line breaks into flowing paragraphs; headings and blank lines still break */
-function mdFlow(s) {
+function mdFlow(s, vn) { // vn: verse numbers as on the drawn page (pages made from text; elsewhere only in pointed paragraphs)
   const out = []; let para = [];
   const inl = x => x.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-  const flush = () => { if (para.length) out.push(`<p>${inl(para.reduce((a, l) => (a.endsWith("-") ? a.slice(0, -1) + l : a ? a + " " + l : l), ""))}</p>`); para = []; };
+  const flush = () => { if (para.length) { const t = para.reduce((a, l) => (a.endsWith("-") ? a.slice(0, -1) + l : a ? a + " " + l : l), ""); out.push(`<p${NIK.test(t) ? ' class="v"' : ""}>${flowWords(t, vn)}</p>`); } para = []; };
   for (const raw of esc(s).split("\n")) {
     const l = raw.trim();
     if (!l) flush();
     else if (/^#{1,4} /.test(l)) { flush(); out.push(`<h4>${inl(l.replace(/^#+ /, ""))}</h4>`); }
-    else if (l.startsWith("&gt; ")) { flush(); out.push(`<p class="cm">${inl(l.slice(5))}</p>`); } // commentary (pages made from text)
+    else if (l.startsWith("&gt; ")) { flush(); out.push(`<p class="cm">${flowWords(l.slice(5), vn)}</p>`); } // commentary (pages made from text)
     else para.push(l);
   }
   flush(); return out.join("");
+}
+/* a paragraph's words (escaped, **bold** markup): verse numbers marked, maqaf-joined words kept on one line, ketiv/qere notes quieter.
+   Only tags are added, so the text, and a selection of it, stays as it was */
+function flowWords(t, vn) {
+  const segs = t.split(/(\*\*.+?\*\*)/).filter(Boolean).map(seg => {
+    const b = /^\*\*.+\*\*$/.test(seg);
+    return { b, toks: (b ? seg.slice(2, -2) : seg).split(/(\s+)/).filter(Boolean).map(w => ({ w, b, sp: !w.trim() })) };
+  });
+  if (vn || NIK.test(t)) markVerseNums(t, segs.flatMap(s => s.toks.filter(x => !x.sp)));
+  let kq = false;
+  const word = x => {
+    let h = "";
+    if (!kq && /^\((?:כתיב|קרי)$/.test(x.w)) { kq = true; h += '<span class="kq">'; }
+    h += x.n ? `<span class="vn">${x.w}</span>` : x.w.includes("־") ? `<span class="mq">${x.w}</span>` : x.w;
+    if (kq && x.w.endsWith(")")) { kq = false; h += "</span>"; }
+    return h;
+  };
+  const h = segs.map(s => { const in_ = s.toks.map(x => x.sp ? x.w : word(x)).join(""); return s.b ? `<strong>${in_}</strong>` : in_; }).join("");
+  return kq ? h + "</span>" : h;
 }
 function md(s) {
   return esc(s).split(/\n{2,}/).map(b => {
@@ -1635,7 +1658,7 @@ function docInner(p) {
   const meta = p.status === "transcribing" ? `מתמלל<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>${p.progress ? " " + p.progress + "%" : ""}${tRun.has(p.id) ? ` · <button class="lnk" data-act="t-stop" data-id="${p.id}">עצור</button>` : ""}` : p.fromText ? `מטקסט${p.src ? ` · <a class="lnk" href="${esc(p.src)}" target="_blank" rel="noopener">מקור</a>` : ""}` : `תומלל ע״י Claude${p.model ? " " + MODEL[p.model] : ""}${p.demo ? (keyIssue() ? ` (מדומה: ${keyIssue()})` : " (מדומה)") : ""}`;
   return `<div class="tools-row"><span class="meta">${meta} · סמן טקסט כדי לשאול</span>${p.status === "ready" ? `<button class="btn small" data-act="edit-text" data-id="${p.id}">${ic("pencil")}ערוך</button>` : ""}</div>
     ${p.status === "error" ? `<div class="errbox"><span>${esc(p.error)}</span><button class="btn small" data-act="retranscribe" data-id="${p.id}">נסה שוב</button></div>` : ""}
-    <div class="transcript" id="transcript">${p.transcript ? mdFlow(p.transcript) : ""}${p.status === "transcribing" ? '<span class="caret"></span>' : ""}</div>`;
+    <div class="transcript" id="transcript">${p.transcript ? mdFlow(p.transcript, p.fromText) : ""}${p.status === "transcribing" ? '<span class="caret"></span>' : ""}</div>`;
 }
 const chipBtns = src => chips().map((c, i) => `<button class="chip${i === 0 ? " main" : ""}" data-act="quick-ask" data-src="${src}" data-i="${i}">${c.label}</button>`).join("");
 
