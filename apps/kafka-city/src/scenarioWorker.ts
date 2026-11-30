@@ -6,7 +6,8 @@ import largeCityLayout from './largeCityLayout.json';
 import {checkSavedLayout} from './savedLayoutValidation';
 import {applicationTopology} from './clusterModel';
 
-const databaseName='kafka-city-layouts',layoutVersion=1;
+// Recalculate layouts accepted by the earlier fixed-step spacing policy.
+const databaseName='kafka-city-layouts',layoutVersion=2;
 type SavedLayout=ReturnType<typeof computeLayout>;
 let database:Promise<IDBDatabase>|undefined;
 function openDatabase(){
@@ -41,7 +42,7 @@ self.onmessage=async({data}:{data:ScenarioConfig})=>{
   else layout=await savedLayout(key);
   if(!layout){
    self.postMessage({progress:`Calculating roads for ${config.topology.services.length} services and ${config.topology.topics.length} topics…`});
-   layout=computeLayout(config.topology,config.layout);await saveLayout(key,layout);
+   layout=computeLayout(config.topology,config.layout,message=>self.postMessage({progress:message}));await saveLayout(key,layout);
   }else{checkSavedLayout(layout,config);self.postMessage({progress:'Reusing saved roads and bridges…'});}
   self.postMessage({model:deriveScenario(config,layout)});
  }catch(reason){self.postMessage({error:reason instanceof Error?reason.message:String(reason)});}

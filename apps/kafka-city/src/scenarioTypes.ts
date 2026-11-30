@@ -1,6 +1,6 @@
 export type Point={u:number;v:number};
 export type Placement=Point&{width?:number;depth?:number};
-export type VehicleClass='car'|'van'|'truck'|'semi';
+export type VehicleClass='ebike'|'scooter'|'car'|'van'|'truck'|'semi';
 export type Broker={id:string;name:string;rack?:string;zone?:string};
 export type PartitionPlacement={partitionId:number;leaderBrokerId:string|null;replicaBrokerIds:string[];inSyncReplicaBrokerIds:string[]|null};
 export type ClusterConfig={brokers:Broker[];placementMode?:'demo'|'reported'};
@@ -28,7 +28,7 @@ export type LayoutModel={
 };
 export type VisualEncodingConfig={
  labels?:{serviceSize:number;topicSize:number;poleLength:number;offsetX:number;offsetY:number};
- vehicles:Record<VehicleClass,{messagesPerVehicle:number}> & {trailer:{messagesPerTrailer:number}};
+ vehicles:Record<Exclude<VehicleClass,'ebike'|'scooter'>,{messagesPerVehicle:number}> & {trailer:{messagesPerTrailer:number}};
  thresholds:{car:number;van:number;truck:number;semi:number};
  maxTrailers:number;maxVehiclesPerLane:number;maxVehiclesPerTopic:number;maxQueueVehicles:number;maxVehiclesTotal:number;
  messagesPerQueueVehicle:number;trafficWindowSeconds:number;

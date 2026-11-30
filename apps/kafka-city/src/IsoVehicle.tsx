@@ -3,13 +3,15 @@ import type {Topic} from './model';
 import {topicTheme} from './topicTheme';
 import {IsoRoundedBox} from './IsoRoundedBox';
 import {orient,project,vertices,type Direction} from './isometric';
-export type VehicleKind = 'car'|'van'|'truck'|'semi';
-export const vehicleLengths:Record<VehicleKind,number>={car:16,van:28,truck:40,semi:56};
+import {IsoTwoWheeler} from './IsoTwoWheeler';
+export type VehicleKind = 'ebike'|'scooter'|'car'|'van'|'truck'|'semi';
+export const vehicleLengths:Record<VehicleKind,number>={scooter:16,ebike:20,car:16,van:28,truck:40,semi:56};
 function Body({start,length,width,height,base=3,direction,roof,front,side}:{start:number;length:number;width:number;height:number;base?:number;direction:Direction;roof:string;front:string;side:string}) {
  const corners=[orient(start,-width/2,direction),orient(start+length,width/2,direction)];
  return <IsoRoundedBox u={Math.min(corners[0][0],corners[1][0])} v={Math.min(corners[0][1],corners[1][1])} width={Math.abs(corners[1][0]-corners[0][0])} depth={Math.abs(corners[1][1]-corners[0][1])} height={height} base={base} radius={Math.min(7,width*.42,length*.3)} roof={roof} front={front} side={side}/>;
 }
 function Sprite({kind,direction='east',waiting=false,topic='orders',accent}:{kind:VehicleKind;direction?:Direction;waiting?:boolean;topic?:Topic;accent?:string}) {
+ if(kind==='ebike'||kind==='scooter')return <IsoTwoWheeler kind={kind} angle={{east:0,south:Math.PI/2,west:Math.PI,north:-Math.PI/2}[direction]} accent={accent??topicTheme[topic].accent} waiting={waiting}/>;
  const length=vehicleLengths[kind],width=kind==='car'?8:15;
  const theme=accent?{accent,front:tint(accent,-.2),side:tint(accent,-.35)}:topicTheme[topic],colors=[tint(theme.accent,.15),theme.front,theme.side];
  const shadow=[[-length/2,-width/2],[length/2,-width/2],[length/2,width/2],[-length/2,width/2]].map(([long,across])=>[...orient(long+4,across+4,direction),0]);

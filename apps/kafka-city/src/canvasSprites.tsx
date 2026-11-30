@@ -2,8 +2,8 @@ import {bridgeSpriteTiles,bridgeTilePixels,bridgeTilePadding} from './bridgeSpri
 import {createWorldTiles,tilePadding,tilePixels,overlaps} from './worldTiles';
 import {createTileDrawing} from './tileDrawing';
 import {estimateSceneAssetBytes,sceneAssetBudgetBytes} from './sceneAssetBudget';
-import {articulatedAngles} from './IsoArticulatedSprite';
-import {vehicleAtlas,type VehicleSpriteKind} from './vehicleAtlas';
+import {createVehicleSpriteStore} from './vehicleSpriteStore';
+import {initialVehicleSpriteRequests} from './vehicleSpriteRequests';
 import {renderModel,scenarioRevision,currentScenario} from './scenarioRuntime';
 import {Children,Fragment,isValidElement,type ReactNode} from 'react';
 import {IsoBuilding} from './IsoBuilding';
@@ -19,7 +19,6 @@ import {IsoOverpass} from './IsoOverpass';
 import {ServiceYards} from './ServiceYards';
 import {terminals,overpasses} from './terminalLayout';
 import {IsoLamp,IsoShrub} from './IsoPrimitives';
-import {liveSnapshot} from './liveData';
 import {parseFocus} from './viewOptions';
 export type Bounds={x:number;y:number;width:number;height:number};
 export type Sprite=Bounds&{image:HTMLCanvasElement;source?:Bounds};
@@ -44,6 +43,7 @@ async function rasterMarkup(body:string,bounds:Bounds,resolution=quality):Promis
 }
 export async function createSprites(){
  let activeDrawing:Awaited<ReturnType<typeof createTileDrawing>>|undefined;
+ let vehicleSprites:ReturnType<typeof createVehicleSpriteStore>|undefined;
  try{
  let revision=scenarioRevision;const mapBounds={...renderModel.worldBounds};
  if(estimateSceneAssetBytes()>sceneAssetBudgetBytes)throw new Error('Building and vehicle sprites exceed the 160 MiB asset budget. Reduce bay counts or vehicle palette variety.');
@@ -70,19 +70,10 @@ export async function createSprites(){
  }
  const trees=await Promise.all(visibleDecorations().map(async tree=>{const point=project(tree.u,tree.v);let pending=treeSprites.get(tree.size);if(!pending){pending=raster(<IsoTree u={0} v={0} size={tree.size}/>,{x:-45,y:-110,width:90,height:140});if(treeSprites.size>=32)treeSprites.delete(treeSprites.keys().next().value!);treeSprites.set(tree.size,pending);const requested=pending;pending.catch(()=>{if(treeSprites.get(tree.size)===requested)treeSprites.delete(tree.size);});}const sprite=await pending;return {...sprite,x:sprite.x+point.x,y:sprite.y+point.y,depth:tree.u+tree.v+18};}));
  scenery.push(...trees);scenery.sort((a,b)=>a.depth-b.depth);
- const vehicles=new Map<string,Sprite>();
- for(const topic of Object.keys(topics)){
-  const kinds=new Set<VehicleSpriteKind>();
-  if(liveSnapshot)for(const kind of ['car','van','truck','tractor','trailer'] as const)kinds.add(kind);
-  for(const route of renderModel.cityRoutes.filter(route=>route.topic===topic&&route.moving+route.queue>0))for(const load of renderModel.partitionLoads[topic]){
-   if(load.kind==='semi'){kinds.add('tractor');if(load.trailers>0)kinds.add('trailer');}else kinds.add(load.kind);
-  }
-  for(const kind of kinds){const frames=await vehicleAtlas(topic,kind,rasterMarkup);for(const waiting of [false,true])for(let angle=0;angle<articulatedAngles;angle++)vehicles.set(`${topic}-${kind}-${angle}-${waiting}`,frames[Number(waiting)*articulatedAngles+angle]);}
- }
  const props=await raster(<><IsoLamp u={430} v={435}/><IsoLamp u={670} v={625}/><IsoShrub u={390} v={210}/></>,{x:-90,y:170,width:330,height:550});
- const assetImages=new Set([...scenery,...vehicles.values(),props].map(sprite=>sprite.image));
- const assetBytes=[...assetImages].reduce((bytes,image)=>bytes+image.width*image.height*4,0);
- if(assetBytes>sceneAssetBudgetBytes)throw new Error('Building and vehicle sprites exceed the 160 MiB asset budget. Reduce bay counts or vehicle palette variety.');
+ const sprites=createVehicleSpriteStore(rasterMarkup,[...scenery,props]);vehicleSprites=sprites;
+ await sprites.ensure(initialVehicleSpriteRequests());
+ if(sprites.assetBytes>sceneAssetBudgetBytes)throw new Error('Building and vehicle sprites exceed the 160 MiB asset budget. Reduce bay counts or vehicle palette variety.');
  const tiles=createWorldTiles(mapBounds,async tile=>{
   if(revision!==scenarioRevision)throw new Error('Scenario changed while preparing map tiles.');
   const padding=tilePadding/tile.resolution;
@@ -95,8 +86,8 @@ export async function createSprites(){
   return sprite;
  });
  if(revision!==scenarioRevision)throw new Error('Scenario changed while preparing sprites; the previous render was cancelled.');
- return {tiles,scenery,vehicles,assetBytes,reuse(){revision=scenarioRevision;},dispose(){tiles.dispose();tileDrawing.dispose();}};
- }catch(reason){activeDrawing?.dispose();throw reason;}
+ return {tiles,scenery,vehicles:sprites.vehicles,prepareVehicleSprites:sprites.prepare,get assetBytes(){return sprites.assetBytes;},reuse(){revision=scenarioRevision;},dispose(){tiles.dispose();tileDrawing.dispose();sprites.dispose();}};
+ }catch(reason){activeDrawing?.dispose();vehicleSprites?.dispose();throw reason;}
 }
 export type SpriteCache=Awaited<ReturnType<typeof createSprites>>;
 let loadedSprites:Promise<SpriteCache>|undefined,loadedRevision=-1,loadedConfiguration='',completedSprites:SpriteCache|undefined;

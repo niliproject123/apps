@@ -1,14 +1,16 @@
 import {laneBridgeTravel,bridgeTravelHeight,type BridgeTravel} from './bridgeTravel';
 import {bridgeAcross,bridgePosition} from './bridgeGeometry';
-import {pointAtBay} from './terminalConnection';
 import {consumerGroups} from './kafkaTopology';
-import {cityRoutes,pavedRoutePoints,type TrafficRoute} from './cityLayout';
-import {curvedCenterline,offsetCurve,lanePath,sampleLane,type LanePath} from './laneGeometry';
+import {cityRoutes,type TrafficRoute} from './cityLayout';
+import {sampleLane,type LanePath} from './laneGeometry';
+import {trafficLanePaths} from './trafficLaneGeometry';
 import {project,type Direction} from './isometric';
 import type {VehicleKind} from './IsoVehicle';
 import {partitionLoads} from './kafkaTopology';
-import {terminalById,overpasses,terminals,type TerminalLayout} from './terminalLayout';
-export type TrafficUnit={id:string;route:number;index:number;waiting:boolean;kind:VehicleKind;partition:number;trailers:number;laneIndex:number;laneCount:number};
+import {overpasses} from './terminalLayout';
+import {renderModel} from './scenarioRuntime';
+import {TrafficFlow,vehicleTravelSpeed,vehicleSpacing} from './TrafficFlow';
+export type TrafficUnit={id:string;route:number;index:number;waiting:boolean;kind:VehicleKind;partition:number;trailers:number;laneIndex:number;laneCount:number;travelDistance?:number};
 export const makeTrafficUnits=(routes:TrafficRoute[]):TrafficUnit[]=>routes.flatMap((route,routeIndex)=>[false,true].flatMap(waiting=>{
  const expected=waiting?route.queue:route.moving,configured=waiting?route.queueLanes:route.laneTraffic;
  const counts=configured.reduce((sum,count)=>sum+count,0)===expected?configured:Array.from({length:route.lanes},(_,lane)=>Math.floor(expected/route.lanes)+(lane<expected%route.lanes?1:0));
@@ -18,14 +20,17 @@ export const trafficUnits=makeTrafficUnits(cityRoutes);
 export class CitySimulation {
  private paths:LanePath[][];
  private bridgePaths:BridgeTravel[][][];
+ private flow=new TrafficFlow(renderModel.visualization);
  constructor(private routes:TrafficRoute[]=cityRoutes){
- this.paths=routes.map(route=>{const origin=terminals.find(terminal=>terminal.producer&&terminal.topics.includes(route.topic)&&pointAtBay(terminal,route.points[0])),receiver=terminalById(route.terminal),center=curvedCenterline(pavedRoutePoints(route),route.lanes*11+18);
- return Array.from({length:route.lanes},(_,partition)=>{
- const points=offsetCurve(center,(partition-(route.lanes-1)/2)*22);
- const gatePoint=(terminal:TerminalLayout)=>{const gate=Math.round(partition*(terminal.instances-1)/Math.max(1,route.lanes-1));return terminal.wall==='front'?{u:terminal.u+(gate+1)*terminal.width/(terminal.instances+1),v:terminal.v+terminal.depth}:{u:terminal.u+terminal.width,v:terminal.v+(gate+1)*terminal.depth/(terminal.instances+1)};};
- if(origin)points.unshift(gatePoint(origin));if(!receiver.producer)points.push(gatePoint(receiver));return lanePath(points);
- });});
+ this.paths=routes.map(trafficLanePaths);
  this.bridgePaths=this.paths.map((lanes,index)=>lanes.map(path=>laneBridgeTravel(path,overpasses.filter(bridge=>bridge.topic===routes[index].topic))));
+ this.updateMeasurements(routes);
+ }
+ get units(){return this.flow.units;}
+ updateMeasurements(routes:TrafficRoute[]=cityRoutes){
+  this.routes=routes;
+  const lanes=routes.flatMap((route,index)=>partitionLoads[route.topic].map(load=>({...load,route:index,topic:route.topic,length:this.paths[index][load.id].length,sourceCount:routes.filter(other=>other.topic===route.topic&&other.terminal===route.terminal).length})));
+  this.flow.update(lanes,makeTrafficUnits(routes).filter(unit=>unit.waiting));
  }
  chain(unit:TrafficUnit){
  const path=this.paths[unit.route][unit.partition],chain=[this.pose(unit,this.distance(unit))];let distance=this.distance(unit);
@@ -33,15 +38,17 @@ export class CitySimulation {
  }
 
  elapsed=0;
- advance(seconds:number){this.elapsed+=seconds;}
+ advance(seconds:number){this.flow.advance(seconds);this.elapsed+=seconds;}
  private distance(unit:TrafficUnit){
  const route=this.routes[unit.route],path=this.paths[unit.route][unit.partition],length=path.length;
  const cycle=route.consumeEvery===Infinity?0:this.elapsed/route.consumeEvery-unit.partition/route.lanes,progress=((cycle%1)+1)%1;
  const queueSpacing=Math.max(76,partitionLoads[route.topic].reduce((largest,load)=>Math.max(largest,load.trailers*46+40),58));
  const queueRows=Math.ceil((consumerGroups.find(group=>group.id===route.terminal)?.waiting??0)/route.lanes),queueLength=queueRows*queueSpacing;
  let distance:number;
- if(unit.waiting){const row=((unit.laneIndex-Math.floor(cycle))%queueRows+queueRows)%queueRows;distance=length-(row+1-progress)*queueSpacing;}
- else {const available=Math.max(30,queueLength?length-queueLength-20:path.length);const load=partitionLoads[route.topic][unit.partition];const spacing=unit.kind==='semi'?unit.trailers*46+48:unit.kind==='truck'?70:unit.kind==='van'?52:36,visibleCount=Math.min(unit.laneCount,Math.max(1,Math.floor(available/spacing)));distance=unit.laneIndex>=visibleCount?-10000:((unit.laneIndex/visibleCount+this.elapsed*24*load.frequency/available)%1)*available;}
+ if(unit.waiting){const rows=Math.max(1,queueRows),row=((unit.laneIndex-Math.floor(cycle))%rows+rows)%rows;distance=length-(row+1-progress)*queueSpacing;}
+ else if(unit.travelDistance!==undefined)distance=unit.travelDistance;
+ // Fixed populations are used only by the explicit stress/legacy scene.
+ else {const available=Math.max(30,queueLength?length-queueLength-20:path.length),visibleCount=Math.min(unit.laneCount,Math.max(1,Math.floor(available/vehicleSpacing(unit))));distance=unit.laneIndex>=visibleCount?-10000:((unit.laneIndex/visibleCount+this.elapsed*vehicleTravelSpeed/available)%1)*available;}
  return distance;
  }
  position(unit:TrafficUnit,behind=0){
@@ -54,6 +61,6 @@ export class CitySimulation {
  let depth=point.u+point.v;
  for(const bridge of overpasses){if(height>0&&bridgeTravel?.bridge.id===bridge.id)depth=bridge.depth+1;else if(route.topic!==bridge.topic&&Math.abs(bridgeAcross(bridge,point))<bridge.lanes*11+40&&Math.abs(bridgePosition(bridge,point)-(bridge.start+bridge.ramp+bridge.deck/2))<bridge.deck/2+route.lanes*11+30)depth=bridge.depth-1;}
  const tangentAhead=sampleLane(path,Math.min(path.length,distance+2)),tangentBehind=sampleLane(path,Math.max(0,distance-2));
- return {...screen,u:point.u,v:point.v,pathDistance:distance,heading:Math.atan2(tangentAhead.v-tangentBehind.v,tangentAhead.u-tangentBehind.u),depth,direction:point.direction,visible:distance>=0};
+ return {...screen,u:point.u,v:point.v,pathDistance:distance,heading:Math.atan2(tangentAhead.v-tangentBehind.v,tangentAhead.u-tangentBehind.u),depth,direction:point.direction,visible:distance>=0&&distance<=path.length};
  }
 }

@@ -3,16 +3,20 @@ import {project} from './isometric';
 import type {Broker,PartitionPlacement} from './scenarioTypes';
 import type {Selection} from './model';
 import {drawBrokerBuilding,drawReplicaModule,polygon} from './brokerGeometry';
-import {partitionLanes} from './partitionLanes';
 type Replica={topic:string;placement:PartitionPlacement};
-type Entry={topic:string;placement:PartitionPlacement|null;count:number};
-type Token={topic:string;partitionId:number|null;brokerId:string;count:number;x:number;y:number;leader:boolean;inSync:boolean|null};
-type Building={broker:Broker;u:number;v:number;image:HTMLCanvasElement;tokens:Token[];left:number;top:number};
+type Token={topic:string;partitionId:number;brokerId:string;x:number;y:number;leader:boolean;inSync:boolean|null;outline:{x:number;y:number}[]};
+type Building={broker:Broker;u:number;v:number;storageDepth:number;image:HTMLCanvasElement;tokens:Token[];left:number;top:number};
 type Group={name:string;u:number;v:number;width:number;depth:number};
 type District={buildings:Building[];groups:Group[];center:{x:number;y:number};replicas:number;bytes:number};
 let prepared:District|undefined,preparedKey='',source='';
+export type BrokerHover={brokerId:string|null;enlargement:number};
+const noHover:BrokerHover={brokerId:null,enlargement:1};
+function magnification(building:Building,hover:BrokerHover){return {factor:hover.brokerId===building.broker.id?hover.enlargement:1,anchor:project(building.u+133,building.v+Math.min(180,building.storageDepth/2))};}
+function buildingOrder(buildings:Building[],hover:BrokerHover){return buildings.slice().sort((a,b)=>Number(a.broker.id===hover.brokerId)-Number(b.broker.id===hover.brokerId)||a.u+a.v-b.u-b.v);}
+function spriteDimensions(depth:number){return {width:Math.ceil((depth+360)*1.5),height:Math.ceil(((depth+300)/2+160)*1.5),left:-depth-46,top:-122};}
 function inside(x:number,y:number,points:{x:number;y:number}[]){let result=false;for(let index=0,previous=points.length-1;index<points.length;previous=index++){const before=points[index],after=points[previous];if((before.y>y)!==(after.y>y)&&x<(after.x-before.x)*(y-before.y)/(after.y-before.y)+before.x)result=!result;}return result;}
 function hosted(brokerId:string):Replica[]{return Object.entries(renderModel.cluster.partitions).flatMap(([topic,partitions])=>partitions.filter(partition=>partition.replicaBrokerIds.includes(brokerId)).map(placement=>({topic,placement})));}
+function yardDepth(brokerId:string){return Math.max(240,150+Math.ceil(hosted(brokerId).length/5)*48);}
 function relevant(topic:string,partitionId:number|null,brokerId:string,selection:Selection|null,visibleTopics:string[]){
  if(!visibleTopics.includes(topic))return false;
  if(!selection)return true;
@@ -29,65 +33,67 @@ function prepareDistrict(selection:Selection|null,visibleTopics:string[]):Distri
  for(const building of prepared?.buildings??[])building.image.width=building.image.height=0;
  const groups=new Map<string,Broker[]>();
  for(const broker of renderModel.cluster.brokers){const name=[broker.zone?`AZ ${broker.zone}`:'',broker.rack?`Rack ${broker.rack}`:''].filter(Boolean).join(' · ')||'Brokers';groups.set(name,[...(groups.get(name)??[]),broker]);}
- const storageDepth=Math.max(230,...renderModel.cluster.brokers.map(broker=>{const copies=hosted(broker.id),modules=copies.length<=24?copies.length:new Set(copies.map(copy=>copy.topic)).size;return 150+Math.ceil(modules/6)*25;})),stride=storageDepth+22;
- const spriteBytes=Math.ceil((storageDepth+220)*1.5)*Math.ceil(((storageDepth+180)/2+130)*1.5)*4*renderModel.cluster.brokers.length;
+ const spriteBytes=renderModel.cluster.brokers.reduce((sum,broker)=>{const size=spriteDimensions(yardDepth(broker.id));return sum+size.width*size.height*4;},0);
  if(spriteBytes>64*1024*1024)throw new Error('Broker District exceeds its 64 MiB sprite budget. Send a smaller, explicitly scoped broker/topic topology.');
- const ordered=[...groups].sort(([a],[b])=>a.localeCompare(b)),columns=Math.max(1,Math.ceil(Math.sqrt(ordered.length))),slots=ordered.map(([name,brokers])=>{const columns=Math.min(4,Math.ceil(Math.sqrt(brokers.length)));return {name,brokers,columns,width:columns*200+26,depth:Math.ceil(brokers.length/columns)*stride+36};});
+ const ordered=[...groups].sort(([a],[b])=>a.localeCompare(b)),columns=Math.max(1,Math.ceil(Math.sqrt(ordered.length))),slots=ordered.map(([name,brokers])=>{const columns=Math.min(4,Math.ceil(Math.sqrt(brokers.length))),stride=Math.max(...brokers.map(broker=>yardDepth(broker.id)))+40;return {name,brokers,columns,stride,width:columns*300+26,depth:Math.ceil(brokers.length/columns)*stride+36+(columns-1)*36};});
  const columnWidth=Math.max(200,...slots.map(slot=>slot.width))+24,rowDepth=Math.max(260,...slots.map(slot=>slot.depth))+24,totalWidth=columns*columnWidth,totalDepth=Math.ceil(slots.length/columns)*rowDepth;
- const bounds=renderModel.worldBounds,center={x:bounds.x+bounds.width*.55,y:bounds.y+bounds.height*.46},origin={u:center.y+center.x/2-totalWidth/2,v:center.y-center.x/2-totalDepth/2};
+ // Reserve a separate northern infrastructure area instead of covering the
+ // application campuses. Include road widths when choosing its boundary.
+ const campuses=Object.values(renderModel.cityBuildings),terminals=renderModel.terminals,roadPoints=renderModel.cityRoutes.flatMap(route=>route.points.map(point=>({...point,v:point.v-route.lanes*11-40})));
+ const minimumV=Math.min(...campuses.map(campus=>campus.v),...terminals.map(terminal=>terminal.v),...roadPoints.map(point=>point.v));
+ const minimumU=Math.min(...campuses.map(campus=>campus.u)),maximumU=Math.max(...campuses.map(campus=>campus.u+campus.width));
+ const origin={u:(minimumU+maximumU-totalWidth)/2,v:minimumV-totalDepth-120},center=project(origin.u+totalWidth/2,origin.v+totalDepth/2);
  const buildings:Building[]=[],districtGroups:Group[]=[];
  slots.forEach((slot,index)=>{
   const u=origin.u+(index%columns)*columnWidth,v=origin.v+Math.floor(index/columns)*rowDepth;
   districtGroups.push({name:slot.name,u,v,width:slot.width,depth:slot.depth});
   slot.brokers.slice().sort((a,b)=>a.id.localeCompare(b.id)).forEach((broker,index)=>{
-   const buildingU=u+14+(index%slot.columns)*200,buildingV=v+28+Math.floor(index/slot.columns)*stride,replicas=hosted(broker.id);
-   // Dense brokers use explicit topic-count modules in overview. Selection
-   // resolves them to the exact partition copy, never an invented placement.
-   const entries:Entry[]=replicas.length<=24?replicas.map(replica=>({...replica,count:1})):Object.keys(renderModel.topics).flatMap<Entry>(topic=>{
-    const copies=replicas.filter(replica=>replica.topic===topic);if(!copies.length)return [];
-    if(copies.length===1)return [{...copies[0],count:1}];
-    if(selection?.kind==='partition'&&selection.name===topic){const copy=copies.find(replica=>replica.placement.partitionId===selection.partitionId);return copy?[{...copy,count:1}]:[{topic,placement:null,count:copies.length}];}
-    return [{topic,placement:null,count:copies.length}];
-   });
-   const left=-storageDepth-20,top=-110,image=document.createElement('canvas');image.width=Math.ceil((storageDepth+220)*1.5);image.height=Math.ceil(((storageDepth+180)/2+130)*1.5);const drawing=image.getContext('2d');if(!drawing)throw new Error('Broker sprite Canvas 2D is unavailable.');drawing.setTransform(1.5,0,0,1.5,-left*1.5,-top*1.5);drawBrokerBuilding(drawing,storageDepth);
+   const buildingU=u+14+(index%slot.columns)*300,buildingV=v+28+Math.floor(index/slot.columns)*slot.stride+(index%slot.columns)*36,replicas=hosted(broker.id),storageDepth=yardDepth(broker.id);
+   // Every cartridge is an actual reported/demo replica. Selection changes
+   // prominence only, so copies never disappear into aggregate counters.
+   const entries=replicas.slice().sort((a,b)=>a.topic.localeCompare(b.topic)||a.placement.partitionId-b.placement.partitionId);
+   const {left,top,width,height}=spriteDimensions(storageDepth),image=document.createElement('canvas');image.width=width;image.height=height;const drawing=image.getContext('2d');if(!drawing)throw new Error('Broker sprite Canvas 2D is unavailable.');drawing.setTransform(1.5,0,0,1.5,-left*1.5,-top*1.5);drawBrokerBuilding(drawing,storageDepth);
    const tokens:Token[]=[];
    entries.forEach((entry,index)=>{
-    const partition=entry.placement,tokenU=18+(index%6)*25,tokenV=132+Math.floor(index/6)*25,partitionId=partition?.partitionId??null,leader=partition?.leaderBrokerId===broker.id,inSync=partition?.inSyncReplicaBrokerIds===null||!partition?null:partition.inSyncReplicaBrokerIds.includes(broker.id),focused=relevant(entry.topic,partitionId,broker.id,selection,visibleTopics);
-    drawing.save();drawing.globalAlpha=focused?1:.2;drawReplicaModule(drawing,tokenU,tokenV,renderModel.themes[entry.topic].accent,leader,inSync,entry.count,!!selection&&focused);drawing.restore();
-    const anchor=project(buildingU+tokenU+11,buildingV+tokenV+12,24);tokens.push({topic:entry.topic,partitionId,brokerId:broker.id,count:entry.count,...anchor,leader,inSync});
+    const partition=entry.placement,tokenU=18+(index%5)*48,tokenV=138+Math.floor(index/5)*48,partitionId=partition.partitionId,leader=partition.leaderBrokerId===broker.id,inSync=partition.inSyncReplicaBrokerIds===null?null:partition.inSyncReplicaBrokerIds.includes(broker.id),focused=relevant(entry.topic,partitionId,broker.id,selection,visibleTopics);
+    drawing.save();drawing.globalAlpha=focused?1:.22;drawReplicaModule(drawing,tokenU,tokenV,renderModel.themes[entry.topic].accent,leader,inSync,partitionId,!!selection&&focused);drawing.restore();
+    const anchor=project(buildingU+tokenU+20,buildingV+tokenV+21,37),outline=[[0,0,35],[40,0,35],[40,0,10],[40,42,10],[0,42,10],[0,42,35]].map(([u,v,height])=>project(buildingU+tokenU+u,buildingV+tokenV+v,height));tokens.push({topic:entry.topic,partitionId,brokerId:broker.id,...anchor,leader,inSync,outline});
    });
-   buildings.push({broker,u:buildingU,v:buildingV,image,tokens,left,top});
+   buildings.push({broker,u:buildingU,v:buildingV,storageDepth,image,tokens,left,top});
   });
  });
  const replicas=Object.values(renderModel.cluster.partitions).flat().reduce((sum,partition)=>sum+partition.replicaBrokerIds.length,0),bytes=buildings.reduce((sum,building)=>sum+building.image.width*building.image.height*4,0);
  prepared={buildings,groups:districtGroups,center,replicas,bytes};preparedKey=key;source=currentSource;return prepared;
 }
-export function drawBrokerDistrict(drawing:CanvasRenderingContext2D,selection:Selection|null,visibleTopics:string[],scale:number,visible:{x:number;y:number;width:number;height:number}){
+export function drawBrokerDistrict(drawing:CanvasRenderingContext2D,selection:Selection|null,visibleTopics:string[],scale:number,visible:{x:number;y:number;width:number;height:number},hover:BrokerHover=noHover){
  const district=prepareDistrict(selection,visibleTopics);drawing.save();
- for(const group of district.groups){const {u,v,width,depth}=group;polygon(drawing,[[u,v],[u+width,v],[u+width,v+depth],[u,v+depth]].map(([u,v])=>project(u,v)),'#c7c9af','#8b9c88');}
- const selectedTokens:Token[]=[];
- for(const building of district.buildings.slice().sort((a,b)=>a.u+a.v-b.u-b.v)){
+ for(const group of district.groups){const {u,v,width,depth}=group;polygon(drawing,[[u-8,v-8],[u+width+8,v-8],[u+width+8,v+depth+8],[u-8,v+depth+8]].map(([u,v])=>project(u,v)),'#b8c69a');polygon(drawing,[[u,v],[u+width,v],[u+width,v+depth],[u,v+depth]].map(([u,v])=>project(u,v)),'#c7c9af','#8b9c88');polygon(drawing,[[u+4,v+6],[u+width-4,v+6],[u+width-4,v+21],[u+4,v+21]].map(([u,v])=>project(u,v)),'#e2d7b7');for(const corner of [[u+8,v+depth-12],[u+width-12,v+12]]){const point=project(corner[0],corner[1],7);drawing.fillStyle='#81a466';drawing.beginPath();drawing.ellipse(point.x,point.y,8,5,0,0,Math.PI*2);drawing.fill();}}
+ for(const building of buildingOrder(district.buildings,hover)){
   const position=project(building.u,building.v),left=position.x+building.left,top=position.y+building.top,width=building.image.width/1.5,height=building.image.height/1.5;
-  const onScreen=left+width>=visible.x&&left<=visible.x+visible.width&&top+height>=visible.y&&top<=visible.y+visible.height;
-  if(onScreen)drawing.drawImage(building.image,left,top,width,height);
-  if(selection?.kind==='broker'&&selection.name===building.broker.id){drawing.strokeStyle='#fff0a2';drawing.lineWidth=2/scale;drawing.beginPath();const depth=-building.left-20;[[3,3],[179,3],[179,depth+3],[3,depth+3]].map(([u,v])=>project(building.u+u,building.v+v,8)).forEach((point,index)=>index?drawing.lineTo(point.x,point.y):drawing.moveTo(point.x,point.y));drawing.closePath();drawing.stroke();}
-  if(scale>.24||selection?.kind==='broker'&&selection.name===building.broker.id||selection?.kind==='partition'&&building.tokens.some(token=>token.partitionId===selection.partitionId&&token.topic===selection.name)){
+  const {factor,anchor}=magnification(building,hover),drawLeft=anchor.x+(left-anchor.x)*factor,drawTop=anchor.y+(top-anchor.y)*factor;
+  const onScreen=drawLeft+width*factor>=visible.x&&drawLeft<=visible.x+visible.width&&drawTop+height*factor>=visible.y&&drawTop<=visible.y+visible.height;
+  drawing.save();drawing.translate(anchor.x,anchor.y);drawing.scale(factor,factor);drawing.translate(-anchor.x,-anchor.y);
+  const active=!selection||selection.kind==='broker'&&selection.name===building.broker.id||building.tokens.some(token=>relevant(token.topic,token.partitionId,token.brokerId,selection,visibleTopics));
+  if(onScreen){drawing.globalAlpha=active||hover.brokerId===building.broker.id?1:.4;drawing.drawImage(building.image,left,top,width,height);drawing.globalAlpha=1;}
+  if(hover.brokerId===building.broker.id||selection?.kind==='broker'&&selection.name===building.broker.id){drawing.strokeStyle='#fff0a2';drawing.lineWidth=2/(scale*factor);drawing.beginPath();[[-14,-14],[280,-14],[280,building.storageDepth+14],[-14,building.storageDepth+14]].map(([u,v])=>project(building.u+u,building.v+v,1)).forEach((point,index)=>index?drawing.lineTo(point.x,point.y):drawing.moveTo(point.x,point.y));drawing.closePath();drawing.stroke();}
+  if(scale>.24||hover.brokerId===building.broker.id||selection?.kind==='broker'&&selection.name===building.broker.id||selection?.kind==='partition'&&building.tokens.some(token=>token.partitionId===selection.partitionId&&token.topic===selection.name)){
    // Dedicated campus-edge anchor keeps the pole clear of server roof props.
    const anchor=project(building.u+3,building.v+120),top=project(building.u+3,building.v+120,156);drawing.strokeStyle='#727b74';drawing.lineWidth=1/scale;drawing.beginPath();drawing.moveTo(anchor.x,anchor.y);drawing.lineTo(top.x,top.y);drawing.stroke();
    drawing.font=`600 ${Math.min(28,12/scale)}px system-ui`;drawing.textAlign='center';const width=drawing.measureText(building.broker.name).width+14;drawing.fillStyle='#f5eed1';drawing.fillRect(top.x-width/2,top.y-16/scale,width,20/scale);drawing.fillStyle='#3b5155';drawing.fillText(building.broker.name,top.x,top.y-3/scale);
   }
-  for(const token of building.tokens)if(selection?.kind==='partition'&&token.topic===selection.name&&token.partitionId===selection.partitionId)selectedTokens.push(token);
+  drawing.restore();
  }
  if(scale>.25)for(const group of district.groups){const label=project(group.u+group.width/2,group.v+group.depth,5);drawing.font=`600 ${11/scale}px system-ui`;drawing.textAlign='center';const width=drawing.measureText(group.name).width+10/scale;drawing.fillStyle='#e9e8cddd';drawing.fillRect(label.x-width/2,label.y-10/scale,width,16/scale);drawing.fillStyle='#425652';drawing.fillText(group.name,label.x,label.y+2/scale);}
- if(scale>.32)for(const token of selectedTokens){const label=`${token.leader?'Leader':'Follower'} · ${token.inSync===null?'ISR unknown':token.inSync?'in ISR':'outside ISR'}`;drawing.font=`600 ${10/scale}px system-ui`;drawing.textAlign='center';const width=drawing.measureText(label).width+8/scale;drawing.fillStyle='#f7efd5e6';drawing.fillRect(token.x-width/2,token.y+9/scale,width,15/scale);drawing.fillStyle='#304c51';drawing.fillText(label,token.x,token.y+20/scale);}
- if(selection?.kind==='partition'&&selection.anchor){drawing.strokeStyle='#7b958c';drawing.lineWidth=1.4/scale;drawing.setLineDash([4/scale,6/scale]);for(const token of selectedTokens){drawing.beginPath();drawing.moveTo(selection.anchor.x,selection.anchor.y);drawing.bezierCurveTo(selection.anchor.x,selection.anchor.y-70,token.x,token.y-70,token.x,token.y);drawing.stroke();}drawing.setLineDash([]);}
- drawing.restore();return {replicas:district.replicas,connections:selection?.kind==='partition'&&selection.anchor?selectedTokens.length:0,center:district.center,bytes:district.bytes};
+ drawing.restore();return {replicas:district.replicas,connections:0,center:district.center,bytes:district.bytes};
 }
-export function pickBrokerDistrict(x:number,y:number,selection:Selection|null,visibleTopics:string[]):Selection|null{
+export function pickBrokerDistrict(x:number,y:number,selection:Selection|null,visibleTopics:string[],hover:BrokerHover=noHover):Selection|null{
  const district=prepareDistrict(selection,visibleTopics);
- for(const building of district.buildings.slice().sort((a,b)=>b.u+b.v-a.u-a.v)){
-  for(const token of building.tokens)if(Math.abs(x-token.x)<20&&Math.abs(y-token.y)<17){if(token.partitionId===null)return {kind:'topic',name:token.topic};const lane=partitionLanes().find(lane=>lane.topic===token.topic&&lane.partitionId===token.partitionId),anchor=selection?.kind==='partition'&&selection.name===token.topic&&selection.partitionId===token.partitionId?selection.anchor:lane?.points[Math.floor(lane.points.length/2)];return {kind:'partition',name:token.topic,partitionId:token.partitionId,anchor};}
-  const outline=[[12,10,92],[164,10,92],[164,10,0],[164,116,0],[12,116,0],[12,116,92]].map(([u,v,height])=>project(building.u+u,building.v+v,height));if(inside(x,y,outline))return {kind:'broker',name:building.broker.id};
+ for(const building of buildingOrder(district.buildings,hover).reverse()){
+  const {factor,anchor}=magnification(building,hover),localX=anchor.x+(x-anchor.x)/factor,localY=anchor.y+(y-anchor.y)/factor;
+  for(const token of building.tokens.slice().reverse())if(visibleTopics.includes(token.topic)&&inside(localX,localY,token.outline))return {kind:'partition',name:token.topic,partitionId:token.partitionId,replicaBrokerId:token.brokerId};
+  const outline=[[12,10,92],[164,10,92],[164,10,0],[164,116,0],[12,116,0],[12,116,92]].map(([u,v,height])=>project(building.u+u,building.v+v,height));
+  const ground=[[-14,-14],[280,-14],[280,building.storageDepth+14],[-14,building.storageDepth+14]].map(([u,v])=>project(building.u+u,building.v+v));
+  if(inside(localX,localY,outline)||inside(localX,localY,ground)||hover.brokerId===building.broker.id&&inside(x,y,ground))return {kind:'broker',name:building.broker.id};
  }
  return null;
 }

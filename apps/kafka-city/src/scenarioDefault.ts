@@ -11,7 +11,7 @@ export const defaultScenario:ScenarioConfig={
  },
  state:{topics:{orders:{messagesPerSecond:10000},payments:{messagesPerSecond:3000},inventory:{messagesPerSecond:2000},fulfilments:{messagesPerSecond:1500}},consumerGroups:{'orders-inventory':{consumptionRate:2000,lag:0},'shipping-inventory':{consumptionRate:1800,lag:2000},'notification-fulfilments':{consumptionRate:1200,lag:3000},'analytics-fulfilments':{consumptionRate:1500,lag:0},'inventory-orders':{consumptionRate:10000,lag:0},'shipping-orders':{consumptionRate:8000,lag:4000},'fraud-payments':{consumptionRate:2800,lag:6000},'payment-orders':{consumptionRate:10000,lag:20},'analytics-realtime':{consumptionRate:4500,lag:10000},'analytics-audit':{consumptionRate:10000,lag:0},'notification-delivery':{consumptionRate:1500,lag:28000}}},
  layout:{
- services:{Inventory:{u:-620,v:-450,width:145,depth:110},Shipping:{u:300,v:850,width:155,depth:115},Fraud:{u:1550,v:-200,width:145,depth:110},Orders:{u:-200,v:180,width:130,depth:110},Payment:{u:450,v:-80,width:150,depth:110},Analytics:{u:1000,v:450,width:150,depth:110},Notification:{u:1100,v:-650,width:160,depth:120}},
+ services:{},
  terminals:{},
  topics:{},routes:{},overpasses:[],
 

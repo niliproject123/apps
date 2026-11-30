@@ -22,7 +22,7 @@ const manifest={format:1,version,requiredNode:'20.19+',files:Object.fromEntries(
 entries.push({name:'kafka-city/bundle-manifest.json',data:Buffer.from(JSON.stringify(manifest,null,2))});
 entries.sort((a,b)=>a.name.localeCompare(b.name));
 if(new Set(entries.map(entry=>entry.name)).size!==entries.length)throw new Error('Duplicate bundle paths.');
-if(entries.some(entry=>/node_modules|\.kafka-city|access-token|snapshot\.json|\.git\//.test(entry.name)))throw new Error('Forbidden private or development file in bundle.');
+if(entries.some(entry=>/node_modules|\.kafka-city|access-token|snapshot\.json|runtime\.json|\.git\//.test(entry.name)))throw new Error('Forbidden private or development file in bundle.');
 const archive=zipBundle(entries),directory=resolve(repository,'releases');await mkdir(directory,{recursive:true});
 const output=resolve(directory,`kafka-city-skill-v${version}.zip`);await writeFile(output,archive);await writeFile(`${output}.sha256`,`${createHash('sha256').update(archive).digest('hex')}  kafka-city-skill-v${version}.zip\n`);
 console.log(JSON.stringify({archive:output,bytes:archive.length,files:entries.length,requiredNode:'20.19+',runtimePackagesToInstall:0},null,2));

@@ -3,7 +3,7 @@ import {vehicleSpriteMarkup} from './vehicleSpriteDrawing';
 import {topicTheme} from './topicTheme';
 import type {Bounds,Sprite} from './canvasSprites';
 
-export type VehicleSpriteKind='car'|'van'|'truck'|'tractor'|'trailer';
+export type VehicleSpriteKind='ebike'|'scooter'|'car'|'van'|'truck'|'tractor'|'trailer';
 type Rasterize=(markup:string,bounds:Bounds)=>Promise<Sprite>;
 const sheets=new Map<string,Promise<Sprite[]>>();
 const frameBounds={x:-45,y:-40,width:90,height:70};

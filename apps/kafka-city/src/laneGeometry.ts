@@ -4,16 +4,29 @@ const gap=(a:GroundPoint,b:GroundPoint)=>Math.hypot(b.u-a.u,b.v-a.v);
 const blend=(a:GroundPoint,b:GroundPoint,t:number)=>({u:a.u+(b.u-a.u)*t,v:a.v+(b.v-a.v)*t});
 export function curvedCenterline(points:GroundPoint[],radius:number):GroundPoint[]{
  if(points.length<2)throw new Error('A lane path needs two distinct points');
+ // Graph splits on a straight road must not reduce the next bend's clearance.
+ points=points.filter((point,index)=>{
+  if(index===0||index===points.length-1)return true;
+  const before=points[index-1],after=points[index+1],du=point.u-before.u,dv=point.v-before.v,afterU=after.u-point.u,afterV=after.v-point.v;
+  return Math.abs(du*afterV-dv*afterU)>.001||du*afterU+dv*afterV<=0;
+ });
  const result:GroundPoint[]=[points[0]];
  for(let index=1;index<points.length-1;index++){
  const before=points[index-1],corner=points[index],after=points[index+1],incoming=gap(before,corner),outgoing=gap(corner,after);
  if(!incoming||!outgoing)throw new Error('A lane path contains duplicate waypoints');
  const cross=(corner.u-before.u)*(after.v-corner.v)-(corner.v-before.v)*(after.u-corner.u);
  if(Math.abs(cross)<.001){result.push(corner);continue;}
- const reach=Math.min(radius,incoming*.45,outgoing*.45),start=blend(corner,before,reach/incoming),end=blend(corner,after,reach/outgoing);
+ // End approaches have only one bend; don't reserve half their length for
+ // a nonexistent second turn. Interior runs still reserve space at both ends.
+ const reach=Math.min(radius,incoming*(index===1?.9:.45),outgoing*(index===points.length-2?.9:.45)),start=blend(corner,before,reach/incoming),end=blend(corner,after,reach/outgoing);
  result.push(start);
- const samples=Math.max(12,Math.ceil(reach/2));
- for(let step=1;step<=samples;step++){const t=step/samples;result.push(blend(blend(start,corner,t),blend(corner,end,t),t));}
+ const incomingU=(corner.u-before.u)/incoming,incomingV=(corner.v-before.v)/incoming,outgoingU=(after.u-corner.u)/outgoing,outgoingV=(after.v-corner.v)/outgoing;
+ const angle=Math.atan2(incomingU*outgoingV-incomingV*outgoingU,incomingU*outgoingU+incomingV*outgoingV),turnRadius=reach/Math.tan(Math.abs(angle)/2),sign=Math.sign(angle);
+ const center={u:start.u-incomingV*sign*turnRadius,v:start.v+incomingU*sign*turnRadius},fromU=start.u-center.u,fromV=start.v-center.v;
+ const samples=Math.max(12,Math.ceil(Math.abs(angle)*turnRadius/2));
+ // Circular arcs keep constant curvature. Quadratic bends can have a radius
+ // smaller than the lane offset and make inside lanes reverse direction.
+ for(let step=1;step<=samples;step++){const turn=angle*step/samples,cos=Math.cos(turn),sin=Math.sin(turn);result.push(step===samples?end:{u:center.u+fromU*cos-fromV*sin,v:center.v+fromU*sin+fromV*cos});}
  }
  result.push(points[points.length-1]);return result;
 }

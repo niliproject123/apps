@@ -1,7 +1,18 @@
+import {defaultScenario} from './scenarioDefault';
+import {presetFromAddress} from './scenarioPresets';
+import {prepareScenario} from './scenarioPreparation';
+import {setInitialScenario} from './initialScenario';
+
 const host=document.getElementById('root');
 if(!host)throw new Error('Kafka City requires its root element.');
 host.textContent='Loading Kafka City…';
-void import('./main').catch(reason=>{
+async function start(){
+ const config=presetFromAddress()??structuredClone(defaultScenario);
+ const model=await prepareScenario(config,message=>{host!.textContent=message;});
+ setInitialScenario(config,model);
+ await import('./main');
+}
+void start().catch(reason=>{
  console.error('Kafka City startup failed:',reason);
  const message=document.createElement('section');
  message.setAttribute('role','alert');

@@ -9,6 +9,8 @@ import {Field,Choice,cleanReferences} from './ScenarioFields';
 import {addGroup,addTopic} from './scenarioActions';
 import {ObjectValues} from './ObjectValues';
 import {liveSnapshot} from './liveData';
+import {InspectorNavigation} from './InspectorNavigation';
+import type {InspectorNavigation as Navigation} from './useInspectorHistory';
 
 type Item={kind:'service'|'topic'|'producer'|'group';id:string;title:string;selection:Selection};
 const identity=(item:Item)=>`${item.kind}/${item.id}`;
@@ -21,7 +23,7 @@ function selectedItem(selection:Exclude<Selection,{kind:'partition'|'broker'}>,c
  return {kind:selection.producer?'producer':'group',id,title:id,selection};
 }
 
-export function ObjectConfiguration({configuration,selected,onSelect,onApply}:{configuration:ScenarioConfig;selected:Selection|null;onSelect:(selection:Selection|null)=>void;onApply:(config:ScenarioConfig)=>Promise<void>}){
+export function ObjectConfiguration({configuration,selected,onSelect,onApply,navigation}:{configuration:ScenarioConfig;selected:Selection|null;onSelect:(selection:Selection|null)=>void;onApply:(config:ScenarioConfig)=>Promise<void>;navigation:Navigation}){
  const [items,setItems]=useState<Item[]>([]),[activeId,setActiveId]=useState(''),[draft,setDraft]=useState(()=>structuredClone(configuration)),[error,setError]=useState(''),[message,setMessage]=useState('');
  const open=(item:Item)=>{setItems(previous=>previous.some(existing=>identity(existing)===identity(item))?previous:[...previous,item]);setActiveId(identity(item));};
  useEffect(()=>{if(selected&&!storageSelection(selected))try{open(selectedItem(selected,configuration));setError('');}catch(reason){setError(String(reason));console.error(reason);}},[selected]);
@@ -31,14 +33,16 @@ export function ObjectConfiguration({configuration,selected,onSelect,onApply}:{c
   setItems(previous=>previous.filter(exists));
  },[configuration]);
  const active=items.find(item=>identity(item)===activeId&&(item.kind==='service'?configuration.topology.services.some(value=>value.id===item.id):item.kind==='topic'?configuration.topology.topics.some(value=>value.id===item.id):item.kind==='producer'?configuration.topology.producers.some(value=>value.id===item.id):configuration.topology.consumerGroups.some(value=>value.id===item.id)));
- useEffect(()=>{if(!storageSelection(selected)&&items.length&&!active){const next=items.at(-1)!;setActiveId(identity(next));onSelect(next.selection);}},[items,activeId]);
+ useEffect(()=>{if(selected&&!storageSelection(selected)&&items.length&&!active){const next=items.at(-1)!;setActiveId(identity(next));onSelect(next.selection);}},[items,activeId,selected]);
  const edit=(change:(config:ScenarioConfig)=>void)=>{try{const next=structuredClone(draft);change(next);setDraft(next);setError('');setMessage('Draft changed. Apply to update the city.');}catch(reason){setError(String(reason));console.error(reason);}};
  const close=(item:Item)=>{const remaining=items.filter(existing=>identity(existing)!==identity(item));setItems(remaining);if(identity(item)===activeId){const next=remaining.at(-1);setActiveId(next?identity(next):'');onSelect(next?.selection??null);}};
  const newGroup=(service:string,topic?:string)=>edit(next=>{const topicId=topic??next.topology.topics[0]?.id;if(!topicId)throw new Error('Create a topic before adding a consumer group.');const id=addGroup(next,service,topicId);open({kind:'group',id,title:id,selection:{kind:'terminal',id,name:service,topic:topicId,producer:false}});});
  const producer=active?.kind==='producer'?draft.topology.producers.find(item=>item.id===active.id):undefined;
- if(storageSelection(selected))return <ClusterInspector configuration={configuration} selection={selected} onSelect={onSelect}/>;
+ if(storageSelection(selected))return <ClusterInspector configuration={configuration} selection={selected} onSelect={onSelect} navigation={navigation}/>;
+ if(!selected&&!error)return null;
  if(!items.length&&!error)return null;
  return <section className="object-configuration" aria-label="Item inspector"><div className="scenario-heading"><h2>Inspect item</h2><button aria-label="Close item tabs" onClick={()=>{setItems([]);setError('');onSelect(null);}}>×</button></div>
+ <InspectorNavigation navigation={navigation}/>
  <div className="object-tabs" role="tablist" aria-label="Selected city items">{items.map(item=><div key={identity(item)}><button role="tab" aria-selected={identity(item)===activeId} aria-controls="object-settings" id={`tab-${item.kind}-${item.id}`} onClick={()=>{setActiveId(identity(item));onSelect(item.selection);}}>{item.title}</button><button aria-label={`Close ${item.title} tab`} onClick={()=>close(item)}>×</button></div>)}</div>
  <div className="scenario-content" id="object-settings" role="tabpanel" aria-labelledby={active?`tab-${active.kind}-${active.id}`:undefined}>
  {active&&<ObjectValues configuration={configuration} selection={active.selection}/>}

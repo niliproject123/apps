@@ -4,19 +4,36 @@ import {buildLayout,routePoints} from './scenarioLayout';
 import {automaticOverpasses} from './autoRouting';
 import {automaticSpatialLayout,spatialLayout,rememberSpatialLayout} from './spatialLayout';
 import {RoadLayoutConflict} from './roadLayoutConflict';
-export function computeLayout(topology:TopologyModel,overrides:LayoutModel){
+export function computeLayout(topology:TopologyModel,overrides:LayoutModel,progress?:(message:string)=>void){
  if(!automaticSpatialLayout(overrides))return routeLayout(topology,overrides);
  let conflict:RoadLayoutConflict|undefined;
+ let failedSpacing=1,fittedSpacing=1,attemptCount=0;
+ let bestLayout:ReturnType<typeof routeLayout>|undefined,bestPositions:LayoutModel|undefined;
  // Constraint search: each candidate retains all routing rules. Never render
  // a partial layout or relax clearance to accept an unsuccessful candidate.
- for(const expansion of [1,1.15,1.35,1.6]){
+ const attempt=(expansion:number)=>{
+  attemptCount++;
+  progress?.(`Checking campus spacing ${expansion.toFixed(2)}× (attempt ${attemptCount})…`);
   const candidate=spatialLayout(topology,overrides,expansion);
-  try{const layout=routeLayout(topology,candidate);rememberSpatialLayout(topology,overrides,candidate);return layout;}catch(error){
+  try{const layout=routeLayout(topology,candidate);bestLayout=layout;bestPositions=candidate;return true;}catch(error){
    if(!(error instanceof RoadLayoutConflict))throw error;
-   conflict=error;
+   conflict=error;return false;
   }
+ };
+ // Begin with measured minimum clearances, then grow only until roads fit.
+ while(fittedSpacing<=4){
+  if(attempt(fittedSpacing))break;
+  failedSpacing=fittedSpacing;if(fittedSpacing===4)break;fittedSpacing=Math.min(4,fittedSpacing*1.25);
  }
- throw new Error(`Automatic layout could not fit all roads after four corridor allocations. ${conflict?.message} Reduce topic fan-out or provide a manual layout.`);
+ if(!bestLayout||!bestPositions)throw new Error(`Automatic layout could not fit all roads up to 4× spacing after ${attemptCount} attempts. ${conflict?.message} Reduce topic fan-out or provide a manual layout.`);
+ // Tighten the last failed/successful interval to 1% of base spacing.
+ // Routing can change between candidates; retain an actually validated result.
+ for(let step=0;step<6&&fittedSpacing-failedSpacing>.01;step++){
+  const middle=(failedSpacing+fittedSpacing)/2;if(attempt(middle))fittedSpacing=middle;else failedSpacing=middle;
+ }
+ rememberSpatialLayout(topology,overrides,bestPositions);
+ progress?.(`Roads fit at ${fittedSpacing.toFixed(2)}× spacing; preparing city…`);
+ return bestLayout;
 }
 function routeLayout(topology:TopologyModel,overrides:LayoutModel){
  const config={topology,layout:overrides},{buildings,terminals}=buildLayout(config),routes:Route[]=[];
