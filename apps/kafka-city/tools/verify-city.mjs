@@ -1,7 +1,7 @@
 import {runEditorChecks} from './editor-checks.mjs';
 import {runScenarioChecks} from './scenario-checks.mjs';
 import assert from 'node:assert/strict';
-import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
+import {readFile,writeFile,mkdtemp,rm,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,dirname,basename} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -11,9 +11,10 @@ import ts from 'typescript';
 const temporaryDirectory=await mkdtemp(join(tmpdir(),'kafka-city-check-'));
 try {
  await writeFile(join(temporaryDirectory,'package.json'),'{"type":"module"}');
- for(const name of ['model','isometric','cityLayout','CitySimulation','canvasPicking','terminalPicking','kafkaTopology','terminalLayout','canvasCamera','roadGeometry','laneGeometry','roadMesh','campusGeometry','buildingFeatures','signAnchors','terminalConnection','topicTheme','scenarioTypes','scenarioDefault','scenarioValidation','scenarioEncoding','scenarioLayout','autoLayout','autoRouting','mapLayout','labelGeometry','scenarioActions','scenarioDerive','scenarioRuntime','scenarioPresets']) {
+ // Every .ts module is compiled, so new imports never fall outside the checked set; .tsx files are only imported for types.
+ for(const name of (await readdir(resolve('src'))).filter(file=>file.endsWith('.ts')&&!file.endsWith('.d.ts')).map(file=>file.slice(0,-3))){
  const source=await readFile(resolve('src',`${name}.ts`),'utf8');
- const compiled=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/from '(\.\/[^']+)'/g,"from '$1.js'");
+ const compiled=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/from '(\.\/[^']+)'/g,"from '$1.js'").replace(/from '\.\.\/shared\/([^']+)'/g,(_,file)=>`from '${pathToFileURL(resolve('shared',file)).href}'`);
  await writeFile(join(temporaryDirectory,`${name}.js`),compiled);
  }
  const {project}=await import(pathToFileURL(join(temporaryDirectory,'isometric.js')));

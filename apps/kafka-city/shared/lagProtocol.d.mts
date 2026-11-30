@@ -1,0 +1,1 @@
+export function validateLagByPartition(lagByPartition:unknown,totalLag:number|null,subscribedTopicIds:string[],topics:{id:string;partitionCount:number}[],path:string,fail:(path:string,message:string)=>never):void;

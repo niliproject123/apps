@@ -1,5 +1,6 @@
 import type {ScenarioConfig} from './scenarioTypes';
 import {validateClusterTopology} from '../shared/clusterProtocol.mjs';
+import {validateLagByPartition} from '../shared/lagProtocol.mjs';
 function fail(path:string,message:string):never{throw new Error(`${path}: ${message}`);}
 function object(value:unknown,path:string):Record<string,any>{if(!value||typeof value!=='object'||Array.isArray(value))fail(path,'expected an object');return value as Record<string,any>;}
 function list(value:unknown,path:string,min=0,max=64):any[]{if(!Array.isArray(value)||value.length<min||value.length>max)fail(path,`expected ${min}–${max} entries`);return value;}
@@ -25,7 +26,7 @@ export function validateScenario(value:unknown):ScenarioConfig {
  const state=object(config.state,'state'),topicState=object(state.topics,'state.topics'),groupState=object(state.consumerGroups,'state.consumerGroups');
  for(const id of Object.keys(topicState))reference(id,topicIds,'state.topics');for(const id of Object.keys(groupState))reference(id,groupIds,'state.consumerGroups');
  topics.forEach(topic=>{const snapshot=object(topicState[topic.id],`state.topics.${topic.id}`);number(snapshot.messagesPerSecond,`${topic.id}.messagesPerSecond`);const overrides=snapshot.partitionOverrides===undefined?{}:object(snapshot.partitionOverrides,`${topic.id}.partitionOverrides`);let sum=0;for(const [key,rate] of Object.entries(overrides)){if(!/^\d+$/.test(key)||Number(key)>=topic.partitionCount)fail(`${topic.id}.partitionOverrides`,`${key} is not a valid partition`);number(rate,`${topic.id}.P${key}`);sum+=rate as number;}if(sum>snapshot.messagesPerSecond)fail(`${topic.id}.partitionOverrides`,'explicit rates exceed the topic total');if(Object.keys(overrides).length===topic.partitionCount&&Math.abs(sum-snapshot.messagesPerSecond)>.000001)fail(`${topic.id}.partitionOverrides`,'when every partition is overridden, rates must sum to the topic total');});
- groups.forEach(group=>{const snapshot=object(groupState[group.id],`state.consumerGroups.${group.id}`);number(snapshot.consumptionRate,`${group.id}.consumptionRate`);number(snapshot.lag,`${group.id}.lag`);});
+ groups.forEach(group=>{const snapshot=object(groupState[group.id],`state.consumerGroups.${group.id}`);number(snapshot.consumptionRate,`${group.id}.consumptionRate`);number(snapshot.lag,`${group.id}.lag`);if(snapshot.lagByPartition!==undefined)validateLagByPartition(snapshot.lagByPartition,snapshot.lag,group.topicIds,topics,`${group.id}.lagByPartition`,fail);});
  const visual=object(config.visualization,'visualization'),vehicles=object(visual.vehicles,'visualization.vehicles');
  for(const kind of ['car','van','truck','semi'])number(object(vehicles[kind],`vehicles.${kind}`).messagesPerVehicle,`${kind}.messagesPerVehicle`,1);
  number(object(vehicles.trailer,'vehicles.trailer').messagesPerTrailer,'trailer.messagesPerTrailer',1);

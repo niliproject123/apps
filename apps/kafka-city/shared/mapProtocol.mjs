@@ -1,5 +1,6 @@
 // Shared by the HTTP server and browser. No Kafka/provider SDK is required.
 import {validateClusterTopology} from './clusterProtocol.mjs';
+import {validateLagByPartition} from './lagProtocol.mjs';
 export class PayloadError extends Error {}
 const fail=(path,message)=>{throw new PayloadError(`${path}: ${message}`);};
 function object(value,path){if(!value||typeof value!=='object'||Array.isArray(value))fail(path,'expected an object');return value;}
@@ -26,7 +27,7 @@ export function validateMapSnapshot(input,now=Date.now()){
  const metrics=object(snapshot.metrics,'metrics');fields(metrics,['topics','consumerGroups'],'metrics');
  for(const [kind,ids] of [['topics',topics],['consumerGroups',groups]]){
   const values=object(metrics[kind],`metrics.${kind}`);for(const id of Object.keys(values))reference(id,ids,`metrics.${kind}`);
-  for(const id of ids){const value=object(values[id],`metrics.${kind}.${id}`);text(value.source,`${id}.source`);if(kind==='topics'){fields(value,['messagesPerSecond','averageMessageBytes','source'],id);measurement(value.messagesPerSecond,`${id}.messagesPerSecond`);if(value.averageMessageBytes!==undefined)measurement(value.averageMessageBytes,`${id}.averageMessageBytes`);}else{fields(value,['consumptionRate','lag','source'],id);measurement(value.consumptionRate,`${id}.consumptionRate`);measurement(value.lag,`${id}.lag`,true);}}
+  for(const id of ids){const value=object(values[id],`metrics.${kind}.${id}`);text(value.source,`${id}.source`);if(kind==='topics'){fields(value,['messagesPerSecond','averageMessageBytes','source'],id);measurement(value.messagesPerSecond,`${id}.messagesPerSecond`);if(value.averageMessageBytes!==undefined)measurement(value.averageMessageBytes,`${id}.averageMessageBytes`);}else{fields(value,['consumptionRate','lag','lagByPartition','source'],id);measurement(value.consumptionRate,`${id}.consumptionRate`);measurement(value.lag,`${id}.lag`,true);if(value.lagByPartition!==undefined)validateLagByPartition(value.lagByPartition,value.lag,topology.consumerGroups.find(group=>group.id===id).topicIds,topology.topics,`${id}.lagByPartition`,fail);}}
  }
  const status=object(snapshot.status,'status');fields(status,['state','message'],'status');if(!['ok','degraded','error'].includes(status.state))fail('status.state','expected ok, degraded or error');if(typeof status.message!=='string'||status.message.length>500)fail('status.message','expected text up to 500 characters');if(status.state!=='ok'&&!status.message.trim())fail('status.message','describe the collection failure');
  return structuredClone(snapshot);

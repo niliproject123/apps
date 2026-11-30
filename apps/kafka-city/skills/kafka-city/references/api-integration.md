@@ -30,6 +30,8 @@ The top-level fields are `version:1`, `sequence`, `cluster:{id,name,brokers?}`, 
 
 Unavailable measurements are **null**, never zero or fabricated. Production/consumption rates are events per second; lag is summed nonnegative integer offset distance, not lag seconds or bytes. Average message bytes is optional. Producer/consumer counts require evidenced current or explicitly configured instance counts. Broker metadata and actual leader/replica/ISR placement are optional; omitted placement remains Unknown. Do not infer physical placement or ISR from traffic/lag.
 
+Optional `lagByPartition` gives each consumer group's lag per lane (partition): `{"<topicId>":[lagOfP0, lagOfP1, ...]}`. When sent, it lists every subscribed topic, has exactly `partitionCount` whole numbers per topic, and adds up to `lag`; `lag` must not be null. Any mismatch rejects the snapshot. The map then queues each lane's backlog on that lane and shows the lag of a clicked lane; without it the backlog is spread evenly and panels say "Not reported per partition".
+
 On collection failure, null the failed measurements, omit unavailable placement and send `status.state: degraded` or `error` with a specific explanation. Keep only previously verified topology if discovery failed and report that failure. Do not renew stale observations by replacing their timestamps. No fresh observation for30seconds makes the map Stale.
 
 ## Check and operate

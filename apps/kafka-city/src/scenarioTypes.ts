@@ -1,3 +1,4 @@
+export type LagByPartition=Record<string,number[]>;
 export type Point={u:number;v:number};
 export type Placement=Point&{width?:number;depth?:number};
 export type VehicleClass='ebike'|'scooter'|'car'|'van'|'truck'|'semi';
@@ -13,7 +14,8 @@ export type TopologyModel={
 };
 export type RuntimeSnapshot={
  topics:Record<string,{messagesPerSecond:number;partitionOverrides?:Record<string,number>}>;
- consumerGroups:Record<string,{consumptionRate:number;lag:number}>;
+ // lagByPartition: optional lag of each lane (partition) per subscribed topic; when present it covers every subscribed topic and sums to lag.
+ consumerGroups:Record<string,{consumptionRate:number;lag:number;lagByPartition?:LagByPartition}>;
 };
 export type Bridge=Point&{axis?:'u'|'v';routeId?:string;id:string;topic:string;height:number;start:number;ramp:number;deck:number;depth:number;lanes:number};
 export type LayoutModel={
@@ -41,7 +43,7 @@ export type Terminal=Point&{topicOffsets?:Record<string,number>;id:string;name:s
 export type Route={id:string;topic:string;destination:string;terminal:string;points:Point[];lanes:number;moving:number;queue:number;consumeEvery:number;laneTraffic:number[];queueLanes:number[]};
 export type PartitionVisual={id:number;rate:number;kind:VehicleClass;trailers:number;frequency:number;messagesPerVehicle:number};
 export type ServiceVisual={name:string;color:string;palette:[string,string,string];art:string;produces:string[];consumes:string[];producers:number;consumers:number;lag:number};
-export type GroupVisual={id:string;name:string;service:string;topics:string[];instances:number;lag:number;consumptionRate:number;incomingRate:number;status:'catching up'|'stable'|'falling behind';waiting:number;consumeEvery:number};
+export type GroupVisual={id:string;name:string;service:string;topics:string[];instances:number;lag:number;consumptionRate:number;incomingRate:number;status:'catching up'|'stable'|'falling behind';waiting:number;consumeEvery:number;lagByPartition:LagByPartition|null;laneQueue:LagByPartition|null};
 export type DerivedRenderModel={
  cluster:ClusterModel;
  labelAnchors:Record<string,{u:number;v:number;rise:number;offsetX:number;offsetY:number}>;

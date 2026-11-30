@@ -1,4 +1,5 @@
 import type {ScenarioConfig} from './scenarioTypes';
+import {syncLagByPartition} from './laneLag';
 export type EditorProps={config:ScenarioConfig;edit:(change:(draft:ScenarioConfig)=>void)=>void};
 export function Field({label,value,onChange,type='number',step='any'}:{label:string;value:string|number;onChange:(value:string)=>void;type?:string;step?:string}){return <label className="scenario-field"><span>{label}</span><input aria-label={label} type={type} min={type==='range'?0:undefined} max={type==='range'?1:undefined} value={value} step={step} onChange={event=>onChange(event.target.value)}/></label>;}
 export function Choice({label,value,options,onChange}:{label:string;value:string;options:{id:string;name:string}[];onChange:(value:string)=>void}){return <label className="scenario-field"><span>{label}</span><select aria-label={label} value={value} onChange={event=>onChange(event.target.value)}>{options.map(option=><option key={option.id} value={option.id}>{option.name}</option>)}</select></label>;}
@@ -14,4 +15,5 @@ export function cleanReferences(config:ScenarioConfig){
  for(const key of Object.keys(config.layout.routes)){const [producer,group]=key.split('/');if(!producers.has(producer)||!groups.has(group))delete config.layout.routes[key];}
  for(const topic of Object.values(config.layout.topics))if(topic.branches)for(const id of Object.keys(topic.branches))if(!groups.has(id))delete topic.branches[id];
  config.layout.overpasses=config.layout.overpasses.filter(bridge=>topics.has(bridge.topic));
+ syncLagByPartition(config);
 }

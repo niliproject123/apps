@@ -2,7 +2,7 @@ import {presetTopology} from './presetTopology';
 import {largeCityPreset} from './largeCityPreset';
 import {defaultScenario} from './scenarioDefault';
 import type {ScenarioConfig} from './scenarioTypes';
-export const presetNames=['Demo','Normal','Hot partition','Consumer lag','Recovering consumer','High throughput','Many groups','Vehicle mix','Large city (15 services, 35 topics)'] as const;
+export const presetNames=['Demo','Normal','Hot partition','Stuck partition','Consumer lag','Recovering consumer','High throughput','Many groups','Vehicle mix','Large city (15 services, 35 topics)'] as const;
 export type PresetName=typeof presetNames[number];
 const presetId=(name:string)=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
 export function createPreset(name:PresetName):ScenarioConfig {
@@ -12,6 +12,8 @@ export function createPreset(name:PresetName):ScenarioConfig {
  presetTopology(config,name);
  if(name==='Normal')for(const group of config.topology.consumerGroups){config.state.consumerGroups[group.id]={lag:0,consumptionRate:group.topicIds.reduce((sum,id)=>sum+config.state.topics[id].messagesPerSecond,0)};}
  if(name==='Hot partition')config.state.topics.orders.partitionOverrides={'3':8500};
+ // One stuck lane: shipping-orders is behind only on orders P2; analytics-orders is behind evenly on every lane.
+ if(name==='Stuck partition'){config.state.consumerGroups['shipping-orders']={consumptionRate:8000,lag:20000,lagByPartition:{orders:[0,0,20000,0]}};config.state.consumerGroups['analytics-realtime']={consumptionRate:4500,lag:10000,lagByPartition:{orders:[2500,2500,2500,2500]}};}
  if(name==='Consumer lag')config.state.consumerGroups['notification-delivery']={lag:100000,consumptionRate:900};
  if(name==='Recovering consumer')config.state.consumerGroups['notification-delivery']={lag:50000,consumptionRate:12000};
  if(name==='High throughput'){config.state.topics.orders.messagesPerSecond=120000;config.state.topics.payments.messagesPerSecond=50000;config.state.topics.inventory.messagesPerSecond=40000;config.state.topics.fulfilments.messagesPerSecond=30000;}

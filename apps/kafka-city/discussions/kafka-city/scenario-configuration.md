@@ -11,7 +11,7 @@ Open **Configure**. Use SERVICES, TOPICS, CONSUMER GROUPS, LAYOUT, VISUALS, SCEN
 
 Animation never advances or changes the configured snapshot. Lag determines queue length; the incoming/consumption comparison separately determines catching up, stable or falling behind. Visual queues and moving traffic are capped without changing the underlying metrics. Trailer limits include the semi's first trailer.
 
-Presets: Demo, Normal, Hot partition, Consumer lag, Recovering consumer, High throughput and Many groups. Default artwork, neutral asphalt, topic trim colors and Canvas caching are retained.
+Presets: Demo, Normal, Hot partition, Stuck partition, Consumer lag, Recovering consumer, High throughput and Many groups. Default artwork, neutral asphalt, topic trim colors and Canvas caching are retained.
 
 Identifiers must start with a letter and contain only letters, digits, underscores, periods or hyphens. The supported limits include 16 services/topics, 32 partitions/bays, eight trailers and 500 vehicle heads. Excessive layouts/cache sizes produce an error. Missing references, invalid rates, inconsistent partition totals and invalid waypoint/bridge geometry also produce visible errors. Automatic routing is a starting layout; use manual waypoints and overpasses to control crossings precisely.
 
@@ -32,3 +32,5 @@ Service signs use explicit dedicated ground anchors and screen offsets. Default 
 VISUALS uses the same sprite components as the Canvas world. It previews cars, vans, box trucks, semis and extra trailers alongside capacities, thresholds, topic colors and queue settings. Draft previews update immediately; Apply installs world changes. The development gallery is available at `/?vehicle-gallery`. Each articulated vehicle follows one lane path using per-segment distance and tangent sampling.
 
 SCENARIOS provides preset loading, naming, duplication, reset and import/export. ADVANCED JSON edits the same configuration used by the guided forms and validates before applying. Export saves the draft configuration.
+
+Lag per lane: a consumer group can set `lagByPartition` (topic ID to one whole-number lag per partition, summing to `lag`). In the editor, tick "Set lag per partition" under the group's lag; the total then becomes the sum of the partition values. Each lane queues its own backlog (a lane with any lag shows at least one vehicle; the group's queue is scaled to `maxQueueVehicles`, and the shared per-lane cap `maxVehiclesPerLane` still applies). The Stuck partition preset shows shipping-orders behind only on orders P2.

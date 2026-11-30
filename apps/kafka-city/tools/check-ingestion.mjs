@@ -24,6 +24,9 @@ try{
  const missing=exampleSnapshot(2);delete missing.metrics.topics.orders.messagesPerSecond;await expect(put(missing),400);
  const wrongReference=exampleSnapshot(2);wrongReference.topology.producers[0].serviceId='missing';await expect(put(wrongReference),400);
  const extra=exampleSnapshot(2);extra.metrics.topics.orders.partitionLag=10;await expect(put(extra),400);
+ const laneLag=exampleSnapshot(2);laneLag.metrics.consumerGroups['billing-orders'].lagByPartition={orders:[20,100,0]};assert.match((await expect(put(laneLag),400)).error,/partition lags/);
+ laneLag.metrics.consumerGroups['billing-orders'].lagByPartition={orders:[20,90]};assert.match((await expect(put(laneLag),400)).error,/add up to/);
+ laneLag.metrics.consumerGroups['billing-orders'].lag=null;assert.match((await expect(put(laneLag),400)).error,/total lag is unknown/);
  const future=exampleSnapshot(2);future.observedAt=new Date(Date.now()+60000).toISOString();await expect(put(future),400);
  const old=exampleSnapshot(2);old.observedAt=new Date(Date.now()-90000000).toISOString();await expect(put(old),400);
  const wrongCluster=exampleSnapshot(2);wrongCluster.cluster.id='other-cluster';await expect(put(wrongCluster),409);

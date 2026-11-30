@@ -2,6 +2,7 @@ import type {Selection,StorageSelection} from './model';
 import type {ScenarioConfig} from './scenarioTypes';
 import {renderModel} from './scenarioRuntime';
 import {liveSnapshot} from './liveData';
+import {partitionLagText} from './laneLagText';
 import {InspectorNavigation} from './InspectorNavigation';
 import type {InspectorNavigation as Navigation} from './useInspectorHistory';
 export function ClusterInspector({configuration,selection,onSelect,navigation}:{configuration:ScenarioConfig;selection:StorageSelection;onSelect:(selection:Selection|null)=>void;navigation:Navigation}){
@@ -13,6 +14,7 @@ export function ClusterInspector({configuration,selection,onSelect,navigation}:{
   title=`${topic?.name??selection.name} / P${selection.partitionId}`;
   rows.push(['Topic',topic?.name??selection.name],['Partition',`P${selection.partitionId}`]);
   rows.push(['Leader',partition?.leaderBrokerId?brokerName(partition.leaderBrokerId):'Unknown / no elected leader'],['Replica set',partition?partition.replicaBrokerIds.map(brokerName).join(', '):'Unknown'],['ISR',partition?.inSyncReplicaBrokerIds?.map(brokerName).join(', ')??'Unknown'],['Replication factor',partition?String(partition.replicaBrokerIds.length):topic?.replicationFactor?`${topic.replicationFactor} (configured; placement unknown)`:'Unknown']);
+  for(const group of configuration.topology.consumerGroups.filter(group=>group.topicIds.includes(selection.name)))rows.push([`Lag · ${group.name}`,partitionLagText(configuration,group.id,selection.name,selection.partitionId)]);
   if(selection.replicaBrokerId){const hosted=partition?.replicaBrokerIds.includes(selection.replicaBrokerId);rows.push(['Replica broker',brokerName(selection.replicaBrokerId)],['Replica role',hosted?(partition?.leaderBrokerId===selection.replicaBrokerId?'Leader':partition?.leaderBrokerId?'Follower':'Unknown (leader not supplied)'):'No longer in reported replica set'],['Replica ISR',hosted&&partition?.inSyncReplicaBrokerIds!==null&&partition?.inSyncReplicaBrokerIds!==undefined?(partition.inSyncReplicaBrokerIds.includes(selection.replicaBrokerId)?'In ISR':'Outside ISR'):'Unknown']);}
  }else{
   const broker=cluster.brokers.find(broker=>broker.id===selection.name),partitions=hostedReplicas.map(replica=>replica.partition);

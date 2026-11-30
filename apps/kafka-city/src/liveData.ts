@@ -14,7 +14,7 @@ export function scenarioFromSnapshot(snapshot:MapSnapshot,previous?:ScenarioConf
   // Zero here suppresses unmeasured traffic; the UI reads the nullable actual
   // measurements below and never presents this rendering value as measured.
   topics:Object.fromEntries(snapshot.topology.topics.map(item=>[item.id,{messagesPerSecond:snapshot.metrics.topics[item.id].messagesPerSecond??0}])),
-  consumerGroups:Object.fromEntries(snapshot.topology.consumerGroups.map(item=>[item.id,{consumptionRate:snapshot.metrics.consumerGroups[item.id].consumptionRate??0,lag:snapshot.metrics.consumerGroups[item.id].lag??0}]))
+  consumerGroups:Object.fromEntries(snapshot.topology.consumerGroups.map(item=>{const measured=snapshot.metrics.consumerGroups[item.id];return [item.id,{consumptionRate:measured.consumptionRate??0,lag:measured.lag??0,...(measured.lagByPartition?{lagByPartition:structuredClone(measured.lagByPartition)}:{})}];}))
  },cluster};
 }
 export function measuredLag(id:string,demoValue:number){return liveSnapshot?liveSnapshot.metrics.consumerGroups[id]?.lag??null:demoValue;}
