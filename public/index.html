@@ -89,6 +89,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .tr .tn:active,.tr .tb:active{background:var(--surface2)}
 .tr .tb{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:10px;color:var(--muted)}.tr .tb .ic{width:19px;height:19px}
 .tr.here{background:var(--accent-soft)}
+.tip .ic{width:18px;height:18px;vertical-align:-4px}
 .dest{display:flex;align-items:center;gap:8px;width:100%;text-align:start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
 .dest .p{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}.dest .ch{color:var(--accent);font-size:14px;font-weight:600;flex:none}
 
@@ -342,7 +343,7 @@ textarea.edit{font-family:var(--f-text);font-size:18px;line-height:1.7;min-heigh
 .steps li.done .st{color:var(--muted)}
 .steps .st{font-weight:600;min-width:0}
 .steps .acts{grid-column:2;display:flex;gap:8px;flex-wrap:wrap}
-.steps .acts .btn .ic{width:18px;height:18px}
+.steps .acts .btn{flex:none}.steps .acts .btn .ic{width:18px;height:18px}
 /* AI provider settings */
 .aiset{display:flex;flex-direction:column;gap:10px;padding-bottom:4px}
 .aiset .sec-label{margin:0}
@@ -719,7 +720,7 @@ async function transcribe(id, signal) {
     const o = { images: parts, signal, kind: "transcribe", onText: ({ text }) => { if (!signal?.aborted) { p.transcript = text; livePage(id, true); } } };
     const entry = { at: Date.now(), kind: "Transcription", via: viaLabel(), page: p.title, images: parts.length, messages: [{ role: "user", content: prompt }] };
     const { text } = await callServer(prompt, o);
-    p.transcript = text; p.status = "ready"; p.model = viaLabel(); logAI({ ...entry, answer: clipLog(text) });
+    p.transcript = text; p.status = "ready"; p.model = modelName() || PROVIDERS[prov()].label; logAI({ ...entry, answer: clipLog(text) });
   } catch (e) {
     if (signal?.aborted || e?.code === "cancelled") return stopped();
     logAI({ at: Date.now(), kind: "Transcription", page: p.title, error: e?.code || "failed", messages: [] });
@@ -1150,7 +1151,7 @@ function renderTree() {
   };
   screen.innerHTML = `<header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${here && db.folders[here] ? here : "root"}" aria-label="Back">${ic("back")}</button><h1>All folders</h1><button class="icon-btn" data-act="open-folder" data-id="root" aria-label="Home">${ic("home")}</button>
     <button class="hbtn" data-act="tree-pages" aria-pressed="${showP}">${showP ? "Hide pages" : "Show pages"}</button></header>
-    <main class="scroll"><p style="margin:0;font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap">Tap a name to open it · ${ic("move")} moves it into another folder</p><div class="otree">${node("root")}</div></main>
+    <main class="scroll"><p class="tip" style="margin:0;font-size:14px;color:var(--muted)">Tap a name to open it. Use ${ic("move")} to move it into another folder.</p><div class="otree">${node("root")}</div></main>
     <footer class="dock"><button class="btn" data-act="new-folder" data-id="root">${ic("folderPlus")}<span>New folder in ${ROOT_NAME}</span></button></footer>`;
 }
 function renderFolder(id) {
@@ -1584,7 +1585,7 @@ function renderShots() {
 
 /* ---------- sheets & toast ---------- */
 function openSheet(html, mount, onBack) { S.sheetBack = onBack || null; $("#sheetBody").innerHTML = html; $("#sheetWrap").hidden = false; mount && mount(); }
-function closeSheet() { S.sheetBack = null; $("#sheetWrap").hidden = true; $("#sheetBody").innerHTML = ""; const b = $("#askbar"); if (b && !b.hidden && VW && S.view.name === "page") showAskbar(VW.p); }
+function closeSheet() { S.sheetBack = null; $("#sheetWrap").hidden = true; $("#sheetBody").innerHTML = ""; if (S.view.name === "folder" && S.view.id === "root" && $(".welcome")) renderFolder("root"); const b = $("#askbar"); if (b && !b.hidden && VW && S.view.name === "page") showAskbar(VW.p); }
 function dismissSheet() { const b = S.sheetBack; if (b) b(); else closeSheet(); } // the user backed out: a sub-sheet returns to its parent (e.g. the folder picker back to the shared text)
 addEventListener("keydown", e => { if (e.key !== "Escape") return; if ($("#lightbox")) return $("#lightbox").remove(); if (!$("#sheetWrap").hidden) dismissSheet(); });
 let toastT = null;
