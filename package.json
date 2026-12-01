@@ -1,5 +1,5 @@
 {
-  "name": "book-study",
+  "name": "limud",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,10 +12,14 @@
     "typecheck": "tsc -p tsconfig.server.json --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.9.0"
+    "@anthropic-ai/sdk": "^1.9.0",
+    "@google/genai": "^3.6.1",
+    "openai": "^7.66.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "typescript": "^7.0.2"
-  }
+  },
+  "description": "Study any book page with AI: photograph it, mark a passage, ask.",
+  "license": "MIT"
 }
