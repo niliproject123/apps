@@ -1,0 +1,60 @@
+{
+  "checks": [
+    "extracted ZIP integrity, manifest hashes, runtime helpers/contract and private-file exclusion",
+    "source standalone: detached start/status/owned stop; printed apiBaseUrl and tokenFile used by actual uploader; HTTP map/health/contract; secret-free summaries; persisted token/snapshot",
+    "portable standalone (same persisted data, no npm install): detached start/status/owned stop; printed apiBaseUrl and tokenFile used by actual uploader; HTTP map/health/contract; secret-free summaries; persisted token/snapshot",
+    "corrupt saved snapshot is reported; owned processes/state removed without deleting user observations",
+    "occupied port preserves unrelated server",
+    "source dev contract validated; existing Vite5173/API8787 untouched (fresh fixed-port dev launch not performed)",
+    "unexpected owned child exit records failure and releases supervisor ownership"
+  ],
+  "expectedRejections": [
+    {
+      "name": "source standalone: duplicate start",
+      "message": "Kafka City: An owned Kafka City runtime already exists: http://localhost:50617/?live=1. Use status or stop with the same --data directory."
+    },
+    {
+      "name": "source standalone: repeated sequence",
+      "message": "Kafka City upload: Upload rejected: HTTP409: sequence must be greater than 1."
+    },
+    {
+      "name": "source standalone: local validation",
+      "message": "Kafka City upload: orders.messagesPerSecond: expected a nonnegative finite measurement or null"
+    },
+    {
+      "name": "portable standalone (same persisted data, no npm install): duplicate start",
+      "message": "Kafka City: An owned Kafka City runtime already exists: http://localhost:50632/?live=1. Use status or stop with the same --data directory."
+    },
+    {
+      "name": "portable standalone (same persisted data, no npm install): repeated sequence",
+      "message": "Kafka City upload: Upload rejected: HTTP409: sequence must be greater than 2."
+    },
+    {
+      "name": "portable standalone (same persisted data, no npm install): local validation",
+      "message": "Kafka City upload: orders.messagesPerSecond: expected a nonnegative finite measurement or null"
+    },
+    {
+      "name": "corrupt saved snapshot",
+      "message": "Kafka City: Kafka City startup failed. Read C:\\Users\\USER\\AppData\\Local\\Temp\\kafka-city-lifecycle-IosL8F\\corrupt-data\\runtime-error.log."
+    },
+    {
+      "name": "occupied unrelated port",
+      "message": "Kafka City: Port50654 is occupied or unavailable: listen EADDRINUSE: address already in use 127.0.0.1:50654. Identify the existing server; this helper will not stop it."
+    },
+    {
+      "name": "unsupported alternate dev ports",
+      "message": "Kafka City: Development mode uses API 8787 and Vite 5173; use standalone mode for a custom port."
+    },
+    {
+      "name": "existing user dev servers",
+      "message": "Kafka City: Port8787 is occupied or unavailable: listen EADDRINUSE: address already in use 127.0.0.1:8787. Identify the existing server; this helper will not stop it."
+    }
+  ],
+  "failures": [],
+  "mockedData": "Synthetic service/topic/group topology and rates/lag from tools/live-fixture.mjs, with synthetic cluster display name. Actual source/build/extracted ZIP, Node processes, disk persistence, shared validator and HTTP API were used. No mock HTTP/process/filesystem and no real Kafka/Prometheus/AWS. Existing user server data was not written.",
+  "limitations": [
+    "Windows/Node20.19 only; other operating systems unverified.",
+    "Fresh source dev startup cannot be exercised while the user owns fixed ports5173/8787; rejection/preservation and current endpoints verified.",
+    "No browser interaction test or real source integration in this lifecycle check."
+  ]
+}

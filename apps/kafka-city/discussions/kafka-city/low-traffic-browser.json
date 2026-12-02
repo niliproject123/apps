@@ -1,0 +1,12 @@
+{
+  "checks": [
+    "actual built Canvas map and worker sprites load e-bikes and scooters",
+    "three 5-second HTTP/SSE updates preserve the Canvas instance and monotonic simulation time",
+    "in-flight smaller vehicles coexist with new car departures after a rate change",
+    "null rates are accepted without rendering errors"
+  ],
+  "simulationSeconds": 16.977,
+  "errors": [],
+  "warnings": [],
+  "mockedData": "Synthetic two-service/two-topic topology; rates of 0.1, 3 and 20 msg/s per partition, then null; zero lag. Actual Node API, HTTP/SSE, production frontend, workers, Canvas and Chromium; no mocked modules, no real Kafka. Isolated temporary data and ephemeral port; other sessions untouched."
+}
