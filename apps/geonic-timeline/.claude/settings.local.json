@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(*)",
+      "Write(*)",
+      "Glob(*)",
+      "mcp__playwright__*",
+      "Bash(dir /B)",
+      "Bash(npm create:*)",
+      "Bash(npm install:*)",
+      "Bash(python -c:*)",
+      "Bash(npm run dev:*)",
+      "mcp__playwright__browser_take_screenshot",
+      "mcp__playwright__browser_resize",
+      "mcp__playwright__browser_snapshot",
+      "Bash(git init:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(npm run build:*)",
+      "Bash(timeout 10 npm run dev:*)",
+      "Bash(dir:*)",
+      "Bash(robocopy:*)",
+      "Bash(powershell -Command \"Copy-Item -Path ''geonic-timeline\\*'' -Destination ''.'' -Recurse -Force\")"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
