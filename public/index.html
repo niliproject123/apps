@@ -147,6 +147,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .viewer.moving .stage{will-change:transform}
 .stage img{display:block;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none;box-shadow:0 2px 14px rgba(0,0,0,.18)}
 .stage svg{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.stage .pg{position:absolute;left:0;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+.stage .pg img{width:100%;height:100%;box-shadow:none}
+.stage .pg svg{width:100%;height:100%}
+.pnums{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pnum{position:absolute;top:0;left:0;min-width:28px;height:24px;padding:0 6px;border-radius:999px;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--surface) 84%,transparent);border:1px solid var(--line);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.pnum.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .shade{fill:var(--shade)}
 .lasso{fill:var(--mark-soft);stroke:var(--mark);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
 .float-top{position:absolute;top:10px;inset-inline:0;display:flex;justify-content:center;pointer-events:none;padding-inline:16px}
@@ -675,11 +681,19 @@ function pic(p, full) {
   return urls[k] ? `src="${urls[k]}"` : `data-k="${k}"`;
 }
 const loadingK = new Set();
+async function urlOf(k) {
+  if (!urls[k] && !loadingK.has(k)) { loadingK.add(k); try { const b = await kvGet(k); if (b) urls[k] = URL.createObjectURL(b); } catch {} loadingK.delete(k); }
+  while (!urls[k] && loadingK.has(k)) await sleep(30);
+  return urls[k] || "";
+}
 async function hydrateImg(img) {
   const k = img.dataset.k; if (!k) return; img.removeAttribute("data-k");
-  if (!urls[k] && !loadingK.has(k)) { loadingK.add(k); const b = await kvGet(k); if (b) urls[k] = URL.createObjectURL(b); loadingK.delete(k); }
-  while (!urls[k] && loadingK.has(k)) await sleep(30);
-  if (urls[k]) img.src = urls[k];
+  const u = await urlOf(k); if (u) img.src = u;
+}
+async function fullImg(p) { // the full photo, decoded, for cropping
+  const k = p.imageKey; if (k.startsWith("gen:")) return loadImg(GEN[k.slice(4)]?.url || "");
+  const had = !!urls[k], u = await urlOf(k);
+  try { return await loadImg(u); } finally { if (!had && !colFull.has(k)) { URL.revokeObjectURL(u); delete urls[k]; } }
 }
 new MutationObserver(() => document.querySelectorAll("img[data-k]").forEach(hydrateImg)).observe(document.body, { childList: true, subtree: true });
 async function makeThumb(blob) {
@@ -1418,7 +1432,7 @@ function setBare(on) { // reader: hide/show the floating menus without re-render
   if (!on) { a.classList.add("reveal"); setTimeout(() => a.classList.remove("reveal"), 250); }
   const t = $(".rtoggle"); if (t) { t.innerHTML = ic(on ? "menu" : "fit"); t.setAttribute("aria-label", on ? "הצג תפריטים" : "הסתר תפריטים"); }
 }
-addEventListener("resize", () => { if (S.view.name === "page" && VW && S.vs[VW.p.id]?.fitted && document.contains(VW.img)) VW.fit(); });
+addEventListener("resize", () => { if (S.view.name === "page" && VW && document.contains(VW.vp)) VW.resize(); });
 /* in-app history: the phone's back button/gesture moves back between screens instead of leaving the app */
 const sameScreen = (a, b) => a && b && a.name === b.name && a.id === b.id;
 function go(v, replace) {
@@ -1436,6 +1450,7 @@ addEventListener("popstate", e => {
 });
 function render() {
   const v = S.view;
+  if (!(v.name === "page" && (v.tab || "image") === "image")) [...colFull].forEach(colRelease);
   if (v.name !== "page") S.bare = false;
   $("#app").classList.toggle("bare", !!S.bare);
   if (S.pick && !(v.name === "folder" && v.id === S.pick.folder)) S.pick = null;
@@ -1578,7 +1593,6 @@ function statusPill(p) {
   if (p.status === "error") return `<span class="pill">התמלול נכשל · <button data-act="retranscribe" data-id="${p.id}">נסה שוב</button></span>`;
   return "";
 }
-const dispK = p => Math.min(1, 2400 / Math.max(p.w, p.h));
 function renderPage(id, tab) {
   const p = db.pages[id], vs = (S.vs[id] ||= { mode: "move", poly: null, s: 0 });
   const fo = db.folders[p.folderId]; if (fo) { fo.lastPageId = id; fo.lastAt = Date.now(); }
@@ -1596,10 +1610,8 @@ function renderPage(id, tab) {
     <button role="tab" aria-selected="${tab === "chats"}" data-act="tab" data-tab="chats">שיחות${nChats ? ` · ${nChats}` : ""}</button></div>${tab === "image" ? `<div class="float-top" id="topPill">${hintPill(p)}</div>` : ""}</div>`;
   const top = h; h = "";
   if (tab === "image") {
-    const dk = dispK(p), dw = Math.round(p.w * dk), dh = Math.round(p.h * dk);
-    h += `<div class="pane reader"><div class="vwrap"><div class="viewer" id="viewer"><div class="stage" id="stage" style="width:${dw}px;height:${dh}px">
-        <img id="pageImg" ${pic(p, true)} width="${dw}" height="${dh}" alt="צילום הדף" decoding="async">
-        <svg viewBox="0 0 ${p.w} ${p.h}" width="${dw}" height="${dh}"><path id="shade" class="shade" fill-rule="evenodd"/><path id="lassoPath" class="lasso" vector-effect="non-scaling-stroke"/></svg></div></div></div>
+    S.slide = 0;
+    h += `<div class="pane reader"><div class="vwrap"><div class="viewer" id="viewer"><div class="stage" id="stage"></div><div class="pnums" id="pnums"></div></div></div>
       ${top}<div class="ovl-bot"><div class="askbar" id="askbar" hidden></div>
       <div class="tools">
         ${counter}
@@ -1646,7 +1658,8 @@ function hintPill(p) {
 function goPage(d) {
   const v = S.view, p = db.pages[v.id]; if (!p) return;
   const ps = pagesIn(p.folderId), j = ps.indexOf(p) + d;
-  if (j < 0 || j >= ps.length) { toast(j < 0 ? "זה הדף הראשון בתיקייה" : "זה הדף האחרון. אפשר לצלם עוד עם +"); if (v.tab !== "text" && S.vs[p.id]?.fitted) VW?.fit(); return; }
+  if (j < 0 || j >= ps.length) { toast(j < 0 ? "זה הדף הראשון בתיקייה" : "זה הדף האחרון. אפשר לצלם עוד עם +"); return; }
+  if ((v.tab || "image") === "image" && VW?.scrollTo(ps[j].id, true)) return;
   S.slide = d; S.swiped = true; S.editing = null; go({ name: "page", id: ps[j].id, tab: v.tab || "image" });
 }
 function docInner(p) {
@@ -1673,39 +1686,157 @@ function livePage(id, light) {
   const d = $("#docBox"); if (d && S.editing !== id) d.innerHTML = docInner(p);
 }
 
-/* ---------- viewer: pinch zoom, pan, freehand lasso ---------- */
+/* ---------- viewer: the folder's pages in one column; scroll, pinch zoom, freehand lasso ---------- */
 let VW = null;
-function mountViewer(p) {
-  const vp = $("#viewer"), stage = $("#stage"), img = $("#pageImg"), vs = S.vs[p.id];
-  const W = p.w, H = p.h, K = dispK(p), DW = W * K, DH = H * K; // poly in photo pixels; the stage is drawn at display size
-  const apply = () => { stage.style.transform = `translate(${vs.tx}px,${vs.ty}px) scale(${vs.s})`; };
-  const fit = () => { const r = vp.getBoundingClientRect(); vs.s = vs.fitS = Math.min(r.width / DW, r.height / DH) * 0.97; vs.tx = (r.width - DW * vs.s) / 2; vs.ty = Math.max(0, (r.height - DH * vs.s) / 2); vs.fitted = true; apply(); };
-  if (!vs.s || vs.fitted) fit(); else apply();
-  const pts = new Map(); let draw = null, pinch = null, pan = null, swipe = null, tap = null, lastTap = 0, tapTimer = 0;
+const CW = 1000, GAP = 28, GUT = 36; // column width (stage units), gap between pages, right gutter for the page numbers (screen px)
+const colFull = new Set(); // photo keys whose object URLs the column opened; closed when the page goes far
+function colRelease(k) { if (!colFull.has(k)) return; colFull.delete(k); if (urls[k]) URL.revokeObjectURL(urls[k]); delete urls[k]; }
+function mountViewer(p0) {
+  const vp = $("#viewer"), stage = $("#stage"), nums = $("#pnums");
+  const ps = pagesIn(p0.folderId), n = ps.length;
+  const Hs = ps.map(q => Math.round(CW * q.h / q.w)), Ys = []; let acc = 0;
+  Hs.forEach(h => { Ys.push(acc); acc += h + GAP; }); const TOT = acc - GAP;
+  stage.style.width = CW + "px"; stage.style.height = TOT + "px";
+  stage.innerHTML = ps.map((q, i) => `<div class="pg" style="top:${Ys[i]}px;width:${CW}px;height:${Hs[i]}px"></div>`).join("");
+  const divs = [...stage.children], tmp = document.createElement("div");
+  tmp.innerHTML = '<svg preserveAspectRatio="none"><path id="shade" class="shade" fill-rule="evenodd"/><path id="lassoPath" class="lasso" vector-effect="non-scaling-stroke"/></svg>';
+  const svg = tmp.firstChild;
+  const C = S.col?.fid === p0.folderId ? S.col : (S.col = { fid: p0.folderId });
+  let cur = ps.indexOf(p0), p = p0;
+  const V = () => S.vs[p.id];
+  const padTop = () => S.bare ? 10 : (S.topH || 116) + 10;
+  const fitS = () => Math.min(vp.clientWidth - GUT - 12, 860) / CW;
+  const apply = () => { stage.style.transform = `translate(${C.tx}px,${C.ty}px) scale(${C.s})`; sched(); };
+  function clamp() {
+    const W = vp.clientWidth, H = vp.clientHeight, cw = CW * C.s, top = (S.topH || 116) + 10;
+    C.tx = cw + GUT + 12 <= W ? (W - cw - GUT) / 2 : Math.min(8, Math.max(W - cw - GUT, C.tx));
+    C.ty = Math.min(top, Math.max(Math.min(top, H - TOT * C.s - 150), C.ty));
+  }
+  function fit() { C.s = fitS(); C.fitted = true; C.ty = padTop() - Ys[cur] * C.s; clamp(); apply(); }
+  function resize() {
+    const ys = (padTop() - C.ty) / C.s;
+    if (C.fitted) C.s = fitS();
+    C.ty = padTop() - ys * C.s; C.vpW = vp.clientWidth; clamp(); apply();
+  }
+  /* images: a page gets an <img> (the small preview) when it is within a screen; the full photo only when near and needed; far pages give theirs back */
+  const full = new Set(), stale = new Set(colFull), mounted = new Set();
+  const imgOf = i => divs[i].querySelector("img");
+  function mount(i) {
+    if (mounted.has(i)) return; mounted.add(i);
+    const q = ps[i], k = q.imageKey, img = new Image(); img.decoding = "async"; img.alt = ""; img.draggable = false;
+    divs[i].prepend(img);
+    if (k.startsWith("gen:")) { img.src = GEN[k.slice(4)]?.url || ""; return; }
+    if (colFull.has(k) && urls[k]) { img.src = urls[k]; img.dataset.full = 1; full.add(i); stale.delete(k); return; }
+    urlOf(q.thumbKey || k).then(u => { if (img.isConnected && !img.dataset.full && u) img.src = u; });
+  }
+  function unmount(i) {
+    if (!mounted.has(i)) return; mounted.delete(i); full.delete(i);
+    imgOf(i)?.remove(); colRelease(ps[i].imageKey);
+  }
+  function upgrade(i) {
+    const q = ps[i], k = q.imageKey; if (full.has(i) || k.startsWith("gen:") || !q.thumbKey) return; full.add(i);
+    const had = !!urls[k];
+    urlOf(k).then(async u => {
+      if (!u) return; if (!had) colFull.add(k);
+      if (!full.has(i)) return colRelease(k);
+      const im = new Image(); im.src = u; try { await im.decode(); } catch {}
+      const img = imgOf(i); if (full.has(i) && img) { img.src = u; img.dataset.full = 1; } else if (!full.has(i)) colRelease(k);
+    });
+  }
+  function downgrade(i) {
+    full.delete(i); const q = ps[i], img = imgOf(i);
+    if (!img?.dataset.full) return colRelease(q.imageKey);
+    urlOf(q.thumbKey || q.imageKey).then(u => { if (full.has(i)) return; if (img.isConnected && u) { img.src = u; delete img.dataset.full; } colRelease(q.imageKey); });
+  }
+  const badges = new Map();
+  let raf = 0, lockCur = false, draw = null;
+  const sched = () => { if (!raf) raf = requestAnimationFrame(update); };
+  function update() {
+    raf = 0; if (!vp.isConnected) return;
+    const W = vp.clientWidth, H = vp.clientHeight, s = C.s, a = -C.ty / s, b = (H - C.ty) / s, sp = b - a, mid = (a + b) / 2;
+    const far = i => { const t = Ys[i], e = t + Hs[i]; return (t > b ? t - b : e < a ? a - e : 0) / sp; };
+    const ov = i => Math.min(b, Ys[i] + Hs[i]) - Math.max(a, Ys[i]);
+    if (!lockCur && !draw && !(V()?.poly && ov(cur) > 0)) { let best = cur; for (let i = 0; i < n; i++) if (ov(i) > ov(best) + 1) best = i; if (best !== cur) setCur(best); }
+    const near = [];
+    for (let i = 0; i < n; i++) { const f = far(i); if (f <= 1) mount(i); else if (f > 2) unmount(i); if (f <= 0.5) near.push(i); }
+    const sharp = CW * s * (devicePixelRatio || 1) > 560; // the 480px preview is enough when the column is small
+    const want = new Set(sharp ? near.sort((x, y) => Math.abs(Ys[x] + Hs[x] / 2 - mid) - Math.abs(Ys[y] + Hs[y] / 2 - mid)).slice(0, 4) : []);
+    for (const i of [...full]) if (!want.has(i) && (far(i) > 1.5 || full.size > 5 || !sharp)) downgrade(i);
+    want.forEach(upgrade);
+    stale.forEach(colRelease); stale.clear();
+    const right = C.tx + CW * s, top0 = padTop();
+    for (let i = 0; i < n; i++) {
+      const t = C.ty + Ys[i] * s, e = t + Hs[i] * s; let el = badges.get(i);
+      if (e < top0 + 30 || t > H) { if (el) { el.remove(); badges.delete(i); } continue; }
+      if (!el) { el = document.createElement("div"); el.className = "pnum"; el.textContent = i + 1; nums.append(el); badges.set(i, el); }
+      el.classList.toggle("on", i === cur);
+      const x = Math.min(right + 4, W - el.offsetWidth - 4), y = Math.min(Math.max(t + 6, top0), e - 30);
+      el.style.transform = `translate(${x}px,${y}px)`;
+    }
+  }
+  let saveT = 0;
+  function setCur(i) {
+    if (i === cur || i < 0 || i >= n) return;
+    const op = p, ov = S.vs[op.id] || {}; cur = i; p = ps[i];
+    const nv = (S.vs[p.id] ||= { mode: "move", poly: null, s: 0 }); nv.mode = ov.mode || "move"; ov.poly = null; nv.poly = null;
+    VW.p = p; C.cur = p.id; S.view = { ...S.view, id: p.id };
+    try { history.replaceState({ v: S.view }, ""); } catch {}
+    screen.querySelectorAll(".ovl-top [data-id], .tools [data-id]").forEach(b => { if (b.dataset.id === op.id) b.dataset.id = p.id; });
+    const cn = screen.querySelector('[data-act="toggle-strip"] span'); if (cn) cn.textContent = `${i + 1}/${n}`;
+    const ct = screen.querySelector('[data-tab="chats"]'), k = chatsOf(p.id).length; if (ct) ct.textContent = "שיחות" + (k ? ` · ${k}` : "");
+    screen.querySelectorAll('[data-act="page-step"]').forEach(b => { b.disabled = +b.dataset.d < 0 ? i === 0 : i === n - 1; });
+    screen.querySelectorAll(".sth[data-id]").forEach(b => b.classList.toggle("on", b.dataset.id === p.id));
+    screen.querySelector(".sth.on")?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    const tp = $("#topPill"); if (tp) tp.innerHTML = hintPill(p);
+    paint();
+    const fo = db.folders[p.folderId]; if (fo) { fo.lastPageId = p.id; fo.lastAt = Date.now(); } db.lastPageId = p.id;
+    clearTimeout(saveT); saveT = setTimeout(save, 800);
+  }
+  let anim = 0;
+  const stopAnim = () => { cancelAnimationFrame(anim); anim = 0; lockCur = false; };
+  function scrollTo(id, smooth) {
+    if (!vp.isConnected) return false;
+    const i = ps.findIndex(q => q.id === id); if (i < 0) return false;
+    stopAnim(); setCur(i);
+    const from = C.ty; C.ty = padTop() - Ys[i] * C.s; clamp(); const to = C.ty;
+    if (!smooth) { apply(); return true; }
+    lockCur = true; const t0 = performance.now();
+    const step = t => { const k = Math.min(1, (t - t0) / 300), e = 1 - Math.pow(1 - k, 3); C.ty = from + (to - from) * e; apply(); if (k < 1) anim = requestAnimationFrame(step); else { anim = 0; lockCur = false; } };
+    C.ty = from; anim = requestAnimationFrame(step); return true;
+  }
+  function glide(v) {
+    let t0 = performance.now();
+    const step = t => { const dt = t - t0; t0 = t; const before = C.ty + v * dt; C.ty = before; v *= Math.pow(0.997, dt); clamp(); apply(); anim = Math.abs(v) > 0.02 && C.ty === before ? requestAnimationFrame(step) : 0; };
+    anim = requestAnimationFrame(step);
+  }
   const local = e => { const r = vp.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  const toImg = q => ({ x: (q.x - vs.tx) / vs.s / K, y: (q.y - vs.ty) / vs.s / K });
+  const pageAt = q => { const y = (q.y - C.ty) / C.s; let i = 0; while (i < n - 1 && y > Ys[i] + Hs[i] + GAP / 2) i++; return i; };
+  const toImg = q => ({ x: (q.x - C.tx) / C.s / CW * p.w, y: ((q.y - C.ty) / C.s - Ys[cur]) / Hs[cur] * p.h });
   const dpath = a => a.map((q, i) => `${i ? "L" : "M"}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join("");
   function paint() {
-    const lp = $("#lassoPath"), sh = $("#shade");
-    const a = draw || vs.poly;
-    lp.setAttribute("d", a ? dpath(a) + (vs.poly && !draw ? "Z" : "") : "");
-    sh.setAttribute("d", vs.poly && !draw ? `M0 0H${W}V${H}H0Z` + dpath(vs.poly) + "Z" : "");
+    const vs = V(), a = draw || vs.poly;
+    if (svg.parentNode !== divs[cur]) { divs[cur].append(svg); svg.setAttribute("viewBox", `0 0 ${p.w} ${p.h}`); }
+    svg.querySelector("#lassoPath").setAttribute("d", a ? dpath(a) + (vs.poly && !draw ? "Z" : "") : "");
+    svg.querySelector("#shade").setAttribute("d", vs.poly && !draw ? `M0 0H${p.w}V${p.h}H0Z` + dpath(vs.poly) + "Z" : "");
     showAskbar(p);
   }
+  if (C.cur === p0.id && C.s) { if (C.vpW !== vp.clientWidth) resize(); else { clamp(); apply(); } } else fit();
+  C.cur = p0.id; C.vpW = vp.clientWidth;
   paint();
+  const pts = new Map(); let pinch = null, pan = null, tap = null, lastTap = 0, tapTimer = 0, vel = 0, lastMove = 0;
   vp.onpointerdown = e => {
-    e.preventDefault(); // no text-selection drag: it made the browser cancel the next mark
-    if (e.isPrimary) { pts.clear(); draw = null; pinch = null; pan = null; swipe = null; try { getSelection().removeAllRanges(); } catch {} } // a new gesture: drop any finger we never saw lift
+    e.preventDefault(); stopAnim();
+    if (e.isPrimary) { pts.clear(); draw = null; pinch = null; pan = null; try { getSelection().removeAllRanges(); } catch {} }
     try { vp.setPointerCapture(e.pointerId); } catch {}
     pts.set(e.pointerId, local(e)); vp.classList.add("moving");
     if (pts.size === 2) {
-      draw = null; pan = null; swipe = null; paint();
+      draw = null; pan = null; paint();
       const [a, b] = [...pts.values()];
-      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: vs.s, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, tx: vs.tx, ty: vs.ty };
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: C.s, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, tx: C.tx, ty: C.ty };
     } else if (pts.size === 1) {
-      tap = { t: Date.now(), ...local(e) };
-      if (vs.mode === "draw") { draw = [toImg(local(e))]; vs.poly = null; $("#topPill").innerHTML = statusPill(p); }
-      else { pan = local(e); swipe = null; }
+      const q = local(e); tap = { t: Date.now(), ...q };
+      if (V().mode === "draw") { setCur(pageAt(q)); draw = [toImg(q)]; V().poly = null; $("#topPill").innerHTML = statusPill(p); }
+      else { pan = q; vel = 0; lastMove = performance.now(); }
     }
   };
   vp.onpointermove = e => {
@@ -1713,16 +1844,17 @@ function mountViewer(p) {
     const q = local(e); pts.set(e.pointerId, q);
     if (pinch && pts.size >= 2) {
       const [a, b] = [...pts.values()];
-      const d = Math.hypot(a.x - b.x, a.y - b.y), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      const s = Math.min(8, Math.max(0.08, pinch.s * d / pinch.d));
+      const d = Math.hypot(a.x - b.x, a.y - b.y), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, f = fitS();
+      const s = Math.min(f * 8, Math.max(f * 0.35, pinch.s * d / pinch.d));
       const ix = (pinch.mid.x - pinch.tx) / pinch.s, iy = (pinch.mid.y - pinch.ty) / pinch.s;
-      vs.s = s; vs.tx = mid.x - ix * s; vs.ty = mid.y - iy * s; vs.fitted = false; apply(); setBare(true);
+      C.s = s; C.tx = mid.x - ix * s; C.ty = mid.y - iy * s; C.fitted = false; clamp(); apply(); setBare(true);
     } else if (draw) {
       const ip = toImg(q), l = draw[draw.length - 1];
-      if (Math.hypot(ip.x - l.x, ip.y - l.y) > 2.5 / vs.s / K) { draw.push(ip); paint(); }
+      if (Math.hypot(ip.x - l.x, ip.y - l.y) > 2.5 * p.w / CW / C.s) { draw.push(ip); paint(); }
     } else if (pan) {
       if (!tap || Math.hypot(q.x - tap.x, q.y - tap.y) > 12) setBare(true);
-      vs.tx += q.x - pan.x; if (!swipe?.atFit) vs.ty += q.y - pan.y; pan = q; vs.fitted = false; apply(); // whole page visible: slide sideways only, like turning a page
+      const now = performance.now(), dt = now - lastMove; if (dt > 0) vel = 0.8 * (q.y - pan.y) / dt + 0.2 * vel; lastMove = now;
+      C.tx += q.x - pan.x; C.ty += q.y - pan.y; pan = q; clamp(); apply();
     }
   };
   const up = e => {
@@ -1730,37 +1862,34 @@ function mountViewer(p) {
     const q = local(e); pts.delete(e.pointerId);
     if (pts.size < 2) pinch = null;
     if (pts.size >= 1) tap = null;
-    if (pts.size === 0 && tap && vs.mode === "move" && Date.now() - tap.t < 300 && Math.hypot(q.x - tap.x, q.y - tap.y) < 10) {
-      const now = Date.now(); tap = null; clearTimeout(tapTimer);
-      if (now - lastTap < 320) { // double tap
-        lastTap = 0;
-        if (vs.fitted || vs.s <= vs.fitS * 1.05) { const s = vs.s * 2.5; vs.tx = q.x - (q.x - vs.tx) * 2.5; vs.ty = q.y - (q.y - vs.ty) * 2.5; vs.s = s; vs.fitted = false; apply(); }
-        else fit();
-      } else { lastTap = now; tapTimer = setTimeout(() => { if (S.stripOpen) { S.stripOpen = false; render(); } else setBare(!S.bare); }, 330); } // a tap first closes the page strip
+    if (pts.size === 0 && tap && V().mode === "move" && Date.now() - tap.t < 300 && Math.hypot(q.x - tap.x, q.y - tap.y) < 10) {
+      const now = Date.now(); tap = null; clearTimeout(tapTimer); pan = null;
+      if (now - lastTap < 320) { // double tap: zoom in at the finger, or back to the column width
+        lastTap = 0; const f = fitS(), k = C.s <= f * 1.05 ? f * 2.5 / C.s : f / C.s;
+        C.tx = q.x - (q.x - C.tx) * k; C.ty = q.y - (q.y - C.ty) * k; C.s *= k; C.fitted = k < 1; clamp(); apply();
+      } else { lastTap = now; tapTimer = setTimeout(() => { if (S.stripOpen) { S.stripOpen = false; render(); } else setBare(!S.bare); }, 330); }
     }
     if (pts.size === 0) {
-      pan = null; vp.classList.remove("moving");
-      if (swipe) {
-        const dx = q.x - swipe.x, dy = q.y - swipe.y, sw = swipe; swipe = null;
-        const dt = Date.now() - sw.t, ax = Math.abs(dx), ay = Math.abs(dy), w = vp.clientWidth;
-        if (sw.atFit && ((ax > 45 && ax > ay * 0.8) || (dt < 300 && ax > 20 && ax > ay))) return goPage(dx > 0 ? 1 : -1);
-        if (sw.atFit && ax < 8 && ay < 8 && dt < 350) { if (q.x < w * 0.22) return goPage(1); if (q.x > w * 0.78) return goPage(-1); } // tap the page edge, like an e-reader
-        if (sw.atFit) fit();
-      }
+      vp.classList.remove("moving");
+      if (pan && performance.now() - lastMove < 80 && Math.abs(vel) > 0.15) glide(vel);
+      pan = null;
       if (draw) {
-        const xs = draw.map(q => q.x), ys = draw.map(q => q.y);
-        const big = Math.max(...xs) - Math.min(...xs) > 18 / K && Math.max(...ys) - Math.min(...ys) > 18 / K;
-        vs.poly = draw.length > 5 && big ? draw.map(q => ({ x: Math.max(0, Math.min(W, q.x)), y: Math.max(0, Math.min(H, q.y)) })) : null;
+        const xs = draw.map(q => q.x), ys = draw.map(q => q.y), m = 18 * p.w / CW / fitS();
+        const big = Math.max(...xs) - Math.min(...xs) > m && Math.max(...ys) - Math.min(...ys) > m;
+        V().poly = draw.length > 5 && big ? draw.map(q => ({ x: Math.max(0, Math.min(p.w, q.x)), y: Math.max(0, Math.min(p.h, q.y)) })) : null;
         draw = null; paint();
       }
-    } else if (pts.size === 1 && vs.mode === "move") pan = [...pts.values()][0];
+    } else if (pts.size === 1 && V().mode === "move") { pan = [...pts.values()][0]; vel = 0; }
   };
   vp.onpointerup = up; vp.onpointercancel = up; vp.onlostpointercapture = up; vp.ondragstart = e => e.preventDefault();
   vp.onwheel = e => {
-    e.preventDefault(); const q = local(e), k = Math.exp(-e.deltaY * 0.0015), s = Math.min(8, Math.max(0.08, vs.s * k));
-    vs.tx = q.x - (q.x - vs.tx) * s / vs.s; vs.ty = q.y - (q.y - vs.ty) * s / vs.s; vs.s = s; vs.fitted = false; apply();
+    e.preventDefault(); stopAnim(); const q = local(e);
+    if (e.ctrlKey) { const f = fitS(), s = Math.min(f * 8, Math.max(f * 0.35, C.s * Math.exp(-e.deltaY * 0.01))); C.tx = q.x - (q.x - C.tx) * s / C.s; C.ty = q.y - (q.y - C.ty) * s / C.s; C.s = s; C.fitted = false; }
+    else { C.tx -= e.deltaX; C.ty -= e.deltaY; }
+    clamp(); apply();
   };
-  VW = { fit, paint, img, p };
+  VW = { fit, paint, resize, scrollTo, p, vp };
+  update();
 }
 function showAskbar(p) {
   const bar = $("#askbar"), vs = S.vs[p.id]; if (!bar) return;
@@ -1771,9 +1900,7 @@ function showAskbar(p) {
     : `<div class="top"><span class="q">שאל על הקטע שסימנת</span><button class="chip upchip" data-act="pick-up" aria-label="בחר איזה צד למעלה">${ic("rotate")}למעלה</button></div><div class="chips">${chipBtns("crop")}<button class="chip" data-act="ask-more" data-src="crop">שאלה אחרת…</button>${chipGear}</div>`;
 }
 async function cropNow() {
-  const { img, p } = VW, poly = S.vs[p.id].poly;
-  if (img.dataset.k) await hydrateImg(img);
-  if (!img.complete || !img.naturalWidth) await new Promise(r => { img.onload = r; img.onerror = r; });
+  const p = VW.p, poly = S.vs[p.id].poly, img = await fullImg(p);
   const xs = poly.map(q => q.x), ys = poly.map(q => q.y), pad = 10;
   const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), y0 = Math.max(0, Math.floor(Math.min(...ys) - pad));
   const x1 = Math.min(p.w, Math.ceil(Math.max(...xs) + pad)), y1 = Math.min(p.h, Math.ceil(Math.max(...ys) + pad));
@@ -1784,7 +1911,6 @@ async function cropNow() {
   g.drawImage(img, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0);
   return c.toDataURL("image/jpeg", 0.9);
 }
-addEventListener("resize", () => { const v = S.view; if (VW && v.name === "page" && S.vs[v.id]?.fitted && $("#viewer")) VW.fit(); });
 
 /* text selection → ask */
 let selT = null;
@@ -2030,7 +2156,10 @@ const A = {
     const v = S.view, np = db.pages[el.dataset.id]; let tab = "image";
     if (v.name === "page" && el.dataset.keepTab) {
       tab = v.tab || "image"; const cur = db.pages[v.id];
-      if (cur && cur.folderId === np.folderId) { const ps = pagesIn(np.folderId); S.slide = Math.sign(ps.indexOf(np) - ps.indexOf(cur)); }
+      if (cur && cur.folderId === np.folderId) {
+        if (tab === "image" && VW?.scrollTo(np.id, true)) return;
+        const ps = pagesIn(np.folderId); S.slide = Math.sign(ps.indexOf(np) - ps.indexOf(cur));
+      }
     }
     go({ name: "page", id: np.id, tab });
   },
@@ -2045,7 +2174,7 @@ const A = {
   "shots-cam": () => $("#camIn").click(),
   "shots-folder": () => moveSheet("shots", "shots"),
   "shots-transcribe": () => { S.cam?.shots.forEach(id => { if (db.pages[id]?.status === "new") queueTranscribe(id); }); renderShots(); },
-  rotate: el => { closeSheet(); rotatePage(el.dataset.id, +el.dataset.dir); },
+  rotate: el => { closeSheet(); rotatePage(S.view.name === "page" ? S.view.id : el.dataset.id, +el.dataset.dir); },
   "set-up": el => setUp(+el.dataset.q),
   "pick-up": () => upright(null, true), // re-choose the up side of the photo at any time (it turns the photo and the mark)
   zoom: el => { const m = db.messages[el.dataset.c]?.[+el.dataset.i]; if (m?.crop) lightbox(m.crop); },
