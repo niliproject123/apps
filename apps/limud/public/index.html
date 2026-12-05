@@ -1463,7 +1463,7 @@ function mountViewer(p0) {
     try { history.replaceState({ v: S.view }, ""); } catch {}
     screen.querySelectorAll(".ovl-top [data-id], .tools [data-id]").forEach(b => { if (b.dataset.id === op.id) b.dataset.id = p.id; });
     const cn = screen.querySelector('[data-act="toggle-strip"] span'); if (cn) cn.textContent = `${i + 1}/${n}`;
-    const ct = screen.querySelector('[data-tab="chats"]'), k = chatsOf(p.id).length; if (ct) ct.textContent = "שיחות" + (k ? ` · ${k}` : "");
+    const ct = screen.querySelector('[data-tab="chats"]'), k = chatsOf(p.id).length; if (ct) ct.textContent = "Chats" + (k ? ` · ${k}` : "");
     screen.querySelectorAll('[data-act="page-step"]').forEach(b => { b.disabled = +b.dataset.d < 0 ? i === 0 : i === n - 1; });
     screen.querySelectorAll(".sth[data-id]").forEach(b => b.classList.toggle("on", b.dataset.id === p.id));
     screen.querySelector(".sth.on")?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
