@@ -152,7 +152,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .stage .pg img{width:100%;height:100%;box-shadow:none}
 .stage .pg svg{width:100%;height:100%}
 .pnums{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.pnum{position:absolute;top:0;left:0;min-width:28px;height:24px;padding:0 6px;border-radius:999px;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--surface) 84%,transparent);border:1px solid var(--line);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.pnum{position:absolute;top:0;left:0;white-space:nowrap;min-width:28px;height:24px;padding:0 6px;border-radius:999px;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--surface) 84%,transparent);border:1px solid var(--line);box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .pnum.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .shade{fill:var(--shade)}
 .lasso{fill:var(--mark-soft);stroke:var(--mark);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
@@ -297,15 +297,16 @@ textarea.edit{font-family:var(--f-text);font-size:18px;line-height:1.7;min-heigh
 .rtoggle{position:absolute;top:8px;inset-inline-end:max(10px,env(safe-area-inset-right,0px));z-index:7;width:44px;height:44px;border-radius:12px;display:grid;place-items:center}
 #app.bare .ovl-top > :not(.float-top),#app.bare .ovl-bot > :not(.askbar){display:none}
 #app.bare .rtoggle{opacity:.7}
-#app.bare .ovl-bot > .tools,#app.bare .ovl-bot > .strip{display:flex}#app.bare .ovl-bot .tools > :not(.mark-btn){display:none} /* "Mark" stays while reading */
+#app.bare .ovl-bot > .tools,#app.bare .ovl-bot > .strip{display:flex} /* the bottom bar stays the same with the menus hidden */
+.round[aria-pressed="true"]{background:var(--accent)!important;color:var(--accent-ink);border-color:var(--accent)!important}
+.tpage{display:flex;flex-direction:column;gap:10px}
+.tlab{position:sticky;top:-4px;z-index:2;display:flex;justify-content:center;pointer-events:none}
+.tlab .pnum{position:static}
+#app.bare .tlab{top:calc(4px - var(--top-h,124px))}
+.cpg{flex:none;align-self:center;min-width:44px;height:24px;padding:0 8px;border-radius:999px;display:grid;place-items:center;font-size:12.5px;font-weight:700;color:var(--muted);background:var(--accent-soft);white-space:nowrap}
 .vbadge{font-size:12px;font-weight:600;color:var(--muted);margin-inline-start:6px;align-self:center}
 .upd{position:fixed;inset-inline:12px;top:calc(10px + env(safe-area-inset-top,0px));z-index:60;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:15px}
 .upd b{flex:1}.upd button{background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:8px 14px;font-weight:700}
-.bnav{display:none;position:absolute;inset-inline:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:6;justify-content:space-between;padding-inline:14px;pointer-events:none}
-.bnav .round{pointer-events:auto;width:52px;height:52px;opacity:.85}
-.bnav .round:disabled{opacity:.25}
-#app.bare .bnav{display:flex}
-#app.bare:has(.anscard) .bnav{display:none}
 #app.reveal .ovl-top > :not(.float-top),#app.reveal .ovl-bot > *{animation:fade .18s}
 /* answer card: the answer to a marked passage opens over the page, so reading continues right after */
 .anscard{position:absolute;inset-inline:0;bottom:0;z-index:8;max-height:58%;display:flex;flex-direction:column;background:var(--surface);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -503,6 +504,7 @@ const urls = {};
 const kids = id => Object.values(db.folders).filter(f => f.parentId === id).sort((a, b) => a.pos - b.pos);
 const pagesIn = id => Object.values(db.pages).filter(p => p.folderId === id).sort((a, b) => a.pos - b.pos);
 const chatsOf = id => Object.values(db.chats).filter(c => c.pageId === id).sort((a, b) => b.createdAt - a.createdAt);
+const chatsIn = fid => { const ids = new Set(pagesIn(fid).map(p => p.id)); return Object.values(db.chats).filter(c => ids.has(c.pageId)).sort((a, b) => b.createdAt - a.createdAt); };
 function path(fid) { const out = []; let f = db.folders[fid]; while (f) { out.unshift(f); f = db.folders[f.parentId]; } return out; }
 function isUnder(fid, ancestorId) { let f = db.folders[fid]; while (f) { if (f.id === ancestorId) return true; f = db.folders[f.parentId]; } return false; }
 /* <img> attributes: previews use the small thumbnail; a stored photo is read from IndexedDB only when its <img> is on screen */
@@ -1274,12 +1276,12 @@ function renderPage(id, tab) {
   const p = db.pages[id], vs = (S.vs[id] ||= { mode: "move", poly: null, s: 0 });
   const fo = db.folders[p.folderId]; if (fo) { fo.lastPageId = id; fo.lastAt = Date.now(); }
   db.lastPageId = id; S.uploadTo = p.folderId; save();
-  const nChats = chatsOf(id).length, ps = pagesIn(p.folderId), idx = ps.indexOf(p);
+  const ps = pagesIn(p.folderId), idx = ps.indexOf(p), nChats = chatsIn(p.folderId).length;
   const strip = !S.stripOpen ? "" : `<nav class="strip" aria-label="Pages in this folder">${ps.map((q, i) => `<button class="sth${q.id === id ? " on" : ""}" data-act="open-page" data-keep-tab="1" data-id="${q.id}" aria-label="${esc(q.title)}"><img ${pic(q)} alt="" loading="lazy"><span>${i + 1}</span></button>`).join("")}<button class="sth add" data-act="camera" aria-label="Photograph more pages into this folder">${ic("camera")}</button></nav>`;
   let h = `<div class="ovl-top"><header class="bar"><button class="icon-btn" data-act="open-folder" data-id="${p.folderId}" aria-label="Back to folder">${ic("back")}</button><span style="flex:1"></span><button class="icon-btn" data-act="open-folder" data-id="root" aria-label="Home">${ic("home")}</button><button class="icon-btn" data-act="page-menu" data-id="${id}" aria-label="Page options">${ic("more")}</button><button class="icon-btn" data-act="settings" aria-label="Settings">${ic("gear")}</button></header>`;
   if (S.attach) h += `<div class="banner"><span>Mark a passage on the page to add it to the chat</span><button data-act="cancel-attach">Cancel</button></div>`;
-  const counter = `<button class="mark-btn" data-act="toggle-strip" aria-pressed="${!!S.stripOpen}" aria-label="Show all pages">${ic("pages")}<span dir="ltr">${idx + 1}/${ps.length}</span></button>`;
-  const bnav = ps.length > 1 ? `<div class="bnav"><button class="round" data-act="page-step" data-d="-1" aria-label="Previous page"${idx ? "" : " disabled"}>${ic("back")}</button><button class="round" data-act="page-step" data-d="1" aria-label="Next page"${idx < ps.length - 1 ? "" : " disabled"}>${ic("chev")}</button></div>` : "";
+  const step = d => `<button class="round" data-act="page-step" data-d="${d}" aria-label="${d < 0 ? "Previous page" : "Next page"}"${(d < 0 ? idx > 0 : idx < ps.length - 1) ? "" : " disabled"}>${ic(d < 0 ? "back" : "chev")}</button>`;
+  const counter = `<button class="round" data-act="toggle-strip" aria-pressed="${!!S.stripOpen}" aria-label="Show all pages">${ic("pages")}</button>`;
   const tog = `<button class="rtoggle" data-act="bare" aria-label="${S.bare ? "Show menus" : "Hide menus"}">${ic(S.bare ? "menu" : "fit")}</button>`;
   h += `<div class="tabs" role="tablist">
     <button role="tab" aria-selected="${tab === "image"}" data-act="tab" data-tab="image">Image</button>
@@ -1290,38 +1292,36 @@ function renderPage(id, tab) {
     S.slide = 0;
     h += `<div class="pane reader"><div class="vwrap"><div class="viewer" id="viewer"><div class="stage" id="stage"></div><div class="pnums" id="pnums"></div></div></div>
       ${top}<div class="ovl-bot"><div class="askbar" id="askbar" hidden></div>
-      <div class="tools">
-        ${counter}
-        <button class="mark-btn" data-act="toggle-draw" aria-pressed="${vs.mode === "draw"}">${ic("lasso")}Mark</button>
-        <button class="round" data-act="rotate" data-dir="1" data-id="${p.id}" aria-label="Rotate the image">${ic("rotate")}</button></div>
-      ${strip}</div>${bnav}${tog}${ansCard()}</div>`;
+      <div class="tools">${step(-1)}${counter}<button class="round" data-act="toggle-draw" aria-pressed="${vs.mode === "draw"}" aria-label="Mark a passage">${ic("lasso")}</button><button class="round" data-act="rotate" data-dir="1" data-id="${p.id}" aria-label="Rotate the image">${ic("rotate")}</button>${step(1)}</div>
+      ${strip}</div>${tog}${ansCard()}</div>`;
   } else if (tab === "text") {
-    h += `<div class="pane reader"><main class="scroll" style="padding-bottom:170px">
-      ${p.notes ? `<section class="notes"><div class="h"><b>Page background</b><button data-act="edit-notes" data-kind="page" data-id="${id}">Edit</button></div><p>${esc(p.notes)}</p></section>` : `<button class="notes empty" data-act="edit-notes" data-kind="page" data-id="${id}">+ Add background for this page</button>`}
-      <section class="doc" id="docBox">${docInner(p)}</section>
-      </main>
+    const sec = (q, i) => `<section class="tpage" data-id="${q.id}"><div class="tlab"><span class="pnum${q.id === id ? " on" : ""}" dir="ltr">${i + 1} / ${ps.length}</span></div>
+      ${q.notes ? `<section class="notes"><div class="h"><b>Page background</b><button data-act="edit-notes" data-kind="page" data-id="${q.id}">Edit</button></div><p>${esc(q.notes)}</p></section>` : ""}
+      <section class="doc" id="doc-${q.id}">${docInner(q)}</section></section>`;
+    h += `<div class="pane reader"><main class="scroll" id="tcol" style="padding-bottom:170px">${ps.map(sec).join("")}</main>
       ${top}<div class="ovl-bot"><div class="askbar selbar" id="selbar" hidden><div class="top"><span class="q" id="selq"></span></div><div class="chips">${chipBtns("sel")}<button class="chip" data-act="ask-more" data-src="sel">Ask something else…</button>${chipGear}</div></div>
-      <div class="tools"><button class="round" data-act="page-step" data-d="-1" aria-label="Previous page"${idx ? "" : " disabled"}>${ic("back")}</button>${counter}<button class="round" data-act="page-step" data-d="1" aria-label="Next page"${idx < ps.length - 1 ? "" : " disabled"}>${ic("chev")}</button></div>
-      ${strip}</div>${bnav}${tog}${ansCard()}</div>`;
+      <div class="tools">${step(-1)}${counter}${step(1)}</div>
+      ${strip}</div>${tog}${ansCard()}</div>`;
   } else {
-    const cs = chatsOf(id);
+    const cs = chatsIn(p.folderId), num = Object.fromEntries(ps.map((q, i) => [q.id, i + 1]));
     h += `<div class="pane reader"><main class="scroll">
-      ${cs.length ? `<div class="list">${cs.map(c => { const ms = db.messages[c.id] || [], la = [...ms].reverse().find(m => m.role === "assistant" && m.content); return `<button class="row chatrow" data-act="open-chat" data-id="${c.id}"><span class="fi">${ic("chat")}</span><span class="tx"><div class="n">${esc(c.title)}</div><div class="prev">${esc((la?.content || "").replace(/\*\*/g, ""))}</div></span></button>`; }).join("")}</div>`
-        : `<div class="empty-state">No chats about this page yet.<br>Mark a passage on the image or select text, then tap a question.</div>`}
-      <button class="btn" data-act="ask-more" data-src="none">${ic("plus")}Ask about the whole page</button></main>${top}${tog}</div>`;
+      ${cs.length ? `<div class="list">${cs.map(c => { const ms = db.messages[c.id] || [], la = [...ms].reverse().find(m => m.role === "assistant" && m.content); return `<button class="row chatrow" data-act="open-chat" data-id="${c.id}"><span class="fi">${ic("chat")}</span><span class="tx"><div class="n">${esc(c.title)}</div><div class="prev">${esc((la?.content || "").replace(/\*\*/g, ""))}</div></span><span class="cpg">p. ${num[c.pageId]}</span></button>`; }).join("")}</div>`
+        : `<div class="empty-state">No chats in this folder yet.<br>Mark a passage on the image or select text, then tap a question.</div>`}
+      <button class="btn" data-act="ask-more" data-src="none">${ic("plus")}Ask about page ${idx + 1}</button></main>${top}${tog}</div>`;
   }
   screen.innerHTML = h;
   const pane = screen.querySelector(".pane"), ot = screen.querySelector(".ovl-top");
   if (ot && !S.bare) S.topH = ot.offsetHeight - (screen.querySelector("#topPill")?.offsetHeight || 0);
   pane?.style.setProperty("--top-h", (S.topH || 116) + "px");
   pane?.classList.toggle("has-ans", !!S.ans);
-  const sc = screen.querySelector(".reader > main.scroll");
+  const sc = tab === "chats" && screen.querySelector(".reader > main.scroll");
   if (sc) { // keeps its place across re-renders (answer card open/close); reading down hides the menus, scrolling back up brings them
     const sk = id + ":" + tab, sy = (S.scrollY ||= {}); let y0 = sc.scrollTop = sy[sk] || 0;
     sc.addEventListener("scroll", () => { const y = sy[sk] = sc.scrollTop, d = y - y0; if (Math.abs(d) < 14) return; y0 = y; setBare(d > 0 && y > 60); }, { passive: true });
   }
   if (S.slide) { screen.querySelector(".pane")?.classList.add(S.slide > 0 ? "in-next" : "in-prev"); S.slide = 0; }
   if (tab === "image") mountViewer(p);
+  if (tab === "text") mountText(p);
   mountAns();
   screen.querySelector(".sth.on")?.scrollIntoView({ inline: "center", block: "nearest" });
   if (tab === "text") $("#selbar").addEventListener("mousedown", e => e.preventDefault());
@@ -1337,6 +1337,7 @@ function goPage(d) {
   const ps = pagesIn(p.folderId), j = ps.indexOf(p) + d;
   if (j < 0 || j >= ps.length) { toast(j < 0 ? "This is the first page in the folder" : "This is the last page. Add more with +"); return; }
   if ((v.tab || "image") === "image" && VW?.scrollTo(ps[j].id, true)) return;
+  if (v.tab === "text" && TX?.scrollTo(ps[j].id, true)) return;
   S.slide = d; S.swiped = true; S.editing = null; go({ name: "page", id: ps[j].id, tab: v.tab || "image" });
 }
 function docInner(p) {
@@ -1351,7 +1352,7 @@ function docInner(p) {
   const keyBtn = KEY_CODES.has(Object.keys(ERR).find(k => ERR[k] === p.error)) ? `<button class="btn small" data-act="ai-settings">${ic("key")}Settings</button>` : "";
   return `<div class="tools-row"><span class="meta">${meta}${p.status === "ready" ? " · select text to ask" : ""}</span>${p.status === "ready" ? `<button class="btn small" data-act="edit-text" data-id="${p.id}">${ic("pencil")}Edit</button>` : ""}</div>
     ${p.status === "error" ? `<div class="errbox"><span>${esc(p.error)}</span><span style="display:flex;gap:6px;flex:none">${keyBtn}<button class="btn small" data-act="retranscribe" data-id="${p.id}">Try again</button></span></div>` : ""}
-    <div class="transcript" id="transcript">${p.transcript ? mdFlow(p.transcript, p.fromText) : ""}${p.status === "transcribing" ? '<span class="caret"></span>' : ""}</div>`;
+    <div class="transcript">${p.transcript ? mdFlow(p.transcript, p.fromText) : ""}${p.status === "transcribing" ? '<span class="caret"></span>' : ""}</div>`;
 }
 const chipBtns = src => chips().map((c, i) => `<button class="chip${i === 0 ? " main" : ""}" data-act="quick-ask" data-src="${src}" data-i="${i}">${esc(c.label)}</button>`).join("");
 
@@ -1359,21 +1360,69 @@ function livePage(id, light) {
   const v = S.view;
   if (v.name === "folder") { if (!light) renderFolder(v.id); return; }
   if (v.name === "shots") { if (!light) renderShots(); return; }
-  if (v.name !== "page" || v.id !== id) return;
-  const p = db.pages[id];
-  const h1 = screen.querySelector(".bar h1"); if (h1) h1.textContent = p.title;
-  const tp = $("#topPill"); if (tp) tp.innerHTML = statusPill(p);
-  const d = $("#docBox"); if (d && S.editing !== id) d.innerHTML = docInner(p);
+  if (v.name !== "page") return;
+  const p = db.pages[id]; if (!p) return;
+  if (v.id === id) { const h1 = screen.querySelector(".bar h1"); if (h1) h1.textContent = p.title; const tp = $("#topPill"); if (tp) tp.innerHTML = statusPill(p); }
+  const d = $("#doc-" + id); if (d && S.editing !== id) d.innerHTML = docInner(p);
+}
+
+/* the current page changes while scrolling a column, without re-rendering */
+function syncPage(id) {
+  const p = db.pages[id], op = S.view.id; if (!p || op === id) return;
+  S.vs[id] ||= { mode: "move", poly: null, s: 0 };
+  S.view = { ...S.view, id }; try { history.replaceState({ v: S.view }, ""); } catch {}
+  screen.querySelectorAll(".ovl-top [data-id], .tools [data-id]").forEach(b => { if (b.dataset.id === op) b.dataset.id = id; });
+  const ps = pagesIn(p.folderId), i = ps.indexOf(p), n = ps.length;
+  screen.querySelectorAll('[data-act="page-step"]').forEach(b => { b.disabled = +b.dataset.d < 0 ? i === 0 : i === n - 1; });
+  const ask = screen.querySelector('[data-act="ask-more"][data-src="none"]'); if (ask) ask.lastChild.textContent = `Ask about page ${i + 1}`;
+  screen.querySelectorAll(".sth[data-id]").forEach(b => b.classList.toggle("on", b.dataset.id === id));
+  screen.querySelector(".sth.on")?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  const fo = db.folders[p.folderId]; if (fo) { fo.lastPageId = id; fo.lastAt = Date.now(); } db.lastPageId = id;
+  clearTimeout(syncPage.t); syncPage.t = setTimeout(save, 800);
+}
+
+/* ---------- text: the folder's transcripts in one column, numbered like the image column ---------- */
+let TX = null;
+function mountText(p0) {
+  const sc = $("#tcol"), fid = p0.folderId, secs = [...sc.querySelectorAll(".tpage")];
+  const yOf = id => { const el = secs.find(e => e.dataset.id === id); return el ? Math.max(0, el.offsetTop - (S.topH || 116) - 8) : null; };
+  let cur = p0.id, lock = false, lockT = 0;
+  sc.scrollTop = S.tpos?.fid === fid && S.tpos.id === cur ? S.tpos.y : yOf(cur);
+  let y0 = sc.scrollTop;
+  const pick = () => {
+    if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4) return secs[secs.length - 1].dataset.id;
+    const line = sc.scrollTop + (S.topH || 116) + 48; let best = secs[0];
+    for (const el of secs) { if (el.offsetTop <= line) best = el; else break; }
+    return best.dataset.id;
+  };
+  function setCur(id) {
+    if (id === cur) return; cur = id; syncPage(id);
+    sc.querySelectorAll(".tlab .pnum").forEach(b => b.classList.toggle("on", b.closest(".tpage").dataset.id === id));
+  }
+  sc.addEventListener("scroll", () => {
+    const y = sc.scrollTop; if (!lock) setCur(pick()); S.tpos = { fid, id: cur, y };
+    const d = y - y0; if (lock || Math.abs(d) < 14) return; y0 = y; setBare(d > 0 && y > 60);
+  }, { passive: true });
+  function scrollTo(id, smooth) {
+    if (!sc.isConnected) return false; const y = yOf(id); if (y == null) return false;
+    setCur(id); lock = true; clearTimeout(lockT);
+    sc.scrollTo({ top: y, behavior: smooth ? "smooth" : "auto" });
+    lockT = setTimeout(() => { lock = false; y0 = sc.scrollTop; S.tpos = { fid, id: cur, y: y0 }; }, smooth ? 700 : 60);
+    return true;
+  }
+  S.tpos = { fid, id: cur, y: sc.scrollTop };
+  TX = { scrollTo, setCur };
 }
 
 /* ---------- viewer: the folder's pages in one column; scroll, pinch zoom, freehand lasso ---------- */
 let VW = null;
-const CW = 1000, GAP = 28, GUT = 36; // column width (stage units), gap between pages, right gutter for the page numbers (screen px)
+const CW = 1000, LAB = 34; // column width (stage units); room above each page for its number (screen px)
 const colFull = new Set(); // photo keys whose object URLs the column opened; closed when the page goes far
 function colRelease(k) { if (!colFull.has(k)) return; colFull.delete(k); if (urls[k]) URL.revokeObjectURL(urls[k]); delete urls[k]; }
 function mountViewer(p0) {
   const vp = $("#viewer"), stage = $("#stage"), nums = $("#pnums");
   const ps = pagesIn(p0.folderId), n = ps.length;
+  const fitS = () => Math.min(vp.clientWidth - 16, 860) / CW, GAP = Math.round(LAB / fitS());
   const Hs = ps.map(q => Math.round(CW * q.h / q.w)), Ys = []; let acc = 0;
   Hs.forEach(h => { Ys.push(acc); acc += h + GAP; }); const TOT = acc - GAP;
   stage.style.width = CW + "px"; stage.style.height = TOT + "px";
@@ -1384,12 +1433,11 @@ function mountViewer(p0) {
   const C = S.col?.fid === p0.folderId ? S.col : (S.col = { fid: p0.folderId });
   let cur = ps.indexOf(p0), p = p0;
   const V = () => S.vs[p.id];
-  const padTop = () => S.bare ? 10 : (S.topH || 116) + 10;
-  const fitS = () => Math.min(vp.clientWidth - GUT - 12, 860) / CW;
+  const barTop = () => S.bare ? 6 : (S.topH || 116) + 6, padTop = () => barTop() + LAB;
   const apply = () => { stage.style.transform = `translate(${C.tx}px,${C.ty}px) scale(${C.s})`; sched(); };
   function clamp() {
-    const W = vp.clientWidth, H = vp.clientHeight, cw = CW * C.s, top = (S.topH || 116) + 10;
-    C.tx = cw + GUT + 12 <= W ? (W - cw - GUT) / 2 : Math.min(8, Math.max(W - cw - GUT, C.tx));
+    const W = vp.clientWidth, H = vp.clientHeight, cw = CW * C.s, top = (S.topH || 116) + 6 + LAB;
+    C.tx = cw + 16 <= W ? (W - cw) / 2 : Math.min(8, Math.max(W - cw - 8, C.tx));
     C.ty = Math.min(top, Math.max(Math.min(top, H - TOT * C.s - 150), C.ty));
   }
   function fit() { C.s = fitS(); C.fitted = true; C.ty = padTop() - Ys[cur] * C.s; clamp(); apply(); }
@@ -1444,33 +1492,23 @@ function mountViewer(p0) {
     for (const i of [...full]) if (!want.has(i) && (far(i) > 1.5 || full.size > 5 || !sharp)) downgrade(i);
     want.forEach(upgrade);
     stale.forEach(colRelease); stale.clear();
-    const right = C.tx + CW * s, top0 = padTop();
-    for (let i = 0; i < n; i++) {
+    const mx = C.tx + CW * s / 2, top0 = barTop() + 4;
+    for (let i = 0; i < n; i++) { // the page's number, centered above it; it stays under the menus while the page fills the screen
       const t = C.ty + Ys[i] * s, e = t + Hs[i] * s; let el = badges.get(i);
-      if (e < top0 + 30 || t > H) { if (el) { el.remove(); badges.delete(i); } continue; }
-      if (!el) { el = document.createElement("div"); el.className = "pnum"; el.textContent = i + 1; nums.append(el); badges.set(i, el); }
+      if (e < top0 + 34 || t - 30 > H) { if (el) { el.remove(); badges.delete(i); } continue; }
+      if (!el) { el = document.createElement("div"); el.className = "pnum"; el.dir = "ltr"; el.textContent = `${i + 1} / ${n}`; nums.append(el); badges.set(i, el); }
       el.classList.toggle("on", i === cur);
-      const x = Math.min(right + 4, W - el.offsetWidth - 4), y = Math.min(Math.max(t + 6, top0), e - 30);
+      const w = el.offsetWidth, x = Math.max(4, Math.min(W - w - 4, mx - w / 2)), y = Math.min(Math.max(t - 29, top0), e - 30);
       el.style.transform = `translate(${x}px,${y}px)`;
     }
   }
-  let saveT = 0;
   function setCur(i) {
     if (i === cur || i < 0 || i >= n) return;
     const op = p, ov = S.vs[op.id] || {}; cur = i; p = ps[i];
     const nv = (S.vs[p.id] ||= { mode: "move", poly: null, s: 0 }); nv.mode = ov.mode || "move"; ov.poly = null; nv.poly = null;
-    VW.p = p; C.cur = p.id; S.view = { ...S.view, id: p.id };
-    try { history.replaceState({ v: S.view }, ""); } catch {}
-    screen.querySelectorAll(".ovl-top [data-id], .tools [data-id]").forEach(b => { if (b.dataset.id === op.id) b.dataset.id = p.id; });
-    const cn = screen.querySelector('[data-act="toggle-strip"] span'); if (cn) cn.textContent = `${i + 1}/${n}`;
-    const ct = screen.querySelector('[data-tab="chats"]'), k = chatsOf(p.id).length; if (ct) ct.textContent = "Chats" + (k ? ` · ${k}` : "");
-    screen.querySelectorAll('[data-act="page-step"]').forEach(b => { b.disabled = +b.dataset.d < 0 ? i === 0 : i === n - 1; });
-    screen.querySelectorAll(".sth[data-id]").forEach(b => b.classList.toggle("on", b.dataset.id === p.id));
-    screen.querySelector(".sth.on")?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    VW.p = p; C.cur = p.id; syncPage(p.id);
     const tp = $("#topPill"); if (tp) tp.innerHTML = hintPill(p);
     paint();
-    const fo = db.folders[p.folderId]; if (fo) { fo.lastPageId = p.id; fo.lastAt = Date.now(); } db.lastPageId = p.id;
-    clearTimeout(saveT); saveT = setTimeout(save, 800);
   }
   let anim = 0;
   const stopAnim = () => { cancelAnimationFrame(anim); anim = 0; lockCur = false; };
@@ -1596,9 +1634,9 @@ async function cropNow() {
 let selT = null;
 document.addEventListener("selectionchange", () => {
   const bar = $("#selbar"); if (!bar) return;
-  const sel = getSelection(), t = sel.toString().trim(), tr = $("#transcript");
-  if (t.length > 1 && tr && sel.rangeCount && tr.contains(sel.anchorNode)) {
-    clearTimeout(selT); S.lastSel = t; bar.hidden = false; $("#selq").textContent = "“" + clip(t.replace(/\s+/g, " "), 60) + "”";
+  const sel = getSelection(), t = sel.toString().trim(), an = sel.anchorNode, tr = (an?.nodeType === 1 ? an : an?.parentElement)?.closest(".transcript");
+  if (t.length > 1 && tr && sel.rangeCount) {
+    clearTimeout(selT); S.lastSel = t; S.selPage = tr.closest(".tpage")?.dataset.id; bar.hidden = false; $("#selq").textContent = "“" + clip(t.replace(/\s+/g, " "), 60) + "”";
   } else { clearTimeout(selT); selT = setTimeout(() => { bar.hidden = true; }, 450); }
 });
 
@@ -1867,6 +1905,7 @@ function welcomeCard() {
 }
 
 /* ---------- actions ---------- */
+const selPid = el => { const id = el.dataset.src === "sel" && db.pages[S.selPage] ? S.selPage : S.view.id; if (id !== S.view.id) TX?.setCur(id); return id; };
 const A = {
   "close-sheet": () => dismissSheet(),
   "add-text": () => textSheet(),
@@ -1879,6 +1918,7 @@ const A = {
       tab = v.tab || "image"; const cur = db.pages[v.id];
       if (cur && cur.folderId === np.folderId) {
         if (tab === "image" && VW?.scrollTo(np.id, true)) return;
+        if (tab === "text" && TX?.scrollTo(np.id, true)) return;
         const ps = pagesIn(np.folderId); S.slide = Math.sign(ps.indexOf(np) - ps.indexOf(cur));
       }
     }
@@ -2056,19 +2096,19 @@ const A = {
   "ans-min": () => { S.ans.min = !S.ans.min; $("#ansCard")?.classList.toggle("min", S.ans.min); },
   "ans-chat": () => { const id = S.ans.chatId; S.ans = null; go({ name: "chat", id }); },
   "quick-ask": async el => {
-    const c = chips()[+el.dataset.i], pid = S.view.id;
+    const c = chips()[+el.dataset.i], pid = selPid(el);
     if (el.dataset.src === "sel") { getSelection().removeAllRanges(); startChat(pid, c.q, { sel: S.lastSel }, c.label); }
     else upright(async () => startChat(pid, c.q, { crop: await cropNow() }, c.label));
   },
   "ask-more": async el => {
-    const src = el.dataset.src, pid = S.view.id;
+    const src = el.dataset.src, pid = selPid(el);
     if (src === "crop") return upright(async () => askSheet(pid, { crop: await cropNow() }));
     askSheet(pid, src === "sel" ? { sel: S.lastSel } : {});
   },
   "sheet-chip": el => { const c = chips()[+el.dataset.i], { pageId, att } = S.pendingAsk; startChat(pageId, c.q, att, c.label); },
-  "edit-text": el => { S.editing = el.dataset.id; $("#docBox").innerHTML = docInner(db.pages[el.dataset.id]); },
-  "cancel-edit": () => { const id = S.editing; S.editing = null; $("#docBox").innerHTML = docInner(db.pages[id]); },
-  "save-edit": el => { const p = db.pages[el.dataset.id]; p.transcript = $("#editArea").value; if (p.status === "new" && p.transcript.trim()) p.status = "ready"; S.editing = null; save(); $("#docBox").innerHTML = docInner(p); toast("Transcript updated"); },
+  "edit-text": el => { const was = S.editing; S.editing = el.dataset.id; const wb = was && db.pages[was] && $("#doc-" + was); if (wb) wb.innerHTML = docInner(db.pages[was]); $("#doc-" + S.editing).innerHTML = docInner(db.pages[S.editing]); },
+  "cancel-edit": () => { const id = S.editing; S.editing = null; $("#doc-" + id).innerHTML = docInner(db.pages[id]); },
+  "save-edit": el => { const p = db.pages[el.dataset.id]; p.transcript = $("#editArea").value; if (p.status === "new" && p.transcript.trim()) p.status = "ready"; S.editing = null; save(); $("#doc-" + p.id).innerHTML = docInner(p); toast("Transcript updated"); },
   stop: el => S.running[el.dataset.id]?.abort(),
   retry: el => { const ms = db.messages[el.dataset.id]; if (ms[ms.length - 1].role === "assistant") ms.pop(); answer(el.dataset.id); },
   "chat-mark": el => { const c = db.chats[el.dataset.id]; S.attach = { chatId: c.id }; (S.vs[c.pageId] ||= { mode: "draw", poly: null, s: 0 }).mode = "draw"; S.vs[c.pageId].poly = null; go({ name: "page", id: c.pageId, tab: "image" }); },
