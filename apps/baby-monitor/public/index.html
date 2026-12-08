@@ -101,7 +101,7 @@ body.loud #dim .dot{background:#6b4a08}
   <div class="row"><h3>Test mode</h3><p>Alerts only on screen: no sound, no vibration.</p><div class="seg test" data-k="test"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
   <div class="row"><h3>Sensitivity</h3><p>How much louder than the room a sound must be.</p><div class="seg" data-k="sens"><button data-v="low">Low</button><button data-v="med">Medium</button><button data-v="high">High</button></div></div>
   <div class="row"><h3>Alert after crying for</h3><p>Short noises are ignored.</p><div class="seg" data-k="after"><button data-v="5">5 s</button><button data-v="10">10 s</button><button data-v="20">20 s</button><button data-v="40">40 s</button></div></div>
-  <div class="row"><h3>Alarm volume</h3><p>Starts soft and rises. Uses the phone's media volume.</p><div class="seg" data-k="vol"><button data-v="soft">Soft</button><button data-v="med">Medium</button><button data-v="loud">Loud</button></div></div>
+  <div class="row"><h3>Alarm volume</h3><p>Uses the phone's media volume. Keep it high.</p><div class="seg" data-k="vol"><button data-v="soft">Soft</button><button data-v="med">Medium</button><button data-v="loud">Loud</button></div></div>
   <div class="row"><h3>Vibrate</h3><div class="seg" data-k="vib"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
   <div class="row"><h3>After you stop an alarm</h3><p>Wait before listening again.</p><div class="seg" data-k="pause"><button data-v="60">1 min</button><button data-v="180">3 min</button><button data-v="300">5 min</button></div></div>
   <div class="row"><h3>Dim screen while listening</h3><div class="seg" data-k="dim"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
@@ -113,7 +113,7 @@ body.loud #dim .dot{background:#6b4a08}
 <script>
 const $ = s => document.querySelector(s);
 const B = document.body;
-const DEF = { test: false, sens: "med", after: 10, vol: "med", vib: true, pause: 60, dim: true };
+const DEF = { test: false, sens: "med", after: 10, vol: "loud", vib: true, pause: 60, dim: true };
 const MARGIN = { low: 22, med: 15, high: 9 };
 const GAIN = { soft: .25, med: .6, loud: 1 };
 const RATIO = .35, GAP = 3000;
@@ -258,8 +258,8 @@ function alarm(isTry) {
   ctx = ctx || new AudioContext();
   ctx.resume();
   master = ctx.createGain();
-  master.gain.setValueAtTime(GAIN[cfg.vol] * .2, ctx.currentTime);
-  master.gain.linearRampToValueAtTime(GAIN[cfg.vol], ctx.currentTime + 15);
+  master.gain.setValueAtTime(GAIN[cfg.vol] * .6, ctx.currentTime);
+  master.gain.linearRampToValueAtTime(GAIN[cfg.vol], ctx.currentTime + 4);
   master.connect(ctx.destination);
   const ring = () => {
     const t = ctx.currentTime;
@@ -276,7 +276,7 @@ function alarm(isTry) {
     if (cfg.vib && navigator.vibrate) navigator.vibrate([400, 100, 400]);
   };
   ring();
-  beepT = setInterval(ring, 1400);
+  beepT = setInterval(ring, 1000);
 }
 
 function stopAlarm() {
