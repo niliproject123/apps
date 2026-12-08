@@ -21,8 +21,8 @@ header h1{flex:1;margin:0;font-size:24px}
 #test{display:none;align-self:center;padding:10px 18px;border-radius:999px;background:var(--warn);color:#201400;font-weight:800}
 body.test #test{display:block}
 
-.status{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:8px 0}
-#word{font-size:110px;font-weight:900;line-height:1;color:#4a5370}
+.status{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:0}
+#word{font-size:84px;font-weight:900;line-height:1;color:#4a5370}
 body.on #word{color:var(--on)}
 #line{font-size:22px;font-weight:700}
 #small{font-size:18px;color:var(--muted);min-height:24px}
@@ -30,21 +30,39 @@ body.on #word{color:var(--on)}
 body.on .ear{visibility:visible;background:#1d5b39}
 body.heard .ear{background:var(--on);transform:scale(1.8)}
 
-#steps{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
-body.on #steps{display:none}
-#steps li{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:20px;padding:14px 16px;font-size:19px}
-#steps .n{flex:none;width:40px;height:40px;border-radius:50%;background:#1e3a66;color:var(--blue);display:grid;place-items:center;font-weight:900;font-size:20px}
-#steps .t{flex:1}
-#steps button{flex:none;min-height:52px;padding:0 16px;border-radius:14px;background:#1e3a66;color:var(--blue);font-weight:800}
-#how{display:none;background:#ffffff0d;border-radius:20px;padding:14px 16px;font-size:18px;line-height:1.5;color:#c5cde0}
-body.on #how{display:block}
+body.on .scale{background:var(--card);border-radius:22px;padding:14px 16px 10px}
+body.on .scale{background:#ffffff0d}
+.shead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.shead b{font-size:19px}.shead span{color:var(--muted);font-size:15px;text-align:right}
+#meter{position:relative;height:64px;border-radius:16px;background:#ffffff10;touch-action:none;cursor:pointer}
+#lvl{position:absolute;inset:0 auto 0 0;width:0;border-radius:16px;background:var(--on);transition:width .08s}
+body.heard #lvl{background:var(--warn)}
+#thr{position:absolute;top:-10px;bottom:-10px;width:0;left:50%;text-decoration:none}
+#thr::before{content:"";position:absolute;top:0;bottom:0;left:-3px;width:6px;border-radius:3px;background:var(--bad)}
+#thr em{position:absolute;left:-20px;top:calc(50% - 20px);width:40px;height:40px;border-radius:50%;background:var(--bad);border:4px solid var(--bg)}
+.sfoot{display:flex;justify-content:space-between;color:var(--muted);font-size:15px;margin-top:14px}
+#thrTxt{color:var(--bad);font-weight:700}
+#how{display:none;text-align:center;font-size:17px;line-height:1.5;color:#c5cde0}
+body.on .scale{background:var(--card);border-radius:22px;padding:14px 16px 10px}
+body.on .scale{background:#ffffff0d}
+.shead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.shead b{font-size:19px}.shead span{color:var(--muted);font-size:15px;text-align:right}
+#meter{position:relative;height:64px;border-radius:16px;background:#ffffff10;touch-action:none;cursor:pointer}
+#lvl{position:absolute;inset:0 auto 0 0;width:0;border-radius:16px;background:var(--on);transition:width .08s}
+body.heard #lvl{background:var(--warn)}
+#thr{position:absolute;top:-10px;bottom:-10px;width:0;left:50%;text-decoration:none}
+#thr::before{content:"";position:absolute;top:0;bottom:0;left:-3px;width:6px;border-radius:3px;background:var(--bad)}
+#thr em{position:absolute;left:-20px;top:calc(50% - 20px);width:40px;height:40px;border-radius:50%;background:var(--bad);border:4px solid var(--bg)}
+.sfoot{display:flex;justify-content:space-between;color:var(--muted);font-size:15px;margin-top:14px}
+#thrTxt{color:var(--bad);font-weight:700}
+#how{display:block}
 
 #log{display:flex;flex-direction:column;gap:6px}
 #log h3{margin:4px 0 2px;font-size:16px;color:var(--muted);font-weight:600}
 #log div{display:flex;justify-content:space-between;background:#ffffff0d;border-radius:14px;padding:12px 16px;font-size:17px}
 #log span{color:var(--muted)}
 .grow{flex:1}
-#main{width:100%;min-height:130px;border-radius:34px;font-size:40px;font-weight:900;background:var(--on);color:#03210f}
+#main{width:100%;min-height:120px;border-radius:34px;font-size:40px;font-weight:900;background:var(--on);color:#03210f}
 body.on #main{background:transparent;border:3px solid #ffffff30;color:var(--muted);min-height:96px;font-size:26px}
 
 #alarm{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:48px 20px max(24px,env(safe-area-inset-bottom));z-index:30;background:var(--bad);animation:flash 1s steps(1) infinite;text-align:center}
@@ -90,11 +108,11 @@ body.settings #sheet{display:block}
     <div class="ear"></div>
     <div id="small"></div>
   </div>
-  <ol id="steps">
-    <li><span class="n">1</span><span class="t">Put the phone near the baby and plug in the charger</span></li>
-    <li><span class="n">2</span><span class="t">Turn the volume up</span><button class="try">Test sound</button></li>
-    <li><span class="n">3</span><span class="t">Tap <b>Turn ON</b> and leave this screen open</span></li>
-  </ol>
+  <div class="scale">
+    <div class="shead"><b>Sound level</b><span>Drag the red line</span></div>
+    <div id="meter"><i id="lvl"></i><u id="thr"><em></em></u></div>
+    <div class="sfoot"><span>quiet</span><span id="thrTxt"></span><span>loud</span></div>
+  </div>
   <div id="how"></div>
   <div id="log"></div>
   <div class="grow"></div>
@@ -112,7 +130,6 @@ body.settings #sheet{display:block}
   <header><h1>Settings</h1></header>
 
   <h2>When to ring</h2>
-  <div class="row"><h3>Sensitivity</h3><p>High also catches quiet crying. Low only loud crying.</p><div class="seg" data-k="sens"><button data-v="low">Low</button><button data-v="med">Medium</button><button data-v="high">High</button></div></div>
   <div class="row"><h3>Crying time before ringing</h3><p>Shorter sounds than this are ignored.</p><div class="seg" data-k="after"><button data-v="5">5 sec</button><button data-v="10">10 sec</button><button data-v="20">20 sec</button><button data-v="40">40 sec</button></div></div>
 
   <h2>The alarm</h2>
@@ -137,16 +154,18 @@ body.settings #sheet{display:block}
 <script>
 const $ = s => document.querySelector(s);
 const B = document.body;
-const DEF = { test: false, sens: "med", after: 10, vol: "loud", vib: true, pause: 60, dim: true };
-const MARGIN = { low: 22, med: 15, high: 9 };
+const DEF = { test: false, margin: 15, after: 10, vol: "loud", vib: true, pause: 60, dim: true };
+const MIN = 4, MAX = 40, LO = -4, SPAN = 46;
+const pos = d => Math.max(0, Math.min(100, (d - LO) / SPAN * 100));
 const GAIN = { soft: .3, med: .6, loud: 1 };
 const RATIO = .35, GAP = 3000;
 const store = (k, v) => { try { if (v !== undefined) localStorage.setItem(k, JSON.stringify(v)); return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 let cfg = { ...DEF, ...(store("cfg") || {}) };
+if (cfg.sens) { cfg.margin = { low: 22, med: 15, high: 9 }[cfg.sens] || 15; delete cfg.sens; }
 let log = (store("log") || []).filter(e => e.type === "alert" || e.type === "lost");
 
 let ctx, stream, an, freq, lo, hi, loop, wake, beepT, subT, master;
-let on = false, floor = null, levels = [], ep = null, quietUntil = 0, alarmAt = 0, lastTouch = 0;
+let shown = LO, on = false, floor = null, levels = [], ep = null, quietUntil = 0, alarmAt = 0, lastTouch = 0;
 
 const clock = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const day = t => new Date(t).toDateString() === new Date().toDateString() ? "" : new Date(t).toLocaleDateString([], { weekday: "short" }) + " ";
@@ -154,7 +173,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
 const mins = s => s < 60 ? `${s} sec` : `${s / 60} min`;
 
 function drawLog() {
-  const rows = log.slice(0, 4).map(e => `<div><b>${e.type === "lost" ? "Monitor stopped" : "Alarm"}</b><span>${day(e.t)}${clock(e.t)}${e.dur ? " · rang " + mmss(e.dur) : ""}</span></div>`).join("");
+  const rows = log.slice(0, 2).map(e => `<div><b>${e.type === "lost" ? "Monitor stopped" : "Alarm"}</b><span>${day(e.t)}${clock(e.t)}${e.dur ? " · rang " + mmss(e.dur) : ""}</span></div>`).join("");
   $("#log").innerHTML = rows ? "<h3>Last alarms</h3>" + rows : "";
 }
 
@@ -164,9 +183,12 @@ function view() {
   $("#word").textContent = on ? "ON" : "OFF";
   $("#line").textContent = on ? "Listening for crying" : "Not listening";
   $("#main").textContent = on ? "Turn OFF" : "Turn ON";
-  $("#how").innerHTML = `If the baby cries for <b>${cfg.after} sec</b>, the alarm rings${cfg.test ? " <b>silently (test mode)</b>" : ""}.<br>Tap <b>STOP</b> to silence it. It listens again after <b>${mins(cfg.pause)}</b>.`;
+  $("#how").innerHTML = `Rings after <b>${cfg.after} sec</b> of crying${cfg.test ? " <b>(silent: test mode)</b>" : ""}<br>After <b>STOP</b>, quiet for <b>${mins(cfg.pause)}</b>`;
   if (!on) { B.classList.remove("heard", "dim"); $("#small").textContent = ""; }
   document.querySelectorAll(".seg").forEach(s => s.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(cfg[s.dataset.k]) === b.dataset.v)));
+  $("#thr").style.left = pos(cfg.margin) + "%";
+  $("#thrTxt").textContent = cfg.margin < 11 ? "rings on soft crying" : cfg.margin < 20 ? "rings on crying" : "rings on loud crying only";
+  if (!on) $("#lvl").style.width = 0;
   drawLog();
 }
 
@@ -223,7 +245,9 @@ function tick() {
   if (levels.length > 600) levels.shift();
   if (levels.length % 5 === 0 || floor === null) floor = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * .2)];
   if (levels.length < 30) { $("#small").textContent = "Getting ready…"; return; }
-  const loud = lv > floor + MARGIN[cfg.sens];
+  const loud = lv > floor + cfg.margin;
+  shown = Math.max(lv - floor, shown - 1.2);
+  $("#lvl").style.width = pos(shown) + "%";
   B.classList.toggle("heard", loud);
 
   if (now < quietUntil) {
@@ -294,6 +318,16 @@ function micLost() {
   ring("Monitor stopped", "lost");
 }
 
+const meter = $("#meter");
+const setFrom = e => {
+  const r = meter.getBoundingClientRect();
+  const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  cfg.margin = Math.round(Math.max(MIN, Math.min(MAX, LO + f * SPAN)));
+  view();
+};
+meter.onpointerdown = e => { meter.setPointerCapture(e.pointerId); setFrom(e); };
+meter.onpointermove = e => { if (meter.hasPointerCapture(e.pointerId)) setFrom(e); };
+meter.onpointerup = () => store("cfg", cfg);
 $("#main").onclick = () => on ? turnOff() : turnOn();
 $("#stop").onclick = stopAlarm;
 $("#gear").onclick = () => { B.classList.add("settings"); view(); };
