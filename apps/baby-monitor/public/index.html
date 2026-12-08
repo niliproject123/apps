@@ -22,9 +22,7 @@ header h1{flex:1;margin:0;font-size:24px}
 body.test #test{display:block}
 
 .status{text-align:center}
-#word{font-size:84px;font-weight:900;line-height:1;color:#4a5370}
-body.on #word{color:var(--on)}
-#small{font-size:19px;color:var(--muted);min-height:26px;margin-top:8px}
+#small{font-size:20px;color:var(--muted);min-height:28px}
 body.heard #small{color:var(--warn)}
 
 .card{background:var(--card);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:20px}
@@ -46,8 +44,10 @@ input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:lin
 input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#fff;border:5px solid var(--blue)}
 
 .grow{flex:1}
-#main{width:100%;min-height:120px;border-radius:34px;font-size:40px;font-weight:900;background:var(--on);color:#03210f}
-body.on #main{background:transparent;border:3px solid #ffffff30;color:var(--muted);min-height:96px;font-size:26px}
+#main{width:100%;min-height:150px;border-radius:36px;background:#2a3350;color:#9aa5c2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#main b{font-size:64px;font-weight:900;line-height:1}
+#main span{font-size:18px;font-weight:600;opacity:.8}
+body.on #main{background:var(--on);color:#03210f}
 
 #alarm{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:48px 20px max(24px,env(safe-area-inset-bottom));z-index:30;background:var(--bad);animation:flash 1s steps(1) infinite;text-align:center}
 body.alarm #alarm{display:flex}
@@ -88,7 +88,6 @@ body.settings #sheet{display:block}
   </header>
   <div id="test">TEST MODE · alarm is silent</div>
   <div class="status">
-    <div id="word">OFF</div>
     <div id="small"></div>
   </div>
   <div class="card">
@@ -106,7 +105,7 @@ body.settings #sheet{display:block}
     </div>
   </div>
   <div class="grow"></div>
-  <button id="main">Turn ON</button>
+  <button id="main"><b>OFF</b><span>Tap to turn on</span></button>
 </div>
 
 <div id="dim"><b>ON</b><span id="dimTxt">Quiet</span><span>Tap to see the screen</span></div>
@@ -162,11 +161,11 @@ const idle = () => log[0] ? `Last alarm ${day(log[0].t)}${clock(log[0].t)}` : ""
 function view() {
   B.classList.toggle("on", on);
   B.classList.toggle("test", cfg.test);
-  $("#word").textContent = on ? "ON" : "OFF";
-  $("#main").textContent = on ? "Turn OFF" : "Turn ON";
+  $("#main b").textContent = on ? "ON" : "OFF";
+  $("#main span").textContent = on ? "Tap to turn off" : "Tap to turn on";
   if (!on) { B.classList.remove("heard", "dim"); $("#lvl").style.width = 0; $("#small").textContent = idle(); }
   $("#thr").style.left = pos(marginOf(cfg.line)) + "%";
-  $("#lineV").textContent = `${cfg.line} / 10`;
+  $("#lineV").textContent = cfg.line.toFixed(1);
   $("#afterV").textContent = `${cfg.after} sec`;
   $("#quietV").textContent = `${cfg.quiet} min`;
   $("#volumeV").textContent = `${cfg.volume} / 10`;
@@ -179,7 +178,7 @@ async function turnOn() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   } catch {
-    $("#small").textContent = "Allow the microphone, then tap Turn ON again.";
+    $("#small").textContent = "Allow the microphone, then tap again.";
     return;
   }
   ctx = ctx || new AudioContext();
@@ -298,14 +297,14 @@ function micLost() {
   if (!on) return;
   turnOff();
   ring("Monitor stopped", "lost");
-  $("#small").textContent = "The microphone stopped. Tap Turn ON.";
+  $("#small").textContent = "The microphone stopped. Tap OFF to turn it on.";
 }
 
 const meter = $("#meter");
 const setLine = e => {
   const r = meter.getBoundingClientRect();
   const m = LO + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * SPAN;
-  cfg.line = Math.max(1, Math.min(10, Math.round((m - 2) / 4)));
+  cfg.line = Math.round(Math.max(1, Math.min(10, (m - 2) / 4)) * 10) / 10;
   view();
 };
 meter.onpointerdown = e => { meter.setPointerCapture(e.pointerId); setLine(e); };
