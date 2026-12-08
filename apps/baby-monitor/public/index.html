@@ -130,9 +130,9 @@ body.settings #sheet{display:block}
 <script>
 const $ = s => document.querySelector(s);
 const B = document.body;
-const DEF = { line: 3, after: 10, volume: 10, vib: true, test: false, dim: true };
-const LO = -4, SPAN = 50;
-const marginOf = n => 2 + n * 4;
+const DEF = { scale: 2, line: 5, after: 10, volume: 10, vib: true, test: false, dim: true };
+const LO = -80, SPAN = 80;
+const lineDb = n => LO + (n - 1) / 9 * SPAN;
 const pos = d => Math.max(0, Math.min(100, (d - LO) / SPAN * 100));
 const RATIO = .35, GAP = 3000;
 const store = (k, v) => { try { if (v !== undefined) localStorage.setItem(k, JSON.stringify(v)); return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -145,11 +145,12 @@ let cfg = store("cfg2") || {
   ...("vib" in old ? { vib: old.vib } : {}), ...("test" in old ? { test: old.test } : {}), ...("dim" in old ? { dim: old.dim } : {})
 };
 delete cfg.quiet;
+if (cfg.scale !== 2) { cfg.scale = 2; cfg.line = DEF.line; }
 cfg = { ...DEF, ...cfg };
 let log = (store("log") || []).filter(e => e.type === "alert" || e.type === "lost");
 
-let ctx, stream, an, freq, lo, hi, loop, wake, beepT, subT, master;
-let shown = LO, on = false, floor = null, levels = [], ep = null, alarmAt = 0, lastTouch = 0;
+let ctx, stream, an, buf, loop, wake, beepT, subT, master;
+let shown = LO, on = false, ep = null, alarmAt = 0, lastTouch = 0;
 
 const clock = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const day = t => new Date(t).toDateString() === new Date().toDateString() ? "" : new Date(t).toLocaleDateString([], { weekday: "short" }) + " ";
@@ -163,7 +164,7 @@ function view() {
   $("#main b").textContent = on ? "ON" : "OFF";
   $("#main span").textContent = on ? "Tap to turn off" : "Tap to turn on";
   if (!on) { B.classList.remove("heard", "dim"); $("#lvl").style.width = 0; $("#small").textContent = idle(); }
-  $("#thr").style.left = pos(marginOf(cfg.line)) + "%";
+  $("#thr").style.left = pos(lineDb(cfg.line)) + "%";
   $("#lineV").textContent = cfg.line.toFixed(1);
   $("#afterV").textContent = `${cfg.after} sec`;
   $("#volumeV").textContent = `${cfg.volume} / 10`;
@@ -183,13 +184,12 @@ async function turnOn() {
   await ctx.resume();
   an = ctx.createAnalyser();
   an.fftSize = 2048;
-  an.smoothingTimeConstant = 0;
-  ctx.createMediaStreamSource(stream).connect(an);
-  freq = new Float32Array(an.frequencyBinCount);
-  const hz = ctx.sampleRate / an.fftSize;
-  lo = Math.round(300 / hz); hi = Math.round(4000 / hz);
+  const hp = new BiquadFilterNode(ctx, { type: "highpass", frequency: 300 });
+  const lp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 4000 });
+  ctx.createMediaStreamSource(stream).connect(hp).connect(lp).connect(an);
+  buf = new Float32Array(an.fftSize);
   stream.getAudioTracks()[0].onended = micLost;
-  floor = null; levels = []; ep = null; shown = LO;
+  ep = null; shown = LO;
   on = true;
   lastTouch = Date.now();
   loop = setInterval(tick, 100);
@@ -218,17 +218,12 @@ function tick() {
   if (B.classList.contains("alarm")) return;
   const now = Date.now();
   if (cfg.dim && now - lastTouch > 20000 && !B.classList.contains("settings")) B.classList.add("dim");
-  an.getFloatFrequencyData(freq);
-  let p = 0;
-  for (let i = lo; i < hi; i++) p += 10 ** (freq[i] / 10);
-  const lv = 10 * Math.log10(p + 1e-12);
-  if (!isFinite(lv) || lv < -110) return;
-  levels.push(lv);
-  if (levels.length > 600) levels.shift();
-  if (levels.length % 5 === 0 || floor === null) floor = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * .2)];
-  if (levels.length < 30) return status("Getting ready…");
-  const loud = lv > floor + marginOf(cfg.line);
-  shown = Math.max(lv - floor, shown - 1.2);
+  an.getFloatTimeDomainData(buf);
+  let sum = 0;
+  for (const v of buf) sum += v * v;
+  const lv = 20 * Math.log10(Math.sqrt(sum / buf.length) + 1e-9);
+  const loud = lv > lineDb(cfg.line);
+  shown = Math.max(lv, shown - 1.5);
   $("#lvl").style.width = pos(shown) + "%";
   B.classList.toggle("heard", loud);
 
@@ -300,7 +295,7 @@ const meter = $("#meter");
 const setLine = e => {
   const r = meter.getBoundingClientRect();
   const m = LO + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * SPAN;
-  cfg.line = Math.round(Math.max(1, Math.min(10, (m - 2) / 4)) * 10) / 10;
+  cfg.line = Math.round(Math.max(1, Math.min(10, 1 + (m - LO) / SPAN * 9)) * 10) / 10;
   view();
 };
 meter.onpointerdown = e => {
