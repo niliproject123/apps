@@ -123,7 +123,7 @@ let log = store("log") || [];
 
 let ctx, stream, an, freq, lo, hi, loop, wake;
 let mode = "idle";
-let floor = null, ep = null, pausedUntil = 0, alarmAt = 0, alarmTry = false, beepT, vibT, master, lastTouch = 0, lastLoud = 0;
+let floor = null, levels = [], ep = null, pausedUntil = 0, alarmAt = 0, alarmTry = false, beepT, vibT, master, lastTouch = 0, lastLoud = 0;
 
 const fmt = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const mmss = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -172,7 +172,7 @@ async function start() {
   const hz = ctx.sampleRate / an.fftSize;
   lo = Math.round(300 / hz); hi = Math.round(4000 / hz);
   stream.getAudioTracks()[0].onended = lost;
-  floor = null; ep = null; pausedUntil = 0;
+  floor = null; levels = []; ep = null; pausedUntil = 0;
   mode = "listening";
   lastTouch = Date.now();
   loop = setInterval(tick, 100);
@@ -210,8 +210,11 @@ function tick() {
   const lv = level();
   if (!isFinite(lv)) return;
   if (B.classList.contains("alarm")) return;
-  if (floor === null) floor = lv;
-  floor += (lv - floor) * (lv < floor ? .05 : .0015);
+  if (lv < -110) return;
+  levels.push(lv);
+  if (levels.length > 600) levels.shift();
+  if (levels.length % 5 === 0 || floor === null) floor = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * .2)];
+  if (levels.length < 30) { $("#sub").textContent = "Getting ready…"; return; }
   const thr = floor + MARGIN[cfg.sens];
   const loud = lv > thr;
   const span = 45;
