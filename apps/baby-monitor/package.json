@@ -1,0 +1,9 @@
+{
+  "name": "baby-monitor",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js" },
+  "description": "Listens while your baby sleeps and sounds an alarm when crying goes on.",
+  "license": "MIT"
+}

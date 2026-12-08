@@ -1,0 +1,5 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": { "watchPatterns": ["apps/baby-monitor/**"] },
+  "deploy": { "startCommand": "node server.js", "healthcheckPath": "/api/health", "healthcheckTimeout": 60, "restartPolicyType": "ON_FAILURE" }
+}
