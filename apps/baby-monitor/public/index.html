@@ -10,27 +10,44 @@
 <style>
 :root{--bg:#0b0f1a;--card:#171d2e;--ink:#e8ecf5;--muted:#8a94ad;--on:#2fbf71;--onbg:#062014;--warn:#ffb020;--bad:#ff4d5e;--blue:#7fb4ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:500 18px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;transition:background .4s}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:500 18px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;transition:background .4s}
 body.on{background:var(--onbg)}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
-#app{height:100%;display:flex;flex-direction:column;align-items:center;padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
-#gear{align-self:flex-end;width:56px;height:56px;border-radius:18px;background:#ffffff10;display:grid;place-items:center;color:var(--muted)}
-#gear svg{width:28px;height:28px}
-.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;width:100%}
-#word{font-size:120px;font-weight:900;line-height:1;letter-spacing:2px;color:#4a5370}
+#app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;gap:16px;padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
+header{display:flex;align-items:center;gap:12px}
+header h1{flex:1;margin:0;font-size:24px}
+.gear{min-width:64px;height:64px;padding:0 16px;border-radius:20px;background:#ffffff12;display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink)}
+.gear svg{width:28px;height:28px}
+#test{display:none;align-self:center;padding:10px 18px;border-radius:999px;background:var(--warn);color:#201400;font-weight:800}
+body.test #test{display:block}
+
+.status{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:8px 0}
+#word{font-size:110px;font-weight:900;line-height:1;color:#4a5370}
 body.on #word{color:var(--on)}
-#line{font-size:24px;font-weight:700}
+#line{font-size:22px;font-weight:700}
 #small{font-size:18px;color:var(--muted);min-height:24px}
-.ear{width:28px;height:28px;border-radius:50%;transition:transform .12s,background .12s}
-.ear{visibility:hidden}
+.ear{width:28px;height:28px;border-radius:50%;visibility:hidden;transition:transform .12s,background .12s}
 body.on .ear{visibility:visible;background:#1d5b39}
 body.heard .ear{background:var(--on);transform:scale(1.8)}
-#test{display:none;padding:10px 18px;border-radius:999px;background:var(--warn);color:#201400;font-weight:800}
-body.test #test{display:block}
-#main{width:100%;min-height:150px;border-radius:36px;font-size:40px;font-weight:900;background:var(--on);color:#03210f}
+
+#steps{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+body.on #steps{display:none}
+#steps li{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:20px;padding:14px 16px;font-size:19px}
+#steps .n{flex:none;width:40px;height:40px;border-radius:50%;background:#1e3a66;color:var(--blue);display:grid;place-items:center;font-weight:900;font-size:20px}
+#steps .t{flex:1}
+#steps button{flex:none;min-height:52px;padding:0 16px;border-radius:14px;background:#1e3a66;color:var(--blue);font-weight:800}
+#how{display:none;background:#ffffff0d;border-radius:20px;padding:14px 16px;font-size:18px;line-height:1.5;color:#c5cde0}
+body.on #how{display:block}
+
+#log{display:flex;flex-direction:column;gap:6px}
+#log h3{margin:4px 0 2px;font-size:16px;color:var(--muted);font-weight:600}
+#log div{display:flex;justify-content:space-between;background:#ffffff0d;border-radius:14px;padding:12px 16px;font-size:17px}
+#log span{color:var(--muted)}
+.grow{flex:1}
+#main{width:100%;min-height:130px;border-radius:34px;font-size:40px;font-weight:900;background:var(--on);color:#03210f}
 body.on #main{background:transparent;border:3px solid #ffffff30;color:var(--muted);min-height:96px;font-size:26px}
 
-#alarm{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:48px 20px max(24px,env(safe-area-inset-bottom));z-index:20;background:var(--bad);animation:flash 1s steps(1) infinite;text-align:center}
+#alarm{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:48px 20px max(24px,env(safe-area-inset-bottom));z-index:30;background:var(--bad);animation:flash 1s steps(1) infinite;text-align:center}
 body.alarm #alarm{display:flex}
 @keyframes flash{50%{background:#5a0010}}
 #alarm h2{font-size:48px;margin:0;line-height:1.1}
@@ -39,34 +56,52 @@ body.alarm #alarm{display:flex}
 body.test #alarm .tag{display:inline-block}
 #stop{width:100%;height:45vh;border-radius:40px;background:#fff;color:#a00018;font-size:72px;font-weight:900;box-shadow:0 10px 40px #0007}
 
-#sheet{position:fixed;inset:0;background:var(--bg);z-index:10;overflow:auto;display:none}
+#dim{position:fixed;inset:0;background:#000;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#3c4560;font-size:20px;text-align:center}
+body.dim #dim{display:flex}
+#dim b{font-size:64px;color:#1d5b39}
+body.heard #dim b{color:#2fbf71}
+
+#sheet{position:fixed;inset:0;background:var(--bg);z-index:25;overflow:auto;display:none}
 body.settings #sheet{display:block}
-#sheet .in{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 32px;display:flex;flex-direction:column;gap:26px}
-#sheet header{display:flex;align-items:center;justify-content:space-between}
-#sheet h1{font-size:26px;margin:0}
+#sheet .in{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 32px;display:flex;flex-direction:column;gap:14px}
+#sheet h2{margin:18px 0 0;font-size:15px;letter-spacing:1px;text-transform:uppercase;color:var(--blue)}
+.row{background:var(--card);border-radius:22px;padding:16px}
 .row h3{margin:0 0 4px;font-size:20px}
-.row p{margin:0 0 10px;color:var(--muted);font-size:16px}
+.row p{margin:0 0 12px;color:var(--muted);font-size:16px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
-.seg button{min-height:68px;border-radius:18px;background:var(--card);font-weight:700;font-size:19px;border:2px solid transparent}
+.seg button{min-height:64px;border-radius:16px;background:#ffffff0d;font-weight:700;font-size:18px;border:2px solid transparent}
 .seg button[aria-pressed=true]{background:#1e3a66;border-color:var(--blue)}
 .big2{min-height:76px;border-radius:22px;font-size:22px;font-weight:800;width:100%}
-#try{background:var(--card)}
-#done{background:var(--blue);color:#06142b}
+.try,.alt{background:var(--card)}
+#done{background:var(--blue);color:#06142b;margin-top:10px}
 .ver{color:var(--muted);font-size:13px;text-align:center}
 </style>
 </head>
 <body>
 <div id="app">
-  <button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-  <div class="mid">
-    <div id="test">TEST MODE · screen only, no sound</div>
+  <header>
+    <h1>Baby Monitor</h1>
+    <button class="gear" id="gear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+  </header>
+  <div id="test">TEST MODE · alarm is silent</div>
+  <div class="status">
     <div id="word">OFF</div>
     <div id="line">Not listening</div>
     <div class="ear"></div>
     <div id="small"></div>
   </div>
+  <ol id="steps">
+    <li><span class="n">1</span><span class="t">Put the phone near the baby and plug in the charger</span></li>
+    <li><span class="n">2</span><span class="t">Turn the volume up</span><button class="try">Test sound</button></li>
+    <li><span class="n">3</span><span class="t">Tap <b>Turn ON</b> and leave this screen open</span></li>
+  </ol>
+  <div id="how"></div>
+  <div id="log"></div>
+  <div class="grow"></div>
   <button id="main">Turn ON</button>
 </div>
+
+<div id="dim"><b>ON</b><span>Listening for crying</span><span>Tap to see the screen</span></div>
 
 <div id="alarm">
   <div><span class="tag">TEST MODE</span><h2 id="alarmTitle">Baby is crying</h2><p id="alarmSub"></p></div>
@@ -75,10 +110,26 @@ body.settings #sheet{display:block}
 
 <div id="sheet"><div class="in">
   <header><h1>Settings</h1></header>
-  <div class="row"><h3>Test mode</h3><p>On: the alarm only flashes the screen, no sound.</p><div class="seg" data-k="test"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
-  <div class="row"><h3>Sensitivity</h3><p>High hears quieter crying.</p><div class="seg" data-k="sens"><button data-v="low">Low</button><button data-v="med">Medium</button><button data-v="high">High</button></div></div>
-  <div class="row"><h3>Ring after crying for</h3><div class="seg" data-k="after"><button data-v="5">5 sec</button><button data-v="10">10 sec</button><button data-v="20">20 sec</button><button data-v="40">40 sec</button></div></div>
-  <button class="big2" id="try">Try the alarm</button>
+
+  <h2>When to ring</h2>
+  <div class="row"><h3>Sensitivity</h3><p>High also catches quiet crying. Low only loud crying.</p><div class="seg" data-k="sens"><button data-v="low">Low</button><button data-v="med">Medium</button><button data-v="high">High</button></div></div>
+  <div class="row"><h3>Crying time before ringing</h3><p>Shorter sounds than this are ignored.</p><div class="seg" data-k="after"><button data-v="5">5 sec</button><button data-v="10">10 sec</button><button data-v="20">20 sec</button><button data-v="40">40 sec</button></div></div>
+
+  <h2>The alarm</h2>
+  <div class="row"><h3>Volume</h3><p>Also keep the phone's own volume up.</p><div class="seg" data-k="vol"><button data-v="soft">Soft</button><button data-v="med">Medium</button><button data-v="loud">Loud</button></div></div>
+  <div class="row"><h3>Vibrate</h3><p>Vibrate the phone while it rings.</p><div class="seg" data-k="vib"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
+  <div class="row"><h3>Test mode</h3><p>On: the screen flashes but there is no sound. For trying it out.</p><div class="seg" data-k="test"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
+  <button class="big2 try">Test the alarm now</button>
+
+  <h2>After you tap STOP</h2>
+  <div class="row"><h3>Don't ring again for</h3><p>Gives you time to calm the baby. Then it listens again by itself.</p><div class="seg" data-k="pause"><button data-v="60">1 min</button><button data-v="180">3 min</button><button data-v="300">5 min</button></div></div>
+
+  <h2>Screen</h2>
+  <div class="row"><h3>Darken the screen while ON</h3><p>Goes black after 20 seconds so it won't light the room. It keeps listening.</p><div class="seg" data-k="dim"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
+
+  <h2>History</h2>
+  <button class="big2 alt" id="clear">Clear alarm history</button>
+
   <button class="big2" id="done">Done</button>
   <div class="ver">Version __VERSION__</div>
 </div></div>
@@ -86,18 +137,26 @@ body.settings #sheet{display:block}
 <script>
 const $ = s => document.querySelector(s);
 const B = document.body;
-const DEF = { test: false, sens: "med", after: 10 };
+const DEF = { test: false, sens: "med", after: 10, vol: "loud", vib: true, pause: 60, dim: true };
 const MARGIN = { low: 22, med: 15, high: 9 };
-const RATIO = .35, GAP = 3000, GRACE = 60000;
+const GAIN = { soft: .3, med: .6, loud: 1 };
+const RATIO = .35, GAP = 3000;
 const store = (k, v) => { try { if (v !== undefined) localStorage.setItem(k, JSON.stringify(v)); return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 let cfg = { ...DEF, ...(store("cfg") || {}) };
-cfg = Object.fromEntries(Object.keys(DEF).map(k => [k, cfg[k]]));
+let log = (store("log") || []).filter(e => e.type === "alert" || e.type === "lost");
 
 let ctx, stream, an, freq, lo, hi, loop, wake, beepT, subT, master;
-let on = false, floor = null, levels = [], ep = null, quietUntil = 0, alarmAt = 0, lastAlarm = store("lastAlarm") || 0;
+let on = false, floor = null, levels = [], ep = null, quietUntil = 0, alarmAt = 0, lastTouch = 0;
 
 const clock = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const day = t => new Date(t).toDateString() === new Date().toDateString() ? "" : new Date(t).toLocaleDateString([], { weekday: "short" }) + " ";
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const mins = s => s < 60 ? `${s} sec` : `${s / 60} min`;
+
+function drawLog() {
+  const rows = log.slice(0, 4).map(e => `<div><b>${e.type === "lost" ? "Monitor stopped" : "Alarm"}</b><span>${day(e.t)}${clock(e.t)}${e.dur ? " · rang " + mmss(e.dur) : ""}</span></div>`).join("");
+  $("#log").innerHTML = rows ? "<h3>Last alarms</h3>" + rows : "";
+}
 
 function view() {
   B.classList.toggle("on", on);
@@ -105,8 +164,10 @@ function view() {
   $("#word").textContent = on ? "ON" : "OFF";
   $("#line").textContent = on ? "Listening for crying" : "Not listening";
   $("#main").textContent = on ? "Turn OFF" : "Turn ON";
-  if (!on) { B.classList.remove("heard"); $("#small").textContent = lastAlarm ? `Last alarm ${clock(lastAlarm)}` : ""; }
+  $("#how").innerHTML = `If the baby cries for <b>${cfg.after} sec</b>, the alarm rings${cfg.test ? " <b>silently (test mode)</b>" : ""}.<br>Tap <b>STOP</b> to silence it. It listens again after <b>${mins(cfg.pause)}</b>.`;
+  if (!on) { B.classList.remove("heard", "dim"); $("#small").textContent = ""; }
   document.querySelectorAll(".seg").forEach(s => s.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(cfg[s.dataset.k]) === b.dataset.v)));
+  drawLog();
 }
 
 async function turnOn() {
@@ -128,6 +189,7 @@ async function turnOn() {
   stream.getAudioTracks()[0].onended = micLost;
   floor = null; levels = []; ep = null; quietUntil = 0;
   on = true;
+  lastTouch = Date.now();
   loop = setInterval(tick, 100);
   lockScreen();
   view();
@@ -150,12 +212,13 @@ async function lockScreen() {
 function tick() {
   if (ctx.state !== "running") ctx.resume();
   if (B.classList.contains("alarm")) return;
+  const now = Date.now();
+  if (cfg.dim && now - lastTouch > 20000 && !B.classList.contains("settings")) B.classList.add("dim");
   an.getFloatFrequencyData(freq);
   let p = 0;
   for (let i = lo; i < hi; i++) p += 10 ** (freq[i] / 10);
   const lv = 10 * Math.log10(p + 1e-12);
   if (!isFinite(lv) || lv < -110) return;
-  const now = Date.now();
   levels.push(lv);
   if (levels.length > 600) levels.shift();
   if (levels.length % 5 === 0 || floor === null) floor = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * .2)];
@@ -171,17 +234,18 @@ function tick() {
   if (ep && now - ep.last > GAP) ep = null;
   if (ep) { ep.n++; if (loud) { ep.loud++; ep.last = now; } }
   const crying = ep && ep.loud / ep.n >= RATIO;
-  $("#small").textContent = crying ? "Hearing crying…" : lastAlarm ? `Last alarm ${clock(lastAlarm)}` : "Quiet";
-  if (crying && now - ep.start >= cfg.after * 1000) ring("Baby is crying");
+  $("#small").textContent = crying ? `Hearing crying… ${Math.floor((now - ep.start) / 1000)} / ${cfg.after} sec` : "Quiet";
+  if (crying && now - ep.start >= cfg.after * 1000) ring("Baby is crying", "alert");
 }
 
-function ring(title, isTry) {
+function ring(title, type) {
   alarmAt = Date.now();
-  if (!isTry) { lastAlarm = alarmAt; store("lastAlarm", lastAlarm); }
+  if (type) { log.unshift({ t: alarmAt, type }); log = log.slice(0, 30); store("log", log); }
+  B.classList.remove("dim");
   B.classList.add("alarm");
   $("#alarmTitle").textContent = title;
   lockScreen();
-  const sub = () => $("#alarmSub").textContent = isTry ? "" : `since ${clock(alarmAt)} · ${mmss((Date.now() - alarmAt) / 1000)}`;
+  const sub = () => $("#alarmSub").textContent = type ? `since ${clock(alarmAt)} · ${mmss((Date.now() - alarmAt) / 1000)}` : "";
   sub();
   clearInterval(subT); clearInterval(beepT);
   subT = setInterval(sub, 1000);
@@ -189,8 +253,8 @@ function ring(title, isTry) {
   ctx = ctx || new AudioContext();
   ctx.resume();
   master = ctx.createGain();
-  master.gain.setValueAtTime(.6, ctx.currentTime);
-  master.gain.linearRampToValueAtTime(1, ctx.currentTime + 4);
+  master.gain.setValueAtTime(GAIN[cfg.vol] * .6, ctx.currentTime);
+  master.gain.linearRampToValueAtTime(GAIN[cfg.vol], ctx.currentTime + 4);
   master.connect(ctx.destination);
   const beep = () => {
     const t = ctx.currentTime;
@@ -204,7 +268,7 @@ function ring(title, isTry) {
       o.connect(g).connect(master);
       o.start(t + d); o.stop(t + d + .2);
     });
-    navigator.vibrate?.([400, 100, 400]);
+    if (cfg.vib) navigator.vibrate?.([400, 100, 400]);
   };
   beep();
   beepT = setInterval(beep, 1000);
@@ -214,9 +278,12 @@ function stopAlarm() {
   clearInterval(beepT); clearInterval(subT);
   navigator.vibrate?.(0);
   if (master) { master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(0, ctx.currentTime); master.disconnect(); master = null; }
+  const wasReal = $("#alarmSub").textContent !== "";
   B.classList.remove("alarm");
+  if (wasReal && log[0]) { log[0].dur = Math.round((Date.now() - log[0].t) / 1000); store("log", log); }
   ep = null;
-  if (on) quietUntil = Date.now() + GRACE;
+  lastTouch = Date.now();
+  if (on && wasReal) quietUntil = Date.now() + cfg.pause * 1000;
   view();
 }
 
@@ -224,14 +291,15 @@ function micLost() {
   if (!on) return;
   turnOff();
   $("#small").textContent = "The microphone stopped. Tap Turn ON.";
-  ring("Monitor stopped", true);
+  ring("Monitor stopped", "lost");
 }
 
 $("#main").onclick = () => on ? turnOff() : turnOn();
 $("#stop").onclick = stopAlarm;
 $("#gear").onclick = () => { B.classList.add("settings"); view(); };
-$("#done").onclick = () => B.classList.remove("settings");
-$("#try").onclick = () => ring("Alarm test", true);
+$("#done").onclick = () => { B.classList.remove("settings"); lastTouch = Date.now(); view(); };
+document.querySelectorAll(".try").forEach(b => b.onclick = () => ring("Alarm test"));
+$("#clear").onclick = () => { log = []; store("log", log); drawLog(); };
 document.querySelectorAll(".seg").forEach(s => s.onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   const v = b.dataset.v;
@@ -239,6 +307,7 @@ document.querySelectorAll(".seg").forEach(s => s.onclick = e => {
   store("cfg", cfg);
   view();
 });
+addEventListener("pointerdown", () => { lastTouch = Date.now(); B.classList.remove("dim"); }, true);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { lockScreen(); ctx?.resume(); } });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 view();
