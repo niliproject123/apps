@@ -25,7 +25,7 @@ body.test #test{display:block}
 #small{font-size:20px;color:var(--muted);min-height:28px}
 body.heard #small{color:var(--warn)}
 
-.card{background:var(--card);border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--card);border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:22px}
 body.on .card{background:#ffffff0d}
 .srow{display:grid;grid-template-columns:minmax(0,1fr) 55%;align-items:center;gap:12px}
 .srow .lab{flex-direction:column;align-items:flex-start;gap:0;margin:0;white-space:nowrap}
@@ -36,6 +36,10 @@ body.on .card{background:#ffffff0d}
 #meter{position:relative;height:52px;border-radius:16px;background:#ffffff10;touch-action:pan-y;margin:0 4px}
 #lvl{position:absolute;inset:0 auto 0 0;width:0;border-radius:16px;background:var(--on);transition:width .08s}
 body.heard #lvl{background:var(--warn)}
+#room{position:absolute;top:0;bottom:0;width:0;left:0;display:none;text-decoration:none}
+#room::before{content:"";position:absolute;top:0;bottom:0;left:-2px;width:4px;border-radius:2px;background:#fff}
+#room small{position:absolute;top:calc(100% + 2px);left:-16px;font-size:13px;font-weight:700;color:#fff;opacity:.85}
+body.on #room.ok{display:block}
 #thr{position:absolute;top:-8px;bottom:-8px;width:0;left:50%;text-decoration:none}
 #thr::before{content:"";position:absolute;top:0;bottom:0;left:-3px;width:6px;border-radius:3px;background:var(--bad)}
 #thr em{position:absolute;left:-20px;top:calc(50% - 20px);width:40px;height:40px;border-radius:50%;background:var(--bad);border:4px solid var(--bg)}
@@ -96,7 +100,7 @@ body.settings #sheet{display:block}
   <div class="card">
     <div>
       <div class="lab red"><span>Alarm line · drag the red dot</span><b id="lineV"></b></div>
-      <div id="meter"><i id="lvl"></i><u id="thr"><em></em></u></div>
+      <div id="meter"><i id="lvl"></i><s id="room"><small>room</small></s><u id="thr"><em></em></u></div>
     </div>
     <div class="srow">
       <div class="lab"><span>Crying time</span><b id="afterV"></b></div>
@@ -150,7 +154,7 @@ cfg = { ...DEF, ...cfg };
 let log = (store("log") || []).filter(e => e.type === "alert" || e.type === "lost");
 
 let ctx, stream, an, buf, loop, wake, beepT, subT, master;
-let shown = LO, on = false, ep = null, alarmAt = 0, lastTouch = 0;
+let shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
 
 const clock = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const day = t => new Date(t).toDateString() === new Date().toDateString() ? "" : new Date(t).toLocaleDateString([], { weekday: "short" }) + " ";
@@ -189,7 +193,7 @@ async function turnOn() {
   ctx.createMediaStreamSource(stream).connect(hp).connect(lp).connect(an);
   buf = new Float32Array(an.fftSize);
   stream.getAudioTracks()[0].onended = micLost;
-  ep = null; shown = LO;
+  ep = null; shown = LO; levels = []; room = null; $("#room").classList.remove("ok");
   on = true;
   lastTouch = Date.now();
   loop = setInterval(tick, 100);
@@ -222,6 +226,14 @@ function tick() {
   let sum = 0;
   for (const v of buf) sum += v * v;
   const lv = 20 * Math.log10(Math.sqrt(sum / buf.length) + 1e-9);
+  if (lv < -100) return;
+  levels.push(lv);
+  if (levels.length > 600) levels.shift();
+  if (levels.length >= 30 && levels.length % 5 === 0) {
+    room = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * .2)];
+    $("#room").style.left = pos(room) + "%";
+    $("#room").classList.add("ok");
+  }
   const loud = lv > lineDb(cfg.line);
   shown = Math.max(lv, shown - 1.5);
   $("#lvl").style.width = pos(shown) + "%";
