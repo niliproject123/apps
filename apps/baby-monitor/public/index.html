@@ -30,9 +30,10 @@ body.talarm #small{color:#fff!important;background:var(--bad);border-radius:12px
 body.heard #small{color:var(--warn)}
 
 .card{flex:1 1 auto;background:var(--card);border-radius:22px;padding:12px 16px;display:flex;flex-direction:column;gap:16px}
-.gsec{flex:1 1 0;display:flex;flex-direction:column;min-height:0}
-.hist{flex:1 1 0;min-height:44px;width:calc(100% - 8px);margin:20px 4px 0;border-radius:10px;background:#00000040;display:block}
-@media (max-height:640px){.hist{display:none}.gsec{flex:none}}
+.gsec{flex:1 1 0;display:flex;flex-direction:column}
+.gsec>*{flex:none}
+.gsec>.hist{flex:1 1 0}
+.hist{flex:1 1 0;min-height:48px;max-height:160px;width:calc(100% - 8px);margin:20px 4px 0;border-radius:10px;background:#00000040;display:block}
 body.on .card{background:#ffffff0d}
 .srow{display:grid;grid-template-columns:minmax(0,1fr) 55%;align-items:center;gap:12px}
 .srow .lab{flex-direction:column;align-items:flex-start;gap:0;margin:0;white-space:nowrap}
@@ -121,6 +122,7 @@ body.settings #sheet{display:block}
 #log div{display:flex;justify-content:space-between;background:#ffffff0d;border-radius:14px;padding:12px 14px;font-size:17px}
 #log span{color:var(--muted)}
 .ver{color:var(--muted);font-size:13px;text-align:center}
+@media (max-height:700px){.card{gap:8px;padding:8px 14px}.lab{margin-bottom:6px}#meter{height:44px}#pbar{height:32px}#main{min-height:64px}#main b{font-size:36px}#app{gap:8px}.gear,#testOff{height:46px}.hist{margin-top:18px;min-height:38px}.card{border-radius:18px}#app{padding-bottom:10px}#small{font-size:17px;min-height:24px}.srow input{height:36px}#main{min-height:58px}}
 </style>
 </head>
 <body>
@@ -347,25 +349,33 @@ function graphs() {
     const d = devicePixelRatio || 1, W = Math.round(r.width * d), H = Math.round(r.height * d);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const g = cv.getContext("2d"), vol = cv.id === "gv";
-    const Y = t => (ht - t) / 60000 * H, rh = Math.max(1, H / 600 + 1);
+    const X = t => W - (ht - t) / 60000 * W, Yp = v => H - 3 * d - v / 100 * (H - 6 * d), cw = Math.max(1, W / 600 + 1);
     g.clearRect(0, 0, W, H);
     if (!vol) {
-      const a = pp(cfg.pmin) / 100 * W, b = pp(cfg.pmax) / 100 * W;
+      const a = Yp(pp(cfg.pmax)), b = Yp(pp(cfg.pmin));
       g.fillStyle = cfg.pitch ? "#7fb4ff30" : "#ffffff12";
-      g.fillRect(a, 0, b - a, H);
+      g.fillRect(0, a, W, b - a);
     }
-    for (const e of hist) {
-      const y = Y(e.t);
-      if (e.a) { g.fillStyle = "#ff4d5e55"; g.fillRect(0, y, W, rh); g.fillStyle = "#ff4d5e"; g.fillRect(0, y, 4 * d, rh); }
-      if (e.lv === undefined) continue;
-      if (vol) { g.fillStyle = e.loud ? "#ffb020" : "#2fbf71"; g.fillRect(0, y, pos(e.lv) / 100 * W, rh); }
-      else if (e.hz) { const x = pp(e.hz) / 100 * W; g.fillStyle = e.hz >= cfg.pmin && e.hz <= cfg.pmax ? "#fff" : "#8a94ad"; g.fillRect(x - 2 * d, y, 4 * d, rh); }
-    }
+    g.fillStyle = "#ff4d5e66";
+    for (const e of hist) if (e.a) g.fillRect(X(e.t), 0, cw, H);
     g.fillStyle = vol ? "#ff4d5e" : cfg.pitch ? "#7fb4ff" : "#8a94ad";
-    for (const x of vol ? [pos(lineDb(cfg.line))] : [pp(cfg.pmin), pp(cfg.pmax)]) g.fillRect(x / 100 * W - d, 0, 2 * d, H);
-    g.font = `600 ${11 * d}px system-ui,sans-serif`; g.fillStyle = "#8a94ad"; g.textAlign = "right";
-    g.fillText("now", W - 6 * d, 13 * d);
-    g.fillText("1 min", W - 6 * d, H - 5 * d);
+    for (const v of vol ? [pos(lineDb(cfg.line))] : [pp(cfg.pmin), pp(cfg.pmax)]) g.fillRect(0, Yp(v) - d, W, 2 * d);
+    g.lineWidth = 2 * d; g.lineJoin = "round";
+    let prev = null;
+    for (const e of hist) {
+      if (e.lv === undefined) { prev = null; continue; }
+      if (vol) {
+        const x = X(e.t), y = Yp(pos(e.lv));
+        if (prev) { g.strokeStyle = e.loud ? "#ffb020" : "#2fbf71"; g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(x, y); g.stroke(); }
+        prev = [x, y];
+      } else if (e.hz) {
+        g.fillStyle = e.hz >= cfg.pmin && e.hz <= cfg.pmax ? "#fff" : "#8a94ad";
+        g.beginPath(); g.arc(X(e.t), Yp(pp(e.hz)), 2.5 * d, 0, 7); g.fill();
+      }
+    }
+    g.font = `600 ${11 * d}px system-ui,sans-serif`; g.fillStyle = "#8a94ad";
+    g.textAlign = "left"; g.fillText("1 min", 6 * d, H - 5 * d);
+    g.textAlign = "right"; g.fillText("now", W - 6 * d, H - 5 * d);
   }
 }
 
