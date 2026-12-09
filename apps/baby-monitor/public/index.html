@@ -15,7 +15,7 @@ body.on{background:var(--onbg)}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 #app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;gap:12px;padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
 header{display:flex;align-items:center;gap:12px}
-header h1{flex:1;margin:0;font-size:22px}
+header h1{flex:1;margin:0;font-size:22px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gear{height:52px;padding:0 16px;border-radius:20px;background:#ffffff12;display:flex;align-items:center;gap:8px;font-weight:700}
 .gear svg{width:26px;height:26px}
 #testOff{display:none;flex:1;height:52px;border-radius:16px;background:var(--warn);color:#201400;font-weight:900;font-size:17px;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
@@ -104,6 +104,14 @@ body.settings #sheet{display:block}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 .seg button{min-height:60px;border-radius:16px;background:#ffffff0d;font-weight:700;font-size:18px;border:2px solid transparent}
 .seg button[aria-pressed=true]{background:#1e3a66;border-color:var(--blue)}
+#presets{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.pre{display:flex;gap:8px}
+.pre .use{flex:1;min-height:56px;border-radius:16px;background:#ffffff0d;font-weight:700;font-size:19px;text-align:left;padding:0 16px;border:2px solid transparent}
+.pre .use.cur{background:#1e3a66;border-color:var(--blue)}
+.pre .del{width:56px;border-radius:16px;background:#ffffff0d;color:var(--muted);font-size:22px}
+.psave{display:flex;gap:8px}
+.psave input{flex:1;min-width:0;height:56px;border-radius:16px;border:2px solid #ffffff1a;background:#0003;color:var(--ink);font:inherit;padding:0 14px;user-select:text}
+.psave button{min-width:90px;border-radius:16px;background:var(--blue);color:#06142b;font-weight:800}
 .big2{min-height:72px;border-radius:22px;font-size:21px;font-weight:800;width:100%;background:var(--card)}
 #done{background:var(--blue);color:#06142b;margin-top:8px}
 #log{display:flex;flex-direction:column;gap:6px}
@@ -149,6 +157,10 @@ body.settings #sheet{display:block}
 
 <div id="sheet"><div class="in">
   <header><h1>Settings</h1></header>
+  <div class="row"><div class="lab"><span>Saved settings</span></div><p>Tap a name to use it. Saves the alarm line, pitch, crying time, volume, vibrate and screen.</p>
+    <div id="presets"></div>
+    <div class="psave"><input id="pname" maxlength="20" placeholder="Name, e.g. Night"><button id="psave">Save</button></div>
+  </div>
   <div class="row srow"><div class="lab"><span>Volume</span><b id="volumeV"></b></div><input type="range" data-k="volume" min="1" max="10" step="1"></div>
   <button class="big2" id="try">Test the alarm</button>
   <div class="row"><div class="lab"><span>Vibrate</span></div><div class="seg" data-k="vib"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
@@ -191,9 +203,20 @@ const clock = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute:
 const day = t => new Date(t).toDateString() === new Date().toDateString() ? "" : new Date(t).toLocaleDateString([], { weekday: "short" }) + " ";
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const save = () => store("cfg2", cfg);
+const KEYS = ["line", "after", "pitch", "pmin", "pmax", "volume", "vib", "dim"];
+let presets = store("presets") || {};
+const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const current = () => Object.keys(presets).find(n => KEYS.every(k => presets[n][k] === cfg[k]));
 const idle = () => log[0] ? `Last alarm ${day(log[0].t)}${clock(log[0].t)}` : "";
 
+function drawPresets() {
+  const cur = current();
+  $("#presets").innerHTML = Object.keys(presets).map(n => `<div class="pre"><button class="use${n === cur ? " cur" : ""}" data-n="${esc(n)}">${esc(n)}</button><button class="del" data-n="${esc(n)}" aria-label="Delete">✕</button></div>`).join("");
+  $("header h1").textContent = cur || "Baby Monitor";
+}
+
 function view() {
+  drawPresets();
   B.classList.toggle("on", on);
   B.classList.toggle("test", cfg.test);
   $("#main b").textContent = on ? "ON" : "OFF";
@@ -423,6 +446,21 @@ $("#testOff").onclick = () => { cfg.test = false; save(); B.classList.remove("ta
 $("#gear").onclick = () => { B.classList.add("settings"); view(); };
 $("#done").onclick = () => { B.classList.remove("settings"); lastTouch = Date.now(); };
 $("#try").onclick = () => ring("Alarm test");
+$("#presets").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const n = b.dataset.n;
+  if (b.classList.contains("del")) { if (confirm(`Delete "${n}"?`)) { delete presets[n]; store("presets", presets); } }
+  else { Object.assign(cfg, presets[n]); save(); }
+  view();
+};
+$("#psave").onclick = () => {
+  const n = $("#pname").value.trim();
+  if (!n) return $("#pname").focus();
+  presets[n] = Object.fromEntries(KEYS.map(k => [k, cfg[k]]));
+  store("presets", presets);
+  $("#pname").value = "";
+  view();
+};
 $("#clear").onclick = () => { log = []; store("log", log); view(); };
 addEventListener("pointerdown", () => { lastTouch = Date.now(); B.classList.remove("dim"); }, true);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { lockScreen(); ctx?.resume(); } });
