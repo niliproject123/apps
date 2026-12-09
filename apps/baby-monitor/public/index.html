@@ -30,9 +30,14 @@ body.on .card{background:#ffffff0d}
 .srow{display:grid;grid-template-columns:minmax(0,1fr) 55%;align-items:center;gap:12px}
 .srow .lab{flex-direction:column;align-items:flex-start;gap:0;margin:0;white-space:nowrap}
 .srow input{width:100%;min-width:0}
-.lab{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;margin-bottom:10px}
+.lab{display:flex;justify-content:space-between;align-items:center;font-size:18px;margin-bottom:10px}
 .lab b{font-size:22px;color:var(--blue)}
-.lab.red b{color:var(--bad)}
+.lab.red b{color:var(--bad);margin-left:6px}
+#lock{height:40px;padding:0 14px;border-radius:12px;background:#ffffff14;font-size:15px;font-weight:700;display:flex;align-items:center;gap:6px;color:var(--muted)}
+#lock[aria-pressed=true]{background:#4a3500;color:var(--warn)}
+#lock svg{width:18px;height:18px}
+.card.locked #thr em{background:#8a3a44}
+.card.locked input[type=range]{opacity:.45}
 #meter{position:relative;height:52px;border-radius:16px;background:#ffffff10;touch-action:pan-y;margin:0 4px}
 #lvl{position:absolute;inset:0 auto 0 0;width:0;border-radius:16px;background:var(--on);transition:width .08s}
 body.heard #lvl{background:var(--warn)}
@@ -46,9 +51,9 @@ body.on #room.ok{display:block}
 
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:transparent;--p:50%}
 input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:linear-gradient(to right,var(--blue) var(--p),#ffffff1a var(--p))}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:38px;height:38px;margin-top:-13px;border-radius:50%;background:#fff;border:5px solid var(--blue)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-7px;border-radius:50%;background:#fff;border:5px solid var(--blue)}
 input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:linear-gradient(to right,var(--blue) var(--p),#ffffff1a var(--p))}
-input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#fff;border:5px solid var(--blue)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:5px solid var(--blue)}
 
 .grow{flex:1}
 #main{width:100%;min-height:112px;border-radius:36px;background:#2a3350;color:#9aa5c2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
@@ -99,12 +104,12 @@ body.settings #sheet{display:block}
   </div>
   <div class="card">
     <div>
-      <div class="lab red"><span>Alarm line · drag the red dot</span><b id="lineV"></b></div>
+      <div class="lab red"><span>Alarm line <b id="lineV"></b></span><button id="lock" aria-pressed="false"></button></div>
       <div id="meter"><i id="lvl"></i><s id="room"><small>room</small></s><u id="thr"><em></em></u></div>
     </div>
     <div class="srow">
       <div class="lab"><span>Crying time</span><b id="afterV"></b></div>
-      <input type="range" data-k="after" min="1" max="60" step="1">
+      <input type="range" data-k="after" min="1" max="10" step="1">
     </div>
   </div>
   <div class="grow"></div>
@@ -123,6 +128,7 @@ body.settings #sheet{display:block}
   <div class="row srow"><div class="lab"><span>Volume</span><b id="volumeV"></b></div><input type="range" data-k="volume" min="1" max="10" step="1"></div>
   <button class="big2" id="try">Test the alarm</button>
   <div class="row"><div class="lab"><span>Vibrate</span></div><div class="seg" data-k="vib"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
+  <div class="row"><div class="lab"><span>Cry pitch filter</span></div><p>On: only sounds pitched like a baby's cry (250–800 Hz) count. Talking, fans and most noises are ignored.</p><div class="seg" data-k="pitch"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
   <div class="row"><div class="lab"><span>Test mode</span></div><p>On: the alarm only flashes, no sound.</p><div class="seg" data-k="test"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
   <div class="row"><div class="lab"><span>Darken the screen while ON</span></div><p>Goes black after 20 sec. Keeps listening.</p><div class="seg" data-k="dim"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
   <div class="row"><div class="lab"><span>Alarm history</span></div><div id="log"></div></div>
@@ -134,7 +140,7 @@ body.settings #sheet{display:block}
 <script>
 const $ = s => document.querySelector(s);
 const B = document.body;
-const DEF = { scale: 2, line: 5, after: 10, volume: 10, vib: true, test: false, dim: true };
+const DEF = { scale: 2, line: 5, after: 5, lock: false, pitch: false, volume: 10, vib: true, test: false, dim: true };
 const LO = -80, SPAN = 80;
 const lineDb = n => LO + (n - 1) / 9 * SPAN;
 const pos = d => Math.max(0, Math.min(100, (d - LO) / SPAN * 100));
@@ -149,11 +155,12 @@ let cfg = store("cfg2") || {
   ...("vib" in old ? { vib: old.vib } : {}), ...("test" in old ? { test: old.test } : {}), ...("dim" in old ? { dim: old.dim } : {})
 };
 delete cfg.quiet;
+if (cfg.after > 10) cfg.after = 10;
 if (cfg.scale !== 2) { cfg.scale = 2; cfg.line = DEF.line; }
 cfg = { ...DEF, ...cfg };
 let log = (store("log") || []).filter(e => e.type === "alert" || e.type === "lost");
 
-let ctx, stream, an, buf, loop, wake, beepT, subT, master;
+let ctx, stream, an, buf, pa, pbuf, hz = 0, loop, wake, beepT, subT, master;
 let shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
 
 const clock = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -171,6 +178,12 @@ function view() {
   $("#thr").style.left = pos(lineDb(cfg.line)) + "%";
   $("#lineV").textContent = cfg.line.toFixed(1);
   $("#afterV").textContent = `${cfg.after} sec`;
+  $("#lock").setAttribute("aria-pressed", cfg.lock);
+  $("#lock").innerHTML = cfg.lock
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Locked'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>Lock';
+  $(".card").classList.toggle("locked", cfg.lock);
+  $(".card input").disabled = cfg.lock;
   $("#volumeV").textContent = `${cfg.volume} / 10`;
   document.querySelectorAll("input[type=range]").forEach(r => { r.value = cfg[r.dataset.k]; r.style.setProperty("--p", (r.value - r.min) / (r.max - r.min) * 100 + "%"); });
   document.querySelectorAll(".seg").forEach(s => s.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(cfg[s.dataset.k]) === b.dataset.v)));
@@ -190,8 +203,13 @@ async function turnOn() {
   an.fftSize = 2048;
   const hp = new BiquadFilterNode(ctx, { type: "highpass", frequency: 300 });
   const lp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 4000 });
-  ctx.createMediaStreamSource(stream).connect(hp).connect(lp).connect(an);
+  const src = ctx.createMediaStreamSource(stream);
+  src.connect(hp).connect(lp).connect(an);
   buf = new Float32Array(an.fftSize);
+  pa = ctx.createAnalyser();
+  pa.fftSize = 2048;
+  src.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1500 })).connect(pa);
+  pbuf = new Float32Array(pa.fftSize);
   stream.getAudioTracks()[0].onended = micLost;
   ep = null; shown = LO; levels = []; room = null; $("#room").classList.remove("ok");
   on = true;
@@ -234,7 +252,8 @@ function tick() {
     $("#room").style.left = pos(room) + "%";
     $("#room").classList.add("ok");
   }
-  const loud = lv > lineDb(cfg.line);
+  hz = lv > lineDb(cfg.line) ? pitch() : 0;
+  const loud = lv > lineDb(cfg.line) && (!cfg.pitch || (hz >= 250 && hz <= 800));
   shown = Math.max(lv, shown - 1.5);
   $("#lvl").style.width = pos(shown) + "%";
   B.classList.toggle("heard", loud);
@@ -243,8 +262,24 @@ function tick() {
   if (ep && now - ep.last > GAP) ep = null;
   if (ep) { ep.n++; if (loud) { ep.loud++; ep.last = now; } }
   const crying = ep && ep.loud / ep.n >= RATIO;
-  status(crying ? `Hearing crying… ${Math.floor((now - ep.start) / 1000)} / ${cfg.after} sec` : ["Quiet", idle()].filter(Boolean).join(" · "));
+  status(crying ? `Crying ${Math.floor((now - ep.start) / 1000)} / ${cfg.after} sec${hz ? ` · ${Math.round(hz)} Hz` : ""}` : ["Quiet", idle()].filter(Boolean).join(" · "));
   if (crying && now - ep.start >= cfg.after * 1000) ring("Baby is crying", "alert");
+}
+
+function pitch() {
+  pa.getFloatTimeDomainData(pbuf);
+  const sr = ctx.sampleRate, n = pbuf.length;
+  const corr = L => {
+    let c = 0, a = 0, b = 0;
+    for (let i = 0; i + L < n; i++) { c += pbuf[i] * pbuf[i + L]; a += pbuf[i] * pbuf[i]; b += pbuf[i + L] * pbuf[i + L]; }
+    return c / Math.sqrt(a * b + 1e-12);
+  };
+  const min = Math.floor(sr / 1000);
+  let best = 0, lag = 0;
+  for (let L = min; L <= Math.ceil(sr / 150); L++) { const r = corr(L); if (r > best) { best = r; lag = L; } }
+  if (best < .5) return 0;
+  for (const k of [3, 2]) { const L = Math.round(lag / k); if (L >= min && corr(L) > best * .85) { lag = L; break; } }
+  return sr / lag;
 }
 
 function ring(title, type) {
@@ -311,6 +346,7 @@ const setLine = e => {
   view();
 };
 meter.onpointerdown = e => {
+  if (cfg.lock) return;
   const h = $("#thr").getBoundingClientRect().left;
   if (Math.abs(e.clientX - h) > 36) return;
   meter.setPointerCapture(e.pointerId);
@@ -323,6 +359,7 @@ document.querySelectorAll(".seg").forEach(s => s.onclick = e => {
   cfg[s.dataset.k] = b.dataset.v === "true";
   save(); view();
 });
+$("#lock").onclick = () => { cfg.lock = !cfg.lock; save(); view(); };
 $("#main").onclick = () => on ? turnOff() : turnOn();
 $("#stop").onclick = stopAlarm;
 $("#gear").onclick = () => { B.classList.add("settings"); view(); };
