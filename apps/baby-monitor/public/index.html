@@ -148,7 +148,7 @@ body.settings #sheet{display:block}
     </div>
     <div class="srow">
       <div class="lab"><span>Crying time</span><b id="afterV"></b></div>
-      <input type="range" data-k="after" min="1" max="10" step="1">
+      <input type="range" data-k="after" min="0" max="5" step="0.2">
     </div>
   </div>
   <button id="main"><b>OFF</b><span>Tap to turn on</span></button>
@@ -196,7 +196,8 @@ let cfg = store("cfg2") || {
   ...("vib" in old ? { vib: old.vib } : {}), ...("test" in old ? { test: old.test } : {}), ...("dim" in old ? { dim: old.dim } : {})
 };
 delete cfg.quiet;
-if (cfg.after > 10) cfg.after = 10;
+const fixAfter = c => { c.after = Math.round(Math.max(0, Math.min(5, Number(c.after) || 0)) / .2) * 2 / 10; return c; };
+fixAfter(cfg);
 if (cfg.scale !== 2) { cfg.scale = 2; cfg.line = DEF.line; }
 cfg = { ...DEF, ...cfg };
 let log = (store("log") || []).filter(e => e.type === "alert" || e.type === "lost");
@@ -214,7 +215,7 @@ const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&
 const current = () => Object.keys(presets).find(n => KEYS.every(k => presets[n][k] === cfg[k]));
 const idle = () => log[0] ? `Last alarm ${day(log[0].t)}${clock(log[0].t)}` : "";
 
-const sum = c => [`Line ${Number(c.line).toFixed(1)}`, `Pitch ${c.pmin}–${c.pmax} Hz ${c.pitch ? "on" : "off"}`, `Crying ${c.after} sec`, `Volume ${c.volume}`, `Vibrate ${c.vib ? "on" : "off"}`, `Dark ${c.dim ? "on" : "off"}`].join(" · ");
+const sum = c => [`Line ${Number(c.line).toFixed(1)}`, `Pitch ${c.pmin}–${c.pmax} Hz ${c.pitch ? "on" : "off"}`, `Crying ${fixAfter({ ...c }).after.toFixed(1)} sec`, `Volume ${c.volume}`, `Vibrate ${c.vib ? "on" : "off"}`, `Dark ${c.dim ? "on" : "off"}`].join(" · ");
 
 function drawPresets() {
   const cur = current();
@@ -231,7 +232,7 @@ function view() {
   if (!on) { B.classList.remove("heard", "dim", "haspitch", "talarm"); $("#lvl").style.width = 0; $("#small").textContent = idle(); }
   $("#thr").style.left = pos(lineDb(cfg.line)) + "%";
   $("#lineV").textContent = cfg.line.toFixed(1);
-  $("#afterV").textContent = `${cfg.after} sec`;
+  $("#afterV").textContent = `${cfg.after.toFixed(1)} sec`;
   $("#lock").setAttribute("aria-pressed", cfg.lock);
   $("#lock").innerHTML = cfg.lock
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Locked'
@@ -332,7 +333,7 @@ function tick() {
   const crying = ep && ep.loud / ep.n >= RATIO;
   const due = crying && now - ep.start >= cfg.after * 1000;
   B.classList.toggle("talarm", due && cfg.test);
-  status(due && cfg.test ? `ALARM (silent)${hz ? ` · ${Math.round(hz)} Hz` : ""}` : crying ? `Crying ${Math.floor((now - ep.start) / 1000)} / ${cfg.after} sec${hz ? ` · ${Math.round(hz)} Hz` : ""}` : ["Quiet", idle()].filter(Boolean).join(" · "));
+  status(due && cfg.test ? `ALARM (silent)${hz ? ` · ${Math.round(hz)} Hz` : ""}` : crying ? `Crying ${Math.min((now - ep.start) / 1000, cfg.after).toFixed(1)} / ${cfg.after.toFixed(1)} sec${hz ? ` · ${Math.round(hz)} Hz` : ""}` : ["Quiet", idle()].filter(Boolean).join(" · "));
   rec({ t: now, lv, hz, loud, a: due });
   if (due && !cfg.test) ring("Baby is crying", "alert");
 }
@@ -504,7 +505,7 @@ $("#presets").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   const n = b.dataset.n;
   if (b.classList.contains("del")) { if (confirm(`Delete "${n}"?`)) { delete presets[n]; store("presets", presets); } }
-  else { Object.assign(cfg, presets[n]); save(); }
+  else { Object.assign(cfg, fixAfter({ ...presets[n] })); save(); }
   view();
 };
 $("#psave").onclick = () => {
