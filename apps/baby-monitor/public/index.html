@@ -25,7 +25,7 @@ body.test #test{display:block}
 #small{font-size:20px;color:var(--muted);min-height:28px}
 body.heard #small{color:var(--warn)}
 
-.card{background:var(--card);border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:22px}
+.card{background:var(--card);border-radius:22px;padding:12px 16px;display:flex;flex-direction:column;gap:18px}
 body.on .card{background:#ffffff0d}
 .srow{display:grid;grid-template-columns:minmax(0,1fr) 55%;align-items:center;gap:12px}
 .srow .lab{flex-direction:column;align-items:flex-start;gap:0;margin:0;white-space:nowrap}
@@ -33,6 +33,19 @@ body.on .card{background:#ffffff0d}
 .lab{display:flex;justify-content:space-between;align-items:center;font-size:18px;margin-bottom:10px}
 .lab b{font-size:22px;color:var(--blue)}
 .lab.red b{color:var(--bad);margin-left:6px}
+.lab.blue b{color:var(--blue);margin-left:6px}
+#pf{height:40px;padding:0 14px;border-radius:12px;background:#ffffff14;font-size:15px;font-weight:700;color:var(--muted)}
+#pf[aria-pressed=true]{background:#1e3a66;color:var(--blue)}
+#pbar{position:relative;height:36px;border-radius:12px;background:#ffffff10;margin:0 4px;touch-action:pan-y}
+#band{position:absolute;top:0;bottom:0;background:#7fb4ff40;text-decoration:none}
+body.pfoff #band{background:#ffffff14}
+#pnow{position:absolute;top:3px;bottom:3px;width:6px;margin-left:-3px;border-radius:3px;background:#fff;display:none}
+#pnowV{font-style:normal;position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);font-size:13px;font-weight:700;color:#fff;white-space:nowrap}
+body.haspitch #pnow{display:block}
+.ph{position:absolute;top:0;bottom:0;width:0;text-decoration:none}
+.ph em{position:absolute;left:-14px;top:calc(50% - 14px);width:28px;height:28px;border-radius:50%;background:var(--blue);border:3px solid var(--bg)}
+.card.locked .ph em{background:#3f5a85}
+.card.locked #pf{opacity:.5}
 #lock{height:40px;padding:0 14px;border-radius:12px;background:#ffffff14;font-size:15px;font-weight:700;display:flex;align-items:center;gap:6px;color:var(--muted)}
 #lock[aria-pressed=true]{background:#4a3500;color:var(--warn)}
 #lock svg{width:18px;height:18px}
@@ -56,8 +69,8 @@ input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:lin
 input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:5px solid var(--blue)}
 
 .grow{flex:1}
-#main{width:100%;min-height:112px;border-radius:36px;background:#2a3350;color:#9aa5c2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-#main b{font-size:52px;font-weight:900;line-height:1}
+#main{width:100%;min-height:96px;border-radius:36px;background:#2a3350;color:#9aa5c2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#main b{font-size:44px;font-weight:900;line-height:1}
 #main span{font-size:18px;font-weight:600;opacity:.8}
 body.on #main{background:var(--on);color:#03210f}
 
@@ -107,6 +120,10 @@ body.settings #sheet{display:block}
       <div class="lab red"><span>Alarm line <b id="lineV"></b></span><button id="lock" aria-pressed="false"></button></div>
       <div id="meter"><i id="lvl"></i><s id="room"><small>room</small></s><u id="thr"><em></em></u></div>
     </div>
+    <div>
+      <div class="lab blue"><span>Pitch <b id="pitchV"></b></span><button id="pf" class="pill" aria-pressed="false"></button></div>
+      <div id="pbar"><s id="band"></s><i id="pnow"><small id="pnowV"></small></i><u class="ph" data-h="pmin"><em></em></u><u class="ph" data-h="pmax"><em></em></u></div>
+    </div>
     <div class="srow">
       <div class="lab"><span>Crying time</span><b id="afterV"></b></div>
       <input type="range" data-k="after" min="1" max="10" step="1">
@@ -128,7 +145,6 @@ body.settings #sheet{display:block}
   <div class="row srow"><div class="lab"><span>Volume</span><b id="volumeV"></b></div><input type="range" data-k="volume" min="1" max="10" step="1"></div>
   <button class="big2" id="try">Test the alarm</button>
   <div class="row"><div class="lab"><span>Vibrate</span></div><div class="seg" data-k="vib"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
-  <div class="row"><div class="lab"><span>Cry pitch filter</span></div><p>On: only sounds pitched like a baby's cry (250–800 Hz) count. Talking, fans and most noises are ignored.</p><div class="seg" data-k="pitch"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
   <div class="row"><div class="lab"><span>Test mode</span></div><p>On: the alarm only flashes, no sound.</p><div class="seg" data-k="test"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
   <div class="row"><div class="lab"><span>Darken the screen while ON</span></div><p>Goes black after 20 sec. Keeps listening.</p><div class="seg" data-k="dim"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
   <div class="row"><div class="lab"><span>Alarm history</span></div><div id="log"></div></div>
@@ -140,8 +156,9 @@ body.settings #sheet{display:block}
 <script>
 const $ = s => document.querySelector(s);
 const B = document.body;
-const DEF = { scale: 2, line: 5, after: 5, lock: false, pitch: false, volume: 10, vib: true, test: false, dim: true };
+const DEF = { scale: 2, line: 5, after: 5, lock: false, pitch: false, pmin: 250, pmax: 800, volume: 10, vib: true, test: false, dim: true };
 const LO = -80, SPAN = 80;
+const pp = f => Math.max(0, Math.min(100, Math.log(f / 100) / Math.log(15) * 100));
 const lineDb = n => LO + (n - 1) / 9 * SPAN;
 const pos = d => Math.max(0, Math.min(100, (d - LO) / SPAN * 100));
 const RATIO = .35, GAP = 3000;
@@ -160,7 +177,7 @@ if (cfg.scale !== 2) { cfg.scale = 2; cfg.line = DEF.line; }
 cfg = { ...DEF, ...cfg };
 let log = (store("log") || []).filter(e => e.type === "alert" || e.type === "lost");
 
-let ctx, stream, an, buf, pa, pbuf, hz = 0, loop, wake, beepT, subT, master;
+let ctx, stream, an, buf, pa, pbuf, hz = 0, lastHz = 0, lastHzT = 0, loop, wake, beepT, subT, master;
 let shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
 
 const clock = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -174,7 +191,7 @@ function view() {
   B.classList.toggle("test", cfg.test);
   $("#main b").textContent = on ? "ON" : "OFF";
   $("#main span").textContent = on ? "Tap to turn off" : "Tap to turn on";
-  if (!on) { B.classList.remove("heard", "dim"); $("#lvl").style.width = 0; $("#small").textContent = idle(); }
+  if (!on) { B.classList.remove("heard", "dim", "haspitch"); $("#lvl").style.width = 0; $("#small").textContent = idle(); }
   $("#thr").style.left = pos(lineDb(cfg.line)) + "%";
   $("#lineV").textContent = cfg.line.toFixed(1);
   $("#afterV").textContent = `${cfg.after} sec`;
@@ -183,6 +200,13 @@ function view() {
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Locked'
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>Lock';
   $(".card").classList.toggle("locked", cfg.lock);
+  B.classList.toggle("pfoff", !cfg.pitch);
+  $("#pitchV").textContent = `${cfg.pmin}–${cfg.pmax} Hz`;
+  $("#pf").setAttribute("aria-pressed", cfg.pitch);
+  $("#pf").textContent = cfg.pitch ? "Filter on" : "Filter off";
+  $("#band").style.left = pp(cfg.pmin) + "%";
+  $("#band").style.right = 100 - pp(cfg.pmax) + "%";
+  document.querySelectorAll(".ph").forEach(h => h.style.left = pp(cfg[h.dataset.h]) + "%");
   $(".card input").disabled = cfg.lock;
   $("#volumeV").textContent = `${cfg.volume} / 10`;
   document.querySelectorAll("input[type=range]").forEach(r => { r.value = cfg[r.dataset.k]; r.style.setProperty("--p", (r.value - r.min) / (r.max - r.min) * 100 + "%"); });
@@ -252,8 +276,12 @@ function tick() {
     $("#room").style.left = pos(room) + "%";
     $("#room").classList.add("ok");
   }
-  hz = lv > lineDb(cfg.line) ? pitch() : 0;
-  const loud = lv > lineDb(cfg.line) && (!cfg.pitch || (hz >= 250 && hz <= 800));
+  hz = pitch();
+  if (hz) { lastHz = hz; lastHzT = now; }
+  const showHz = now - lastHzT < 700;
+  B.classList.toggle("haspitch", showHz);
+  if (showHz) { $("#pnow").style.left = pp(lastHz) + "%"; $("#pnowV").textContent = Math.round(lastHz) + " Hz"; }
+  const loud = lv > lineDb(cfg.line) && (!cfg.pitch || (hz >= cfg.pmin && hz <= cfg.pmax));
   shown = Math.max(lv, shown - 1.5);
   $("#lvl").style.width = pos(shown) + "%";
   B.classList.toggle("heard", loud);
@@ -274,9 +302,9 @@ function pitch() {
     for (let i = 0; i + L < n; i++) { c += pbuf[i] * pbuf[i + L]; a += pbuf[i] * pbuf[i]; b += pbuf[i + L] * pbuf[i + L]; }
     return c / Math.sqrt(a * b + 1e-12);
   };
-  const min = Math.floor(sr / 1000);
+  const min = Math.floor(sr / 1500);
   let best = 0, lag = 0;
-  for (let L = min; L <= Math.ceil(sr / 150); L++) { const r = corr(L); if (r > best) { best = r; lag = L; } }
+  for (let L = min; L <= Math.ceil(sr / 100); L++) { const r = corr(L); if (r > best) { best = r; lag = L; } }
   if (best < .5) return 0;
   for (const k of [3, 2]) { const L = Math.round(lag / k); if (L >= min && corr(L) > best * .85) { lag = L; break; } }
   return sr / lag;
@@ -359,6 +387,25 @@ document.querySelectorAll(".seg").forEach(s => s.onclick = e => {
   cfg[s.dataset.k] = b.dataset.v === "true";
   save(); view();
 });
+const pbar = $("#pbar");
+let ph = null;
+pbar.onpointerdown = e => {
+  if (cfg.lock) return;
+  const d = h => Math.abs(e.clientX - $(`.ph[data-h=${h}]`).getBoundingClientRect().left);
+  const h = d("pmin") <= d("pmax") ? "pmin" : "pmax";
+  if (d(h) > 32) return;
+  ph = h;
+  pbar.setPointerCapture(e.pointerId);
+};
+pbar.onpointermove = e => {
+  if (!ph || !pbar.hasPointerCapture(e.pointerId)) return;
+  const r = pbar.getBoundingClientRect();
+  const f = Math.round(100 * 15 ** Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) / 10) * 10;
+  cfg[ph] = ph === "pmin" ? Math.min(f, cfg.pmax - 50) : Math.max(f, cfg.pmin + 50);
+  view();
+};
+pbar.onpointerup = () => { ph = null; save(); };
+$("#pf").onclick = () => { if (cfg.lock) return; cfg.pitch = !cfg.pitch; save(); view(); };
 $("#lock").onclick = () => { cfg.lock = !cfg.lock; save(); view(); };
 $("#main").onclick = () => on ? turnOff() : turnOn();
 $("#stop").onclick = stopAlarm;
