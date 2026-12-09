@@ -29,7 +29,10 @@ body.talarm #small{color:#fff!important;background:var(--bad);border-radius:12px
 #small{font-size:20px;color:var(--muted);min-height:28px}
 body.heard #small{color:var(--warn)}
 
-.card{background:var(--card);border-radius:22px;padding:12px 16px;display:flex;flex-direction:column;gap:18px}
+.card{flex:1 1 auto;background:var(--card);border-radius:22px;padding:12px 16px;display:flex;flex-direction:column;gap:16px}
+.gsec{flex:1 1 0;display:flex;flex-direction:column;min-height:0}
+.hist{flex:1 1 0;min-height:44px;width:calc(100% - 8px);margin:20px 4px 0;border-radius:10px;background:#00000040;display:block}
+@media (max-height:640px){.hist{display:none}.gsec{flex:none}}
 body.on .card{background:#ffffff0d}
 .srow{display:grid;grid-template-columns:minmax(0,1fr) 55%;align-items:center;gap:12px}
 .srow .lab{flex-direction:column;align-items:flex-start;gap:0;margin:0;white-space:nowrap}
@@ -72,8 +75,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:linear-gradient(to right,var(--blue) var(--p),#ffffff1a var(--p))}
 input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:5px solid var(--blue)}
 
-.grow{flex:1}
-#main{width:100%;min-height:96px;border-radius:36px;background:#2a3350;color:#9aa5c2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#main{width:100%;min-height:84px;border-radius:36px;background:#2a3350;color:#9aa5c2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 #main b{font-size:44px;font-weight:900;line-height:1}
 #main span{font-size:18px;font-weight:600;opacity:.8}
 body.on #main{background:var(--on);color:#03210f}
@@ -132,20 +134,21 @@ body.settings #sheet{display:block}
     <div id="small"></div>
   </div>
   <div class="card">
-    <div>
+    <div class="gsec">
       <div class="lab red"><span>Alarm line <b id="lineV"></b></span><button id="lock" aria-pressed="false"></button></div>
       <div id="meter"><i id="lvl"></i><s id="room"><small>room</small></s><u id="thr"><em></em></u></div>
+      <canvas class="hist" id="gv"></canvas>
     </div>
-    <div>
+    <div class="gsec">
       <div class="lab blue"><span>Pitch <b id="pitchV"></b></span><button id="pf" class="pill" aria-pressed="false"></button></div>
       <div id="pbar"><s id="band"></s><i id="pnow"><small id="pnowV"></small></i><u class="ph" data-h="pmin"><em></em></u><u class="ph" data-h="pmax"><em></em></u></div>
+      <canvas class="hist" id="gp"></canvas>
     </div>
     <div class="srow">
       <div class="lab"><span>Crying time</span><b id="afterV"></b></div>
       <input type="range" data-k="after" min="1" max="10" step="1">
     </div>
   </div>
-  <div class="grow"></div>
   <button id="main"><b>OFF</b><span>Tap to turn on</span></button>
 </div>
 
@@ -198,7 +201,7 @@ cfg = { ...DEF, ...cfg };
 let log = (store("log") || []).filter(e => e.type === "alert" || e.type === "lost");
 
 let ctx, stream, an, buf, pa, pbuf, hz = 0, lastHz = 0, lastHzT = 0, loop, wake, beepT, subT, master;
-let shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
+let hist = [], ht = Date.now(), shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
 
 const clock = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const day = t => new Date(t).toDateString() === new Date().toDateString() ? "" : new Date(t).toLocaleDateString([], { weekday: "short" }) + " ";
@@ -244,6 +247,7 @@ function view() {
   $("#volumeV").textContent = `${cfg.volume} / 10`;
   document.querySelectorAll("input[type=range]").forEach(r => { r.value = cfg[r.dataset.k]; r.style.setProperty("--p", (r.value - r.min) / (r.max - r.min) * 100 + "%"); });
   document.querySelectorAll(".seg").forEach(s => s.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(cfg[s.dataset.k]) === b.dataset.v)));
+  graphs();
   $("#log").innerHTML = log.map(e => `<div><b>${e.type === "lost" ? "Monitor stopped" : "Alarm"}</b><span>${day(e.t)}${clock(e.t)}${e.dur ? " · rang " + mmss(e.dur) : ""}</span></div>`).join("") || `<div><span>No alarms yet</span></div>`;
 }
 
@@ -268,7 +272,7 @@ async function turnOn() {
   src.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1500 })).connect(pa);
   pbuf = new Float32Array(pa.fftSize);
   stream.getAudioTracks()[0].onended = micLost;
-  ep = null; shown = LO; levels = []; room = null; $("#room").classList.remove("ok");
+  ep = null; shown = LO; levels = []; hist = []; room = null; $("#room").classList.remove("ok");
   on = true;
   lastTouch = Date.now();
   loop = setInterval(tick, 100);
@@ -294,8 +298,8 @@ function status(t) { $("#small").textContent = t; $("#dimTxt").textContent = t; 
 
 function tick() {
   if (ctx.state !== "running") ctx.resume();
-  if (B.classList.contains("alarm")) return;
   const now = Date.now();
+  if (B.classList.contains("alarm")) { rec({ t: now, a: 1 }); return; }
   if (cfg.dim && now - lastTouch > 20000 && !B.classList.contains("settings")) B.classList.add("dim");
   an.getFloatTimeDomainData(buf);
   let sum = 0;
@@ -326,7 +330,43 @@ function tick() {
   const due = crying && now - ep.start >= cfg.after * 1000;
   B.classList.toggle("talarm", due && cfg.test);
   status(due && cfg.test ? `ALARM (silent)${hz ? ` · ${Math.round(hz)} Hz` : ""}` : crying ? `Crying ${Math.floor((now - ep.start) / 1000)} / ${cfg.after} sec${hz ? ` · ${Math.round(hz)} Hz` : ""}` : ["Quiet", idle()].filter(Boolean).join(" · "));
+  rec({ t: now, lv, hz, loud, a: due });
   if (due && !cfg.test) ring("Baby is crying", "alert");
+}
+
+function rec(e) {
+  hist.push(e); ht = e.t;
+  while (hist.length && ht - hist[0].t > 60000) hist.shift();
+  graphs();
+}
+
+function graphs() {
+  for (const cv of [$("#gv"), $("#gp")]) {
+    const r = cv.getBoundingClientRect();
+    if (!r.height) continue;
+    const d = devicePixelRatio || 1, W = Math.round(r.width * d), H = Math.round(r.height * d);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const g = cv.getContext("2d"), vol = cv.id === "gv";
+    const Y = t => (ht - t) / 60000 * H, rh = Math.max(1, H / 600 + 1);
+    g.clearRect(0, 0, W, H);
+    if (!vol) {
+      const a = pp(cfg.pmin) / 100 * W, b = pp(cfg.pmax) / 100 * W;
+      g.fillStyle = cfg.pitch ? "#7fb4ff30" : "#ffffff12";
+      g.fillRect(a, 0, b - a, H);
+    }
+    for (const e of hist) {
+      const y = Y(e.t);
+      if (e.a) { g.fillStyle = "#ff4d5e55"; g.fillRect(0, y, W, rh); g.fillStyle = "#ff4d5e"; g.fillRect(0, y, 4 * d, rh); }
+      if (e.lv === undefined) continue;
+      if (vol) { g.fillStyle = e.loud ? "#ffb020" : "#2fbf71"; g.fillRect(0, y, pos(e.lv) / 100 * W, rh); }
+      else if (e.hz) { const x = pp(e.hz) / 100 * W; g.fillStyle = e.hz >= cfg.pmin && e.hz <= cfg.pmax ? "#fff" : "#8a94ad"; g.fillRect(x - 2 * d, y, 4 * d, rh); }
+    }
+    g.fillStyle = vol ? "#ff4d5e" : cfg.pitch ? "#7fb4ff" : "#8a94ad";
+    for (const x of vol ? [pos(lineDb(cfg.line))] : [pp(cfg.pmin), pp(cfg.pmax)]) g.fillRect(x / 100 * W - d, 0, 2 * d, H);
+    g.font = `600 ${11 * d}px system-ui,sans-serif`; g.fillStyle = "#8a94ad"; g.textAlign = "right";
+    g.fillText("now", W - 6 * d, 13 * d);
+    g.fillText("1 min", W - 6 * d, H - 5 * d);
+  }
 }
 
 function pitch() {
@@ -467,6 +507,7 @@ $("#psave").onclick = () => {
 $("#clear").onclick = () => { log = []; store("log", log); view(); };
 addEventListener("pointerdown", () => { lastTouch = Date.now(); B.classList.remove("dim"); }, true);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { lockScreen(); ctx?.resume(); } });
+addEventListener("resize", graphs);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 view();
 </script>
