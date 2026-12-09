@@ -15,13 +15,13 @@ body.on{background:var(--onbg)}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 #app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;gap:12px;padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
 header{display:flex;align-items:center;gap:12px}
-header h1{flex:1;margin:0;font-size:22px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gear{height:52px;padding:0 16px;border-radius:20px;background:#ffffff12;display:flex;align-items:center;gap:8px;font-weight:700}
+header h1{flex:1;margin:0;font-size:19px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gear{height:52px;width:56px;justify-content:center;padding:0;border-radius:20px;background:#ffffff12;display:flex;align-items:center;gap:8px;font-weight:700}
 .gear svg{width:26px;height:26px}
-#testOff{display:none;flex:1;height:52px;border-radius:16px;background:var(--warn);color:#201400;font-weight:900;font-size:17px;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
-#testOff small{font-size:13px;font-weight:700}
-body.test #testOff{display:flex}
-body.test header h1{display:none}
+#testOff{width:112px;height:52px;border-radius:16px;background:#ffffff12;color:var(--muted);font-weight:900;font-size:19px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+#testOff small{font-size:12px;font-weight:700;letter-spacing:.05em}
+body.test #testOff{background:var(--warn);color:#201400}
+body.locked #testOff{opacity:.45}
 body.talarm #small{color:#fff!important;background:var(--bad);border-radius:12px;padding:4px 10px;display:inline-block;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{background:#7a0016}}
 
@@ -129,8 +129,8 @@ body.settings #sheet{display:block}
 <div id="app">
   <header>
     <h1>Baby Monitor</h1>
-    <button id="testOff">TEST MODE<small>tap for real alarm</small></button>
-    <button class="gear" id="gear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+    <button class="gear" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <button id="testOff"><small>TEST MODE</small><b></b></button>
   </header>
   <div class="status">
     <div id="small"></div>
@@ -170,7 +170,6 @@ body.settings #sheet{display:block}
   <div class="row srow"><div class="lab"><span>Volume</span><b id="volumeV"></b></div><input type="range" data-k="volume" min="1" max="10" step="1"></div>
   <button class="big2" id="try">Test the alarm</button>
   <div class="row"><div class="lab"><span>Vibrate</span></div><div class="seg" data-k="vib"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
-  <div class="row"><div class="lab"><span>Test mode</span></div><p>On: no sound and no alarm screen. A red "ALARM (silent)" shows at the top, so you can adjust while noise goes on.</p><div class="seg" data-k="test"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
   <div class="row"><div class="lab"><span>Darken the screen while ON</span></div><p>Goes black after 20 sec. Keeps listening.</p><div class="seg" data-k="dim"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
   <div class="row"><div class="lab"><span>Alarm history</span></div><div id="log"></div></div>
   <button class="big2" id="clear">Clear history</button>
@@ -238,6 +237,8 @@ function view() {
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Locked'
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>Lock';
   $(".card").classList.toggle("locked", cfg.lock);
+  B.classList.toggle("locked", cfg.lock);
+  $("#testOff b").textContent = cfg.test ? "ON" : "OFF";
   B.classList.toggle("pfoff", !cfg.pitch);
   $("#pitchV").textContent = `${cfg.pmin}–${cfg.pmax} Hz`;
   $("#pf").setAttribute("aria-pressed", cfg.pitch);
@@ -495,7 +496,7 @@ $("#lock").onclick = () => { cfg.lock = !cfg.lock; save(); view(); };
 $("#main").onclick = () => on ? turnOff() : turnOn();
 $("#stop").onclick = stopAlarm;
 $("#toTest").onclick = () => { cfg.test = true; save(); stopAlarm(); };
-$("#testOff").onclick = () => { cfg.test = false; save(); B.classList.remove("talarm"); view(); };
+$("#testOff").onclick = () => { if (cfg.lock) return; cfg.test = !cfg.test; save(); if (!cfg.test) B.classList.remove("talarm"); view(); };
 $("#gear").onclick = () => { B.classList.add("settings"); view(); };
 $("#done").onclick = () => { B.classList.remove("settings"); lastTouch = Date.now(); };
 $("#try").onclick = () => ring("Alarm test");
