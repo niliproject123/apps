@@ -18,6 +18,7 @@ header{display:flex;align-items:center;gap:12px}
 header h1{flex:1;margin:0;font-size:19px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gear{height:56px;width:56px;justify-content:center;padding:0;border-radius:20px;background:#ffffff12;display:flex;align-items:center;gap:8px;font-weight:700}
 .gear svg{width:26px;height:26px}
+body.m-count .tm,body:not(.m-count) .cn{display:none}
 #silent{width:92px;height:56px;border-radius:18px;background:#ffffff12;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
 #silent small{font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1}
 .sw{position:relative;width:48px;height:26px;border-radius:13px;background:#ffffff26;transition:background .15s}
@@ -151,13 +152,21 @@ body.settings #sheet{display:block}
       <div id="pbar"><s id="band"></s><i id="pnow"><small id="pnowV"></small></i><u class="ph" data-h="pmin"><em></em></u><u class="ph" data-h="pmax"><em></em></u></div>
       <canvas class="hist" id="gp"></canvas>
     </div>
-    <div class="srow">
+    <div class="srow tm">
       <div class="lab"><span>Crying time</span><b id="afterV"></b></div>
       <input type="range" data-k="after" min="0" max="5" step="0.2">
     </div>
-    <div class="srow">
+    <div class="srow tm">
       <div class="lab"><span>Interval</span><b id="intervalV"></b></div>
       <input type="range" data-k="interval" min="0" max="5" step="0.2">
+    </div>
+    <div class="srow cn">
+      <div class="lab"><span>Count</span><b id="cntV"></b></div>
+      <input type="range" data-k="cnt" min="1" max="10" step="1">
+    </div>
+    <div class="srow cn">
+      <div class="lab"><span>Window</span><b id="winV"></b></div>
+      <input type="range" data-k="win" min="1" max="60" step="1">
     </div>
   </div>
 </div>
@@ -175,6 +184,7 @@ body.settings #sheet{display:block}
     <div id="presets"></div>
     <div class="psave"><input id="pname" maxlength="20" placeholder="Name, e.g. Night"><button id="psave">Save</button></div>
   </div>
+  <div class="row"><div class="lab"><span>Alert method</span></div><p>Duration: crying time and interval. Count: times over the line inside a window.</p><div class="seg" data-k="mode"><button data-v="time">Duration</button><button data-v="count">Count</button></div></div>
   <div class="row srow"><div class="lab"><span>Volume</span><b id="volumeV"></b></div><input type="range" data-k="volume" min="1" max="10" step="1"></div>
   <button class="big2" id="try">Test the alarm</button>
   <div class="row"><div class="lab"><span>Vibrate</span></div><div class="seg" data-k="vib"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
@@ -187,7 +197,7 @@ body.settings #sheet{display:block}
 <script>
 const $ = s => document.querySelector(s);
 const B = document.body;
-const DEF = { scale: 2, line: 5, after: 5, interval: 0, lock: false, pitch: false, pmin: 250, pmax: 800, volume: 10, vib: true, test: false, dim: true };
+const DEF = { scale: 2, line: 5, after: 5, interval: 0, mode: "time", cnt: 3, win: 10, lock: false, pitch: false, pmin: 250, pmax: 800, volume: 10, vib: true, test: false, dim: true };
 const LO = -80, SPAN = 80;
 const pp = f => Math.max(0, Math.min(100, Math.log(f / 100) / Math.log(15) * 100));
 const lineDb = n => LO + (n - 1) / 9 * SPAN;
@@ -204,26 +214,27 @@ let cfg = store("cfg2") || {
 };
 delete cfg.quiet;
 const snap = v => Math.round(Math.max(0, Math.min(5, Number(v) || 0)) / .2) * 2 / 10;
-const fixCfg = c => { c.after = snap(c.after); c.interval = snap(c.interval); return c; };
+const fixCfg = c => { c.after = snap(c.after); c.interval = snap(c.interval); c.mode = c.mode === "count" ? "count" : "time"; c.cnt = Math.round(Math.max(1, Math.min(10, Number(c.cnt) || 3))); c.win = Math.round(Math.max(1, Math.min(60, Number(c.win) || 10))); return c; };
 if (cfg.scale !== 2) { cfg.scale = 2; cfg.line = DEF.line; }
 cfg = fixCfg({ ...DEF, ...cfg });
 let log = (store("log") || []).filter(e => e.type === "alert" || e.type === "lost");
 
 let ctx, stream, an, buf, pa, pbuf, hz = 0, lastHz = 0, lastHzT = 0, loop, wake, beepT, subT, master;
-let lastLoud = 0, hold = 0, resumeAt = 0, hist = [], ht = Date.now(), shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
+let lastLoud = 0, hold = 0, resumeAt = 0, trigs = [], hist = [], ht = Date.now(), shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
 
 const clock = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const day = t => new Date(t).toDateString() === new Date().toDateString() ? "" : new Date(t).toLocaleDateString([], { weekday: "short" }) + " ";
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const save = () => store("cfg2", cfg);
-const KEYS = ["line", "after", "interval", "pitch", "pmin", "pmax", "volume", "vib", "dim"];
+const KEYS = ["line", "after", "interval", "mode", "cnt", "win", "pitch", "pmin", "pmax", "volume", "vib", "dim"];
 let presets = store("presets") || {};
 for (const n in presets) fixCfg(presets[n]);
 const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const current = () => Object.keys(presets).find(n => KEYS.every(k => presets[n][k] === cfg[k]));
 const idle = () => log[0] ? `Last alarm ${day(log[0].t)}${clock(log[0].t)}` : "";
 
-const sum = c => [`Line ${Number(c.line).toFixed(1)}`, `Pitch ${c.pmin}–${c.pmax} Hz ${c.pitch ? "on" : "off"}`, `Crying ${fixCfg({ ...c }).after.toFixed(1)} sec`, `Interval ${fixCfg({ ...c }).interval.toFixed(1)} sec`, `Volume ${c.volume}`, `Vibrate ${c.vib ? "on" : "off"}`, `Dark ${c.dim ? "on" : "off"}`].join(" · ");
+const timing = c => { const f = fixCfg({ ...c }); return f.mode === "count" ? [`Count ${f.cnt} in ${f.win} sec`] : [`Crying ${f.after.toFixed(1)} sec`, `Interval ${f.interval.toFixed(1)} sec`]; };
+const sum = c => [`Line ${Number(c.line).toFixed(1)}`, `Pitch ${c.pmin}–${c.pmax} Hz ${c.pitch ? "on" : "off"}`, ...timing(c), `Volume ${c.volume}`, `Vibrate ${c.vib ? "on" : "off"}`, `Dark ${c.dim ? "on" : "off"}`].join(" · ");
 
 function drawPresets() {
   const cur = current();
@@ -248,6 +259,9 @@ function view() {
   B.classList.toggle("locked", cfg.lock);
   $("#silent").setAttribute("aria-checked", cfg.test);
   $("#intervalV").textContent = `${cfg.interval.toFixed(1)} sec`;
+  $("#cntV").textContent = `${cfg.cnt} times`;
+  $("#winV").textContent = `${cfg.win} sec`;
+  B.classList.toggle("m-count", cfg.mode === "count");
   B.classList.toggle("pfoff", !cfg.pitch);
   $("#pitchV").textContent = `${cfg.pmin}–${cfg.pmax} Hz`;
   $("#pf").setAttribute("aria-pressed", cfg.pitch);
@@ -284,7 +298,7 @@ async function turnOn() {
   src.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1500 })).connect(pa);
   pbuf = new Float32Array(pa.fftSize);
   stream.getAudioTracks()[0].onended = micLost;
-  ep = null; lastLoud = 0; hold = 0; shown = LO; levels = []; hist = []; room = null; $("#room").classList.remove("ok");
+  ep = null; lastLoud = 0; hold = 0; trigs = []; shown = LO; levels = []; hist = []; room = null; $("#room").classList.remove("ok");
   on = true;
   lastTouch = Date.now();
   loop = setInterval(tick, 100);
@@ -344,13 +358,19 @@ function tick() {
   if (ep && now - ep.last > GAP) ep = null;
   if (ep) { ep.n++; if (loud) { ep.loud++; ep.last = now; } }
   const crying = ep && ep.loud / ep.n >= RATIO;
+  const count = cfg.mode === "count";
   const onset = loud && now - lastLoud > 150;
-  const hit = onset && lastLoud > 0 && cfg.interval > 0 && now - lastLoud < cfg.interval * 1000;
+  const hit = !count && onset && lastLoud > 0 && cfg.interval > 0 && now - lastLoud < cfg.interval * 1000;
   if (loud) lastLoud = now;
+  if (onset) trigs.push(now);
+  while (trigs.length && now - trigs[0] > 60000) trigs.shift();
+  const n = count ? trigs.filter(t => now - t <= cfg.win * 1000).length : 0;
   if (hit) hold = now + 3000;
-  const due = (crying && now - ep.start >= cfg.after * 1000) || now < hold;
+  const due = count ? n >= cfg.cnt : (crying && now - ep.start >= cfg.after * 1000) || now < hold;
   B.classList.toggle("talarm", due && cfg.test);
-  status(due && cfg.test ? `ALARM (silent)${hz ? ` · ${Math.round(hz)} Hz` : ""}` : crying ? `Crying ${Math.min((now - ep.start) / 1000, cfg.after).toFixed(1)} / ${cfg.after.toFixed(1)} sec${hz ? ` · ${Math.round(hz)} Hz` : ""}` : ["Quiet", idle()].filter(Boolean).join(" · "));
+  const hzt = hz ? ` · ${Math.round(hz)} Hz` : "";
+  const idleTxt = ["Quiet", idle()].filter(Boolean).join(" · ");
+  status(due && cfg.test ? `ALARM (silent)${hzt}` : count ? (n ? `Over the line ${n} / ${cfg.cnt}${hzt}` : idleTxt) : crying ? `Crying ${Math.min((now - ep.start) / 1000, cfg.after).toFixed(1)} / ${cfg.after.toFixed(1)} sec${hzt}` : idleTxt);
   rec({ t: now, lv, hz, loud, a: due, trig: onset, hit });
   if (due && !cfg.test) ring("Baby is crying", "alert");
 }
@@ -375,12 +395,14 @@ function graphs() {
       g.fillStyle = cfg.pitch ? "#7fb4ff30" : "#ffffff12";
       g.fillRect(0, a, W, b - a);
     }
+    const cm = cfg.mode === "count", bx = W - cfg.win / 60 * W;
+    if (cm) { g.fillStyle = "#7fd6ff1f"; g.fillRect(bx, 0, W - bx, H); g.fillStyle = "#7fd6ffaa"; g.fillRect(bx - d, 0, 2 * d, H); }
     g.fillStyle = "#ff4d5e66";
     for (const e of hist) if (e.a) g.fillRect(X(e.t), 0, cw, H);
     g.fillStyle = vol ? "#ff4d5e" : cfg.pitch ? "#7fb4ff" : "#8a94ad";
     for (const v of vol ? [pos(lineDb(cfg.line))] : [pp(cfg.pmin), pp(cfg.pmax)]) g.fillRect(0, Yp(v) - d, W, 2 * d);
     g.lineWidth = 2 * d; g.lineJoin = "round";
-    if (vol && cfg.interval > 0) {
+    if (vol && !cm && cfg.interval > 0) {
       const w = cfg.interval / 60 * W, y = 9 * d, br = (x0, x1, c) => { g.strokeStyle = c; g.beginPath(); g.moveTo(x0, y - 4 * d); g.lineTo(x0, y + 4 * d); g.moveTo(x0, y); g.lineTo(x1, y); g.moveTo(x1, y - 4 * d); g.lineTo(x1, y + 4 * d); g.stroke(); };
       br(6 * d, 6 * d + w, "#7fd6ff88");
       for (const e of hist) if (e.trig) br(X(e.t) - w, X(e.t), e.hit ? "#ff4d5e" : "#7fd6ff");
@@ -396,6 +418,16 @@ function graphs() {
         g.fillStyle = e.hz >= cfg.pmin && e.hz <= cfg.pmax ? "#fff" : "#8a94ad";
         g.beginPath(); g.arc(X(e.t), Yp(pp(e.hz)), 2.5 * d, 0, 7); g.fill();
       }
+    }
+    if (vol && cm) {
+      const ly = Yp(pos(lineDb(cfg.line))); let k = 0;
+      for (const e of hist) if (e.trig) {
+        const inw = ht - e.t <= cfg.win * 1000; if (inw) k++;
+        g.fillStyle = inw ? "#ffb020" : "#ffb02070"; g.strokeStyle = "#0b0f1a"; g.lineWidth = d;
+        g.beginPath(); g.arc(X(e.t), ly, 4 * d, 0, 7); g.fill(); g.stroke();
+      }
+      g.font = `700 ${12 * d}px system-ui,sans-serif`; g.fillStyle = k >= cfg.cnt ? "#ff4d5e" : "#7fd6ff"; const out = bx > 48 * d; g.textAlign = out ? "right" : "left";
+      g.fillText(`${k} / ${cfg.cnt}`, out ? bx - 6 * d : bx + 6 * d, 14 * d);
     }
     g.font = `600 ${11 * d}px system-ui,sans-serif`; g.fillStyle = "#8a94ad";
     g.textAlign = "left"; g.fillText("1 min", 6 * d, H - 5 * d);
@@ -463,7 +495,7 @@ function stopAlarm() {
   const wasReal = $("#alarmSub").textContent !== "";
   B.classList.remove("alarm");
   if (wasReal && log[0]) { log[0].dur = Math.round((Date.now() - log[0].t) / 1000); store("log", log); }
-  ep = null; lastLoud = 0; hold = 0; resumeAt = Date.now() + 1000;
+  ep = null; lastLoud = 0; hold = 0; trigs = []; resumeAt = Date.now() + 1000;
   lastTouch = Date.now();
   view();
 }
@@ -493,7 +525,7 @@ meter.onpointerup = save;
 document.querySelectorAll("input[type=range]").forEach(r => r.oninput = () => { cfg[r.dataset.k] = Number(r.value); save(); view(); });
 document.querySelectorAll(".seg").forEach(s => s.onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
-  cfg[s.dataset.k] = b.dataset.v === "true";
+  cfg[s.dataset.k] = b.dataset.v === "true" ? true : b.dataset.v === "false" ? false : b.dataset.v;
   save(); view();
 });
 const pbar = $("#pbar");
