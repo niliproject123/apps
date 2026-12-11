@@ -220,7 +220,7 @@ cfg = fixCfg({ ...DEF, ...cfg });
 let log = (store("log") || []).filter(e => e.type === "alert" || e.type === "lost");
 
 let ctx, stream, an, buf, pa, pbuf, hz = 0, lastHz = 0, lastHzT = 0, loop, wake, beepT, subT, master;
-let lastLoud = 0, hold = 0, resumeAt = 0, trigs = [], hist = [], ht = Date.now(), shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
+let wd, lastLoud = 0, hold = 0, resumeAt = 0, trigs = [], hist = [], ht = Date.now(), shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
 
 const clock = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const day = t => new Date(t).toDateString() === new Date().toDateString() ? "" : new Date(t).toLocaleDateString([], { weekday: "short" }) + " ";
@@ -302,12 +302,13 @@ async function turnOn() {
   on = true;
   lastTouch = Date.now();
   loop = setInterval(tick, 100);
+  clearInterval(wd); wd = setInterval(lockScreen, 15000);
   lockScreen();
   view();
 }
 
 function turnOff() {
-  clearInterval(loop);
+  clearInterval(loop); clearInterval(wd);
   stream?.getTracks().forEach(t => t.stop());
   stream = null;
   on = false;
@@ -317,7 +318,7 @@ function turnOff() {
 }
 
 async function lockScreen() {
-  try { if (on && document.visibilityState === "visible") wake = await navigator.wakeLock.request("screen"); } catch {}
+  try { if (on && document.visibilityState === "visible" && (!wake || wake.released)) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => setTimeout(lockScreen, 500)); } } catch {}
 }
 
 function status(t) { $("#small").textContent = t; $("#dimTxt").textContent = t; }
