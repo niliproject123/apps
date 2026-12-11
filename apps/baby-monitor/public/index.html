@@ -124,9 +124,11 @@ body.settings #sheet{display:block}
 .big2{min-height:72px;border-radius:22px;font-size:21px;font-weight:800;width:100%;background:var(--card)}
 .shead{position:sticky;top:0;z-index:2;background:var(--bg);padding:max(10px,env(safe-area-inset-top)) 0 10px;margin:0 0 -4px}
 #done{height:56px;min-width:120px;border-radius:18px;background:var(--blue);color:#06142b;font-size:21px;font-weight:800}
-#log{display:flex;flex-direction:column;gap:6px}
-#log div{display:flex;justify-content:space-between;background:#ffffff0d;border-radius:14px;padding:12px 14px;font-size:17px}
-#log span{color:var(--muted)}
+#log,#wlog{display:flex;flex-direction:column;gap:6px}
+#wlog div{flex-wrap:wrap;gap:2px 10px}
+#wlog small{flex-basis:100%;color:var(--muted);font-size:14px;line-height:1.3}
+#log div,#wlog div{display:flex;justify-content:space-between;background:#ffffff0d;border-radius:14px;padding:12px 14px;font-size:17px}
+#log span,#wlog span{color:var(--muted)}
 .ver{color:var(--muted);font-size:13px;text-align:center}
 @media (max-height:700px){.card{gap:8px;padding:8px 14px}.lab{margin-bottom:6px}#meter{height:44px}#pbar{height:32px}#app{gap:8px}.gear,#silent,#main{height:48px}#main b{font-size:22px}.hist{margin-top:18px;min-height:38px}.card{border-radius:18px}#app{padding-bottom:10px}#small{font-size:17px;min-height:24px}.srow input{height:36px}}
 </style>
@@ -191,6 +193,7 @@ body.settings #sheet{display:block}
   <div class="row"><div class="lab"><span>Darken the screen while ON</span></div><p>Goes black after 20 sec. Keeps listening.</p><div class="seg" data-k="dim"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
   <button class="big2" id="clear">Clear history</button>
   <div class="row"><div class="lab"><span>Alarm history</span></div><div id="log"></div></div>
+  <div class="row"><div class="lab"><span>Screen lock log</span></div><div id="wlog"></div></div>
   <div class="ver">Version __VERSION__</div>
 </div></div>
 
@@ -220,7 +223,7 @@ cfg = fixCfg({ ...DEF, ...cfg });
 let log = (store("log") || []).filter(e => e.type === "alert" || e.type === "lost");
 
 let ctx, stream, an, buf, pa, pbuf, hz = 0, lastHz = 0, lastHzT = 0, loop, wake, beepT, subT, master;
-let wd, lastLoud = 0, hold = 0, resumeAt = 0, trigs = [], hist = [], ht = Date.now(), shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
+let wlogs = store("wlog") || [], wd, lastLoud = 0, hold = 0, resumeAt = 0, trigs = [], hist = [], ht = Date.now(), shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
 
 const clock = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const day = t => new Date(t).toDateString() === new Date().toDateString() ? "" : new Date(t).toLocaleDateString([], { weekday: "short" }) + " ";
@@ -274,6 +277,7 @@ function view() {
   document.querySelectorAll("input[type=range]").forEach(r => { r.value = cfg[r.dataset.k]; r.style.setProperty("--p", (r.value - r.min) / (r.max - r.min) * 100 + "%"); });
   document.querySelectorAll(".seg").forEach(s => s.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(cfg[s.dataset.k]) === b.dataset.v)));
   graphs();
+  drawWlog();
   $("#log").innerHTML = log.map(e => `<div><b>${e.type === "lost" ? "Monitor stopped" : "Alarm"}</b><span>${day(e.t)}${clock(e.t)}${e.dur ? " · rang " + mmss(e.dur) : ""}</span></div>`).join("") || `<div><span>No alarms yet</span></div>`;
 }
 
@@ -312,15 +316,43 @@ function turnOff() {
   stream?.getTracks().forEach(t => t.stop());
   stream = null;
   on = false;
-  wake?.release().catch(() => {});
+  if (wake) { wake.mine = true; wake.release().catch(() => {}); }
   wake = null;
   view();
 }
 
+let locking = false;
+async function wlog(kind, why) {
+  const last = wlogs[0];
+  if (kind === "refused" && last && last.kind === "refused" && last.why === why && Date.now() - last.t < 600000) return;
+  if (kind === "restored" && !(last && (last.kind === "lost" || last.kind === "refused"))) return;
+  let bat = "";
+  try { const b = await navigator.getBattery(); bat = `${Math.round(b.level * 100)}%${b.charging ? " charging" : ""}`; } catch {}
+  wlogs.unshift({ t: Date.now(), kind, why, bat });
+  wlogs = wlogs.slice(0, 50);
+  store("wlog", wlogs);
+  drawWlog();
+}
 async function lockScreen() {
-  try { if (on && document.visibilityState === "visible" && (!wake || wake.released)) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => setTimeout(lockScreen, 500)); } } catch {}
+  if (locking || !on || document.visibilityState !== "visible" || (wake && !wake.released)) return;
+  if (!navigator.wakeLock) return wlog("refused", "Not supported by this browser");
+  locking = true;
+  try {
+    const w = await navigator.wakeLock.request("screen");
+    wake = w;
+    w.addEventListener("release", () => {
+      if (!w.mine) wlog("lost", document.visibilityState === "hidden" ? "App not visible (screen off or another app on top)" : "Released by Android while the app was open (often battery saver)");
+      setTimeout(lockScreen, 500);
+    });
+    wlog("restored", "Asked again and accepted");
+  } catch (e) { wlog("refused", `${e.name}: ${e.message}`); }
+  locking = false;
 }
 
+const WK = { lost: "Screen lock lost", refused: "Screen lock refused", restored: "Screen lock restored" };
+function drawWlog() {
+  $("#wlog").innerHTML = wlogs.map(e => `<div><b>${WK[e.kind]}</b><span>${day(e.t)}${clock(e.t)}${e.bat ? " · " + e.bat : ""}</span><small>${esc(e.why)}</small></div>`).join("") || `<div><span>Nothing yet</span></div>`;
+}
 function status(t) { $("#small").textContent = t; $("#dimTxt").textContent = t; }
 
 function tick() {
@@ -571,7 +603,7 @@ $("#psave").onclick = () => {
   $("#pname").value = "";
   view();
 };
-$("#clear").onclick = () => { log = []; store("log", log); view(); };
+$("#clear").onclick = () => { log = []; wlogs = []; store("log", log); store("wlog", wlogs); view(); };
 addEventListener("pointerdown", () => { lastTouch = Date.now(); B.classList.remove("dim"); }, true);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { lockScreen(); ctx?.resume(); } });
 addEventListener("resize", graphs);
