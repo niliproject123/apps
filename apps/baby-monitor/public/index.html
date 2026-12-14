@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0f1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Baby Monitor">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Baby Monitor</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
@@ -129,6 +134,12 @@ body.settings #sheet{display:block}
 #wlog small{flex-basis:100%;color:var(--muted);font-size:14px;line-height:1.3}
 #log div,#wlog div{display:flex;justify-content:space-between;background:#ffffff0d;border-radius:14px;padding:12px 14px;font-size:17px}
 #log span,#wlog span{color:var(--muted)}
+#gapB{background:#3a2a05;border:2px solid var(--warn);color:var(--warn);border-radius:16px;padding:10px 14px;font-size:17px;line-height:1.3}
+#gapB[hidden]{display:none}
+.ios-only{display:none}
+body.ios .ios-only{display:block}
+body.ios .novib{display:none}
+.ios-only p{margin:0 0 8px}
 .ver{color:var(--muted);font-size:13px;text-align:center}
 @media (max-height:700px){.card{gap:8px;padding:8px 14px}.lab{margin-bottom:6px}#meter{height:44px}#pbar{height:32px}#app{gap:8px}.gear,#silent,#main{height:48px}#main b{font-size:22px}.hist{margin-top:18px;min-height:38px}.card{border-radius:18px}#app{padding-bottom:10px}#small{font-size:17px;min-height:24px}.srow input{height:36px}}
 </style>
@@ -143,6 +154,7 @@ body.settings #sheet{display:block}
   <div class="status">
     <div id="small"></div>
   </div>
+  <div id="gapB" hidden></div>
   <div class="card">
     <div class="gsec">
       <div class="lab red"><span>Alarm line <b id="lineV"></b></span><button id="lock" aria-pressed="false"></button></div>
@@ -189,8 +201,15 @@ body.settings #sheet{display:block}
   <div class="row"><div class="lab"><span>Alert method</span></div><p>Duration: crying time and interval. Count: times over the line inside a window.</p><div class="seg" data-k="mode"><button data-v="time">Duration</button><button data-v="count">Count</button></div></div>
   <div class="row srow"><div class="lab"><span>Volume</span><b id="volumeV"></b></div><input type="range" data-k="volume" min="1" max="10" step="1"></div>
   <button class="big2" id="try">Test the alarm</button>
-  <div class="row"><div class="lab"><span>Vibrate</span></div><div class="seg" data-k="vib"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
+  <div class="row novib"><div class="lab"><span>Vibrate</span></div><div class="seg" data-k="vib"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
   <div class="row"><div class="lab"><span>Darken the screen while ON</span></div><p>Goes black after 20 sec. Keeps listening.</p><div class="seg" data-k="dim"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
+  <div class="row ios-only"><div class="lab"><span>iPhone tips</span></div>
+    <p>Share → Add to Home Screen, then open from the icon.</p>
+    <p>Keep it plugged in with the screen on. iPhone stops listening when the screen locks.</p>
+    <p>Settings → Display &amp; Brightness → Auto-Lock → Never.</p>
+    <p>Turn off Low Power Mode.</p>
+    <p>Tap "Test the alarm" once to check you hear it.</p>
+  </div>
   <button class="big2" id="clear">Clear history</button>
   <div class="row"><div class="lab"><span>Alarm history</span></div><div id="log"></div></div>
   <div class="row"><div class="lab"><span>Screen lock log</span></div><div id="wlog"></div></div>
@@ -200,6 +219,8 @@ body.settings #sheet{display:block}
 <script>
 const $ = s => document.querySelector(s);
 const B = document.body;
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+B.classList.toggle("ios", IOS);
 const DEF = { scale: 2, line: 5, after: 5, interval: 0, mode: "time", cnt: 3, win: 10, lock: false, pitch: false, pmin: 250, pmax: 800, volume: 10, vib: true, test: false, dim: true };
 const LO = -80, SPAN = 80;
 const pp = f => Math.max(0, Math.min(100, Math.log(f / 100) / Math.log(15) * 100));
@@ -222,7 +243,7 @@ if (cfg.scale !== 2) { cfg.scale = 2; cfg.line = DEF.line; }
 cfg = fixCfg({ ...DEF, ...cfg });
 let log = (store("log") || []).filter(e => e.type === "alert" || e.type === "lost");
 
-let ctx, stream, an, buf, pa, pbuf, hz = 0, lastHz = 0, lastHzT = 0, loop, wake, beepT, subT, master;
+let lastTickT = 0, hidAt = 0, silent0 = 0, ctx, stream, an, buf, pa, pbuf, hz = 0, lastHz = 0, lastHzT = 0, loop, wake, beepT, subT, master;
 let wlogs = store("wlog") || [], wd, lastLoud = 0, hold = 0, resumeAt = 0, trigs = [], hist = [], ht = Date.now(), shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
 
 const clock = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -250,7 +271,7 @@ function view() {
   B.classList.toggle("test", cfg.test);
   $("#main b").textContent = on ? "ON" : "OFF";
   $("#main span").textContent = on ? "Tap to turn off" : "Tap to turn on";
-  if (!on) { B.classList.remove("heard", "dim", "haspitch", "talarm"); $("#lvl").style.width = 0; $("#small").textContent = idle(); }
+  if (!on) { B.classList.remove("heard", "dim", "haspitch", "talarm"); $("#lvl").style.width = 0; $("#small").textContent = idle() || (IOS && !navigator.standalone ? "Tip: Share → Add to Home Screen" : ""); }
   $("#thr").style.left = pos(lineDb(cfg.line)) + "%";
   $("#lineV").textContent = cfg.line.toFixed(1);
   $("#afterV").textContent = `${cfg.after.toFixed(1)} sec`;
@@ -282,6 +303,7 @@ function view() {
 }
 
 async function turnOn() {
+  try { navigator.audioSession.type = "play-and-record"; } catch {}
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   } catch {
@@ -301,7 +323,11 @@ async function turnOn() {
   pa.fftSize = 2048;
   src.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1500 })).connect(pa);
   pbuf = new Float32Array(pa.fftSize);
-  stream.getAudioTracks()[0].onended = micLost;
+  const tr = stream.getAudioTracks()[0];
+  tr.onended = micLost;
+  tr.onmute = () => banner("The phone paused the microphone.");
+  tr.onunmute = () => banner("");
+  banner(""); lastTickT = 0; silent0 = 0;
   ep = null; lastLoud = 0; hold = 0; trigs = []; shown = LO; levels = []; hist = []; room = null; $("#room").classList.remove("ok");
   on = true;
   lastTouch = Date.now();
@@ -313,6 +339,7 @@ async function turnOn() {
 
 function turnOff() {
   clearInterval(loop); clearInterval(wd);
+  banner("");
   stream?.getTracks().forEach(t => t.stop());
   stream = null;
   on = false;
@@ -341,7 +368,7 @@ async function lockScreen() {
     const w = await navigator.wakeLock.request("screen");
     wake = w;
     w.addEventListener("release", () => {
-      if (!w.mine) wlog("lost", document.visibilityState === "hidden" ? "App not visible (screen off or another app on top)" : "Released by Android while the app was open (often battery saver)");
+      if (!w.mine) wlog("lost", document.visibilityState === "hidden" ? "App not visible (screen off or another app on top)" : `Released by ${IOS ? "iOS" : "Android"} while the app was open (often ${IOS ? "Low Power Mode" : "battery saver"})`);
       setTimeout(lockScreen, 500);
     });
     wlog("restored", "Asked again and accepted");
@@ -349,7 +376,15 @@ async function lockScreen() {
   locking = false;
 }
 
-const WK = { lost: "Screen lock lost", refused: "Screen lock refused", restored: "Screen lock restored" };
+const banner = t => { const g = $("#gapB"); g.textContent = t; g.hidden = !t; };
+$("#gapB").onclick = () => banner("");
+function gapped(ms, now) {
+  const why = hidAt ? "Screen locked or app left." : "The phone paused the app.";
+  const txt = `Not listening ${mmss(ms / 1000)} (${clock(now - ms)}–${clock(now)}). ${why}`;
+  wlog("gap", txt);
+  banner(txt);
+}
+const WK = { gap: "Not listening", lost: "Screen lock lost", refused: "Screen lock refused", restored: "Screen lock restored" };
 function drawWlog() {
   $("#wlog").innerHTML = wlogs.map(e => `<div><b>${WK[e.kind]}</b><span>${day(e.t)}${clock(e.t)}${e.bat ? " · " + e.bat : ""}</span><small>${esc(e.why)}</small></div>`).join("") || `<div><span>Nothing yet</span></div>`;
 }
@@ -358,13 +393,17 @@ function status(t) { $("#small").textContent = t; $("#dimTxt").textContent = t; 
 function tick() {
   if (ctx.state !== "running") ctx.resume();
   const now = Date.now();
+  if (lastTickT && now - lastTickT > 3000) gapped(now - lastTickT, now);
+  lastTickT = now;
   const ringing = B.classList.contains("alarm");
   if (!ringing && cfg.dim && now - lastTouch > 20000 && !B.classList.contains("settings")) B.classList.add("dim");
   an.getFloatTimeDomainData(buf);
   let sum = 0;
   for (const v of buf) sum += v * v;
   const lv = 20 * Math.log10(Math.sqrt(sum / buf.length) + 1e-9);
-  if (lv < -100) return;
+  if (lv < -100) { if (++silent0 === 50) banner("No sound from the microphone. The phone may have paused it. Turn OFF and ON again."); return; }
+  if (silent0 >= 50) banner("");
+  silent0 = 0;
   if (ringing) {
     const z = pitch();
     rec({ t: now, lv, hz: z, loud: lv > lineDb(cfg.line) && (!cfg.pitch || (z >= cfg.pmin && z <= cfg.pmax)), a: 1 });
@@ -605,7 +644,7 @@ $("#psave").onclick = () => {
 };
 $("#clear").onclick = () => { log = []; wlogs = []; store("log", log); store("wlog", wlogs); view(); };
 addEventListener("pointerdown", () => { lastTouch = Date.now(); B.classList.remove("dim"); }, true);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { lockScreen(); ctx?.resume(); } });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") hidAt = Date.now(); else { lockScreen(); ctx?.resume(); setTimeout(() => { hidAt = 0; }, 3000); } });
 addEventListener("resize", graphs);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 view();
