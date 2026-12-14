@@ -24,13 +24,16 @@ header h1{flex:1;margin:0;font-size:19px;min-width:0;overflow:hidden;text-overfl
 .gear{height:56px;width:56px;justify-content:center;padding:0;border-radius:20px;background:#ffffff12;display:flex;align-items:center;gap:8px;font-weight:700}
 .gear svg{width:26px;height:26px}
 body.m-count .tm,body:not(.m-count) .cn{display:none}
-#silent{width:92px;height:56px;border-radius:18px;background:#ffffff12;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
-#silent small{font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1}
+#silent{flex:1;min-width:0;height:56px;border-radius:18px;background:#ffffff12;color:var(--muted);display:flex;align-items:center;justify-content:center}
+#silent svg{width:30px;height:30px}
+#silent .mu,body.test #silent .sp{display:none}
+body.test #silent .mu{display:block}
+body.test #silent{background:#ffb02026}
 .sw{position:relative;width:48px;height:26px;border-radius:13px;background:#ffffff26;transition:background .15s}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
 body.test #silent{color:var(--warn)}
-body.test .sw{background:var(--warn)}
-body.test .sw::after{transform:translateX(22px)}
+body.on .sw{background:var(--on)}
+body.on .sw::after{transform:translateX(22px)}
 body.locked #silent{opacity:.45}
 body.talarm #small{color:#fff!important;background:var(--bad);border-radius:12px;padding:4px 10px;display:inline-block;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{background:#7a0016}}
@@ -86,10 +89,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:linear-gradient(to right,var(--blue) var(--p),#ffffff1a var(--p))}
 input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:5px solid var(--blue)}
 
-#main{flex:1;min-width:0;height:56px;border-radius:18px;background:#2a3350;color:#9aa5c2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1}
-#main b{font-size:26px;font-weight:900;line-height:1}
-#main span{font-size:12px;font-weight:600;opacity:.85}
-body.on #main{background:var(--on);color:#03210f}
+#main{width:92px;height:56px;border-radius:18px;background:#ffffff12;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+#main small{font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1}
+body.on #main{color:var(--on)}
 
 #alarm{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:48px 20px max(24px,env(safe-area-inset-bottom));z-index:30;background:var(--bad);animation:flash 1s steps(1) infinite;text-align:center}
 body.alarm #alarm{display:flex}
@@ -141,15 +143,15 @@ body.ios .ios-only{display:block}
 body.ios .novib{display:none}
 .ios-only p{margin:0 0 8px}
 .ver{color:var(--muted);font-size:13px;text-align:center}
-@media (max-height:700px){.card{gap:8px;padding:8px 14px}.lab{margin-bottom:6px}#meter{height:44px}#pbar{height:32px}#app{gap:8px}.gear,#silent,#main{height:48px}#main b{font-size:22px}.hist{margin-top:18px;min-height:38px}.card{border-radius:18px}#app{padding-bottom:10px}#small{font-size:17px;min-height:24px}.srow input{height:36px}}
+@media (max-height:700px){.card{gap:8px;padding:8px 14px}.lab{margin-bottom:6px}#meter{height:44px}#pbar{height:32px}#app{gap:8px}.gear,#silent,#main{height:48px}.hist{margin-top:18px;min-height:38px}.card{border-radius:18px}#app{padding-bottom:10px}#small{font-size:17px;min-height:24px}.srow input{height:36px}}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <button id="main"><b>OFF</b><span>Tap to turn on</span></button>
+    <button id="main" role="switch" aria-checked="false" aria-label="Listening"><small>OFF</small><i class="sw"></i></button>
     <button class="gear" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-    <button id="silent" role="switch" aria-checked="false"><small>SILENT</small><i class="sw"></i></button>
+    <button id="silent" role="switch" aria-checked="false" aria-label="Silent"><svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="mu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></button>
   </header>
   <div class="status">
     <div id="small"></div>
@@ -269,8 +271,8 @@ function view() {
   drawPresets();
   B.classList.toggle("on", on);
   B.classList.toggle("test", cfg.test);
-  $("#main b").textContent = on ? "ON" : "OFF";
-  $("#main span").textContent = on ? "Tap to turn off" : "Tap to turn on";
+  $("#main small").textContent = on ? "ON" : "OFF";
+  $("#main").setAttribute("aria-checked", on);
   if (!on) { B.classList.remove("heard", "dim", "haspitch", "talarm"); $("#lvl").style.width = 0; $("#small").textContent = idle() || (IOS && !navigator.standalone ? "Tip: Share → Add to Home Screen" : ""); }
   $("#thr").style.left = pos(lineDb(cfg.line)) + "%";
   $("#lineV").textContent = cfg.line.toFixed(1);
