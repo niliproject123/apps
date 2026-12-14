@@ -24,11 +24,15 @@ header h1{flex:1;margin:0;font-size:19px;min-width:0;overflow:hidden;text-overfl
 .gear{height:56px;width:56px;justify-content:center;padding:0;border-radius:20px;background:#ffffff12;display:flex;align-items:center;gap:8px;font-weight:700}
 .gear svg{width:26px;height:26px}
 body.m-count .tm,body:not(.m-count) .cn{display:none}
-#silent{flex:1;min-width:0;height:56px;border-radius:18px;background:#ffffff12;color:var(--muted);display:flex;align-items:center;justify-content:center}
-#silent svg{width:30px;height:30px}
+#silent{flex:1;min-width:0;height:56px;border-radius:18px;background:#ffffff12;padding:0 8px;display:flex;align-items:center;touch-action:pan-y}
+#silent .tr{position:relative;width:100%;height:40px;border-radius:20px;background:#ffffff26;transition:background .15s}
+#silent .kn{position:absolute;top:3px;left:3px;width:34px;height:34px;border-radius:50%;background:#fff;color:#2a3350;display:flex;align-items:center;justify-content:center;transition:left .15s}
+#silent svg{width:20px;height:20px}
 #silent .mu,body.test #silent .sp{display:none}
 body.test #silent .mu{display:block}
-body.test #silent{background:#ffb02026}
+body.test #silent .tr{background:var(--warn)}
+body.test #silent .kn{left:calc(100% - 37px)}
+#main{touch-action:pan-y}
 .sw{position:relative;width:48px;height:26px;border-radius:13px;background:#ffffff26;transition:background .15s}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
 body.test #silent{color:var(--warn)}
@@ -151,7 +155,7 @@ body.ios .novib{display:none}
   <header>
     <button id="main" role="switch" aria-checked="false" aria-label="Listening"><small>OFF</small><i class="sw"></i></button>
     <button class="gear" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-    <button id="silent" role="switch" aria-checked="false" aria-label="Silent"><svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="mu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></button>
+    <button id="silent" role="switch" aria-checked="false" aria-label="Silent"><span class="tr"><i class="kn"><svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="mu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></button>
   </header>
   <div class="status">
     <div id="small"></div>
@@ -622,10 +626,24 @@ pbar.onpointermove = e => {
 pbar.onpointerup = () => { ph = null; save(); };
 $("#pf").onclick = () => { if (cfg.lock) return; cfg.pitch = !cfg.pitch; save(); view(); };
 $("#lock").onclick = () => { cfg.lock = !cfg.lock; save(); view(); };
-$("#main").onclick = () => on ? turnOff() : turnOn();
+const flip = {
+  main: v => v !== on && (on ? turnOff() : turnOn()),
+  silent: v => { if (cfg.lock || v === cfg.test) return; cfg.test = v; save(); if (!cfg.test) B.classList.remove("talarm"); view(); }
+};
+function slider(el, key, get) {
+  let x0 = null, swiped = false;
+  el.addEventListener("pointerdown", e => { x0 = e.clientX; swiped = false; try { el.setPointerCapture(e.pointerId); } catch {} });
+  el.addEventListener("pointerup", e => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0; x0 = null;
+    if (Math.abs(dx) > 18) { swiped = true; flip[key](dx > 0); }
+  });
+  el.addEventListener("click", () => { if (swiped) { swiped = false; return; } flip[key](!get()); });
+}
+slider($("#main"), "main", () => on);
 $("#stop").onclick = stopAlarm;
 $("#toTest").onclick = () => { cfg.test = true; save(); stopAlarm(); };
-$("#silent").onclick = () => { if (cfg.lock) return; cfg.test = !cfg.test; save(); if (!cfg.test) B.classList.remove("talarm"); view(); };
+slider($("#silent"), "silent", () => cfg.test);
 $("#gear").onclick = () => { B.classList.add("settings"); view(); };
 $("#done").onclick = () => { B.classList.remove("settings"); lastTouch = Date.now(); };
 $("#try").onclick = () => ring("Alarm test");
