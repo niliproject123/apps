@@ -62,7 +62,6 @@ const CSS = `
 #tut .thr em{position:absolute;left:-17px;top:calc(50% - 17px);width:34px;height:34px;border-radius:50%;background:#ff4fa3;border:4px solid #150a38;box-shadow:0 0 14px #ff4fa3aa}
 #tut .bd{position:absolute;top:0;bottom:0;background:#28e0d044;text-decoration:none;border-radius:8px}
 #tut .h1,#tut .h2{position:absolute;top:0;bottom:0;width:0;text-decoration:none}
-#tut .h1::before,#tut .h2::before{content:"";position:absolute;top:-6px;bottom:-6px;left:-3px;width:6px;border-radius:3px;background:#28e0d0;box-shadow:0 0 10px #28e0d0aa}
 #tut .pbar em{position:absolute;left:-14px;top:calc(50% - 14px);width:28px;height:28px;border-radius:50%;background:#28e0d0;border:3px solid #150a38;box-shadow:0 0 12px #28e0d088}
 #tut .al{position:absolute;inset:0;z-index:3;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:9% 7% 7%;text-align:center;background:#ff3d7f;animation:tflash 1s steps(1) infinite}
 #tut .al.on{display:flex}
@@ -84,6 +83,18 @@ const CSS = `
 #tut.pz .pzb{display:block}
 #tut .zm{position:fixed;z-index:5;pointer-events:none;background:radial-gradient(120% 70% at 20% 0,#3a1670 0,#190b44 45%,#0a0a26 100%);border:3px solid #28e0d0;box-shadow:0 0 30px #28e0d0aa;box-sizing:border-box}
 #tut.rd .nav .nx{visibility:hidden}
+#tut .scn{position:relative}
+#tut .ttl{position:absolute;inset:0;z-index:4;display:none;align-items:center;justify-content:center;text-align:center;background:radial-gradient(90% 60% at 50% 50%,#190b44f2,#0a0a26f5)}
+#tut .scn.tt .ttl{display:flex}
+#tut .ttl h2{margin:0;font-size:clamp(40px,13vw,60px);font-weight:900;line-height:1.1;text-shadow:0 0 30px #8b5cffcc}
+#tut .cr{flex:none;display:grid;grid-template-columns:minmax(0,1fr) 52%;align-items:center;gap:10px;min-height:44px}
+#tut .cr .lbx{display:flex;flex-direction:column;font-size:15px;line-height:1.15}
+#tut .cr .lbx b{color:#28e0d0;font-size:18px}
+#tut .rg{position:relative;height:30px;margin:0 14px 0 4px}
+#tut .rg::before{content:"";position:absolute;left:0;right:0;top:10px;height:10px;border-radius:5px;background:#ffffff22}
+#tut .rg .rf{position:absolute;left:0;top:10px;height:10px;border-radius:5px;background:linear-gradient(90deg,#28e0d0,#8b5cff);width:0}
+#tut .rg u{position:absolute;top:0;bottom:0;width:0;text-decoration:none}
+#tut .rg u em{position:absolute;left:-14px;top:1px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 2px 10px #0008,0 0 12px #8b5cff88}
 #tut .intro{display:none;flex:1 1 0;width:100%;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:0 10px}
 #tut .scn.it .intro{display:flex}
 #tut .scn.it .house{display:none}
@@ -97,7 +108,7 @@ const CSS = `
 #tut.rd .skip{display:none}
 #tut .rdy img{width:104px;height:104px;border-radius:26px;box-shadow:0 0 44px #8b5cffaa,0 12px 30px #0008;animation:tz .9s cubic-bezier(.2,1.5,.4,1) both,tfl 3.2s ease-in-out .9s infinite}
 #tut .rdy h2{margin:10px 0 18px;font-size:clamp(38px,12vw,56px);font-weight:900;line-height:1.05;text-shadow:0 0 30px #8b5cffcc}
-#tut .intro h2 span,#tut .rdy h2 span{display:inline-block;color:hsl(calc(170 + var(--i)*17),95%,72%);animation:tz .7s cubic-bezier(.2,1.7,.4,1) both;animation-delay:calc(.4s + var(--i)*.07s)}
+#tut .ttl h2 span,#tut .intro h2 span,#tut .rdy h2 span{display:inline-block;color:hsl(calc(170 + var(--i)*17),95%,72%);animation:tz .7s cubic-bezier(.2,1.7,.4,1) both;animation-delay:calc(.4s + var(--i)*.07s)}
 #tut.rd .start{animation:tz .6s cubic-bezier(.2,1.5,.4,1) 1.2s both,tpl 1.8s ease-in-out 2s infinite}
 @keyframes tpl{50%{transform:scale(1.05);box-shadow:0 8px 40px #3df5a0aa}}
 #tut .spk{width:84px;height:72px;margin:0 auto 8px;display:block;color:#fff;overflow:visible;animation:tbeat .5s ease-in-out infinite}
@@ -153,14 +164,15 @@ const HTML = `<div class="top"><div class="dots"></div></div><button class="skip
 <div class="cd">
 <div class="gs"><div class="lb"><span>Alarm line</span><b class="lv"></b></div><div class="mt"><i class="lvl"></i><u class="thr"><em></em></u></div><canvas class="gv"></canvas></div>
 <div class="gs"><div class="lb c"><span>Pitch</span><b class="pv"></b></div><div class="pbar"><s class="bd"></s><u class="h1"><em></em></u><u class="h2"><em></em></u></div><canvas class="gp"></canvas></div>
+<div class="cr"><div class="lbx"><span>Count</span><b class="cv"></b></div><div class="rg"><i class="rf rfc"></i><u class="kc"><em></em></u></div></div>
+<div class="cr"><div class="lbx"><span>Window</span><b class="wv"></b></div><div class="rg"><i class="rf rfw"></i><u class="kw"><em></em></u></div></div>
 </div>
 <div class="al"><div><svg class="spk" viewBox="0 0 28 24"><path class="b" d="M11 5 6 9H3v6h3l5 4z"/><path class="a1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="a2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="a3" d="M21.5 2.5a13 13 0 0 1 0 19"/></svg><h2>Baby is crying</h2><p>Alert!</p></div><button class="stop">STOP</button></div>
 </div></div>
-<div class="scn"><div class="intro"><h2></h2><p></p></div><div class="house"></div></div><div class="rdy"><img src="icon.svg" alt=""><h2>${READY}</h2><button class="start">Start</button></div>
+<div class="scn"><div class="intro"><h2></h2></div><div class="ttl"><h2></h2></div><div class="house"></div></div><div class="rdy"><img src="icon.svg" alt=""><h2>${READY}</h2><button class="start">Start</button></div>
 <div class="pzb">Paused</div><div class="nav"><button class="bk" aria-label="Back"><svg viewBox="0 0 24 24" ${SPK}><path d="m15 5-7 7 7 7"/></svg>Back</button><button class="pp" aria-label="Pause"><svg class="ps" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg><svg class="pl2" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg></button><button class="nx" aria-label="Next">Next<svg viewBox="0 0 24 24" ${SPK}><path d="m9 5 7 7-7 7"/></svg></button></div>
 <div class="hand">${HAND}</div>`;
-const CAPS = ["", "", "Turn it on", "Above the line = alert", "Only these pitches count", "Muted: no sound", ""];
-const WIN = 12000, STEP = 90, N = 7;
+const WIN = 12000, STEP = 90, N = 4;
 const rm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sp = rm ? .45 : 1;
 let kill = null;
@@ -175,7 +187,8 @@ function start() {
   const $ = s => el.querySelector(s);
   const hand = $(".hand"), cap = $(".cap"), dots = $(".dots"), sl = $(".sl"), tr = $(".tr"), alEl = $(".al");
   dots.innerHTML = "<i></i>".repeat(N);
-  const S = { on: 0, line: .7, pmin: .15, pmax: .85, mk: 0, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, above: 0, H: [], last: 0, lv: 0 };
+  const S = { on: 0, line: .7, pmin: .15, pmax: .85, mk: 0, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, cf: .556, wf: .153, tr: [], wo: 0, H: [], last: 0, lv: 0 };
+  const CNT = () => Math.round(1 + S.cf * 9), WINS = () => Math.round(1 + S.wf * 59);
   let paused = 0, pAt = 0, pOff = 0, musicWas = 0;
   const vnow = () => (paused ? pAt : performance.now()) - pOff;
   let lastSt = "", tok = 0, cur = 0, alive = 1, hx = innerWidth / 2, hy = innerHeight + 60, raf = 0;
@@ -183,8 +196,8 @@ function start() {
   const place = () => {
     if (cap.style.display === "none") return;
     const w = cap.offsetWidth || 200, h = cap.offsetHeight || 40;
-    let y = hy + 88; if (y + h > innerHeight - 8) y = hy - h - 22;
-    cap.style.left = clamp(hx - w / 2, 8, innerWidth - w - 8) + "px"; cap.style.top = clamp(y, 56, innerHeight - h - 8) + "px";
+    const bm = innerHeight - 66; let y = hy + 88; if (y + h > bm) y = hy - h - 22;
+    cap.style.left = clamp(hx - w / 2, 8, innerWidth - w - 8) + "px"; cap.style.top = clamp(y, 56, bm - h) + "px";
   };
   const put = () => { hand.style.transform = `translate(${hx}px,${hy}px)`; place(); };
   const ctr = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
@@ -195,10 +208,12 @@ function start() {
     S.cv += (S.cry - S.cv) * .22;
     const n = rnd() - .5, v = clamp(.1 + n * .06 + S.cv * (.58 + .1 * Math.sin(t / 110) + n * .12), .02, 1);
     const hz = S.cv > .25 ? clamp(.55 + .22 * Math.sin(t / 430) + .08 * Math.sin(t / 130) + n * .04, .03, .97) : null;
-    const over = v > S.line; S.above = over ? S.above + 1 : 0;
+    const over = v > S.line, rise = over && !S.wo; S.wo = over;
     if (!over) S.latch = 0;
-    if (S.above >= 3 && !S.latch && !S.al && !S.sil) { if (S.mk > .5) S.sil = 1; else S.al = 1; }
-    S.H.push({ t, v, hz, a: S.al || S.sil ? 1 : 0, trig: over && (S.above === 1 || S.above % 5 === 0) });
+    if (rise) S.tr.push(t);
+    S.tr = S.tr.filter(x => t - x <= WINS() * 1000);
+    if (S.tr.length >= CNT() && !S.latch && !S.al && !S.sil) { S.tr = []; if (S.mk > .5) S.sil = 1; else S.al = 1; }
+    S.H.push({ t, v, hz, a: S.al || S.sil ? 1 : 0, trig: rise });
     S.lv = v;
   }
   function prefill(T) {
@@ -217,6 +232,9 @@ function start() {
     g.fillStyle = "#ff4fa338";
     for (const e of S.H) if (e.a) g.fillRect(X(e.t), 0, W * STEP / WIN + 1, H);
     if (!vol) {
+      g.strokeStyle = "#28e0d0"; g.lineWidth = 2 * d; g.setLineDash([7 * d, 6 * d]);
+      for (const f of [S.pmin, S.pmax]) { g.beginPath(); g.moveTo(0, Y(f)); g.lineTo(W, Y(f)); g.stroke(); }
+      g.setLineDash([]);
       let p = null;
       for (const e of S.H) {
         if (e.hz == null) { p = null; continue; }
@@ -242,6 +260,7 @@ function start() {
     g.beginPath(); g.moveTo(0, ly); g.lineTo(W, ly); g.stroke(); g.setLineDash([]);
     g.fillStyle = "#fff";
     for (const e of S.H) if (e.trig) { g.beginPath(); g.arc(X(e.t), ly, 4.5 * d, 0, 7); g.fill(); g.stroke(); }
+    g.font = `700 ${12 * d}px system-ui,sans-serif`; g.textAlign = "right"; g.fillStyle = S.tr.length >= CNT() ? "#ff4fa3" : "#b58cff"; g.fillText(`${S.tr.length} / ${CNT()}`, W - 8 * d, 16 * d);
   }
 
   // ---- per-frame UI ----
@@ -264,6 +283,8 @@ function start() {
     $(".h1").style.left = S.pmin * 100 + "%"; $(".h2").style.left = S.pmax * 100 + "%";
     const hzf = f => Math.round((200 + f * 800) / 10) * 10;
     $(".pv").textContent = hzf(S.pmin) + "-" + hzf(S.pmax) + " Hz";
+    $(".cv").textContent = CNT() + (CNT() === 1 ? " time" : " times"); $(".wv").textContent = WINS() + " sec";
+    $(".kc").style.left = $(".rfc").style.width = S.cf * 100 + "%"; $(".kw").style.left = $(".rfw").style.width = S.wf * 100 + "%";
     draw($(".gv"), true, T); draw($(".gp"), false, T);
   }
 
@@ -309,42 +330,43 @@ function start() {
       zi.style.opacity = String(Math.max(0, (k - .55) * 2.2)); z.style.cssText = `left:${r.left * (1 - k)}px;top:${r.top * (1 - k)}px;width:${r.width + (vw - r.width) * k}px;height:${r.height + (vh - r.height) * k}px;border-radius:${Math.max(0, 7 * (1 - k))}px;border-width:${3 * (1 - k)}px`;
     });
   };
-  const scene = (fn, ms, title, sub, zoom) => async h => {
+  const scene = (fn, ms, title, zoom) => async h => {
     const hs = $(".house"), scn = $(".scn"); hs.innerHTML = "";
-    $(".intro h2").innerHTML = words(title); $(".intro p").textContent = sub; scn.classList.add("it");
+    $(".intro h2").innerHTML = words(title); scn.classList.add("it");
     await h.w(2600); scn.classList.remove("it");
     try { if (typeof window[fn] !== "function") throw 0; window[fn](hs); } catch (e) { hs.innerHTML = '<div class="ph0">scene</div>'; }
     await h.w(ms);
-    if (zoom) await zoomIn(h);
+    if (zoom) { $(".ttl h2").innerHTML = words("Setup"); scn.classList.add("tt"); await h.w(2200); await zoomIn(h); scn.classList.remove("tt"); }
   };
+  const say = t => { cap.innerHTML = `<span>${t}</span>`; cap.style.display = "block"; place(); };
   const SEQ = [
-    scene("drawHouse", 6500, "Remotely alerts when he cries", "Earbud or headphones = microphone."),
-    scene("drawNight", 16500, "Sleep feeding", "He stirs, you get the alert, feed him, back to sleep.", 1),
-    async h => { // 1 turn on
-      await h.w(500); await h.tap($(".mn"), () => { S.on = 1; prefill(vnow()); S.H = []; });
-      await h.w(900); await h.mv($(".gv"), 900, 40, 20); await h.w(1000);
-    },
-    async h => { // 2 volume line + alert
-      await h.w(300); await h.drag($(".thr em"), .78, .42, 1100, v => S.line = v);
-      await h.w(500); S.cry = 1;
-      await h.until(() => S.al); await h.w(2800);
-      await h.tap($(".stop"), () => { S.al = 0; S.cry = 0; S.latch = 1; });
-      await h.w(900);
-    },
-    async h => { // 3 pitch range
-      await h.w(200); S.cry = .7;
-      await h.drag($(".h1 em"), .12, .38, 950, v => S.pmin = v);
-      await h.drag($(".h2 em"), .88, .68, 950, v => S.pmax = v);
-      await h.w(900);
-    },
-    async h => { // 4 mute
-      await h.w(300); await h.drag($(".kn"), 0, 1, 1000, v => S.mk = v);
-      await h.w(500); S.cry = 1;
-      await h.until(() => S.sil); await h.w(2800); S.cry = 0; await h.w(300);
+    scene("drawHouse", 6500, "Remotely alerts when the baby cries"),
+    scene("drawNight", 16500, "Sleep feeding", 1),
+    async h => { // setup: one continuous take on the same graphs, ends with the alert
+      const burst = async (n, on = 650, off = 450) => { for (let i = 0; i < n && !S.al; i++) { S.cry = 1; await h.w(on); S.cry = 0; await h.w(off); } };
+      await h.w(500); say("Turn it on");
+      await h.tap($(".mn"), () => { S.on = 1; prefill(vnow()); S.H = []; });
+      await h.w(800); say("Above the line = alert");
+      await h.drag($(".thr em"), .78, .42, 1100, v => S.line = v);
+      await burst(1); await h.w(300);
+      say("Only these pitches count");
+      await h.drag($(".h1 em"), .12, .38, 900, v => S.pmin = v);
+      await h.drag($(".h2 em"), .88, .68, 900, v => S.pmax = v);
+      await burst(1); await h.w(300);
+      say("3 times in 3 sec = alert");
+      await h.drag($(".kc em"), S.cf, 2 / 9, 900, v => S.cf = v);
+      await h.drag($(".kw em"), S.wf, 2 / 59, 900, v => S.wf = v);
+      await h.w(500); say("Muted: no sound");
+      await h.drag($(".kn"), 0, 1, 900, v => S.mk = v); await h.w(1100);
+      say("Sound on");
+      await h.drag($(".kn"), 1, 0, 900, v => S.mk = v); await h.w(500);
+      cap.style.display = "none"; hand.style.opacity = 0;
+      for (let i = 0; i < 6 && !S.al; i++) await burst(3, 500, 350);
+      S.cry = 0; await h.until(() => S.al); await h.w(4500);
     },
     async h => { await h.w(1); }, // ready
   ];
-  const SETUP = [{ on: 0 }, { on: 0 }, { on: 0, line: .7 }, { on: 1, line: .78 }, { on: 1, line: .92, pmin: .12, pmax: .88 }, { on: 1, line: .4, pmin: .3, pmax: .75 }, { on: 1, line: .4 }];
+  const SETUP = [{ on: 0 }, { on: 0 }, { on: 0, line: .7 }, { on: 0 }];
 
   function setPause(v) {
     v = v ? 1 : 0; if (v === paused) return;
@@ -368,13 +390,13 @@ function start() {
     el.querySelectorAll(".zm").forEach(z => { z.style.transition = "opacity .5s"; z.style.opacity = 0; setTimeout(() => z.remove(), 550); });
     { const sc = $(".scn"); sc.style.transform = sc.style.opacity = ""; }
     if (n > 0) try { M() && M().ding(); } catch (e) {}
-    Object.assign(S, { cry: 0, cv: 0, al: 0, sil: 0, latch: 0, above: 0, mk: 0, pmin: .15, pmax: .85, lv: 0, H: [] }, SETUP[n]);
+    Object.assign(S, { cry: 0, cv: 0, al: 0, sil: 0, latch: 0, wo: 0, tr: [], cf: .556, wf: .153, mk: 0, pmin: .15, pmax: .85, lv: 0, H: [] }, SETUP[n]);
     if (S.on) prefill(vnow());
-    const demo = n >= 2 && n < N - 1;
+    const demo = n === 2; $(".scn").classList.remove("it", "tt");
     el.classList.toggle("sc", n < 2); el.classList.toggle("rd", n === N - 1);
     hand.style.opacity = demo ? 1 : 0;
     [...dots.children].forEach((d, i) => d.className = i === n ? "on" : i < n ? "d" : "");
-    cap.innerHTML = demo ? `<span>${CAPS[n]}</span>` : ""; cap.style.display = demo ? "block" : "none";
+    cap.innerHTML = ""; cap.style.display = "none";
     if (n === 2) { hx = innerWidth * .5; hy = innerHeight * .6; hand.classList.remove("zi"); void hand.offsetWidth; hand.classList.add("zi"); put(); } else place();
     (async () => {
       try { await SEQ[n](mk(id)); if (n < N - 1) { await mk(id).w(700); go(n + 1); } }

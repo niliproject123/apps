@@ -73,8 +73,6 @@ body.pfoff #band{background:#ffffff14}
 #pnowV{font-style:normal;position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);font-size:13px;font-weight:700;color:#fff;white-space:nowrap}
 body.haspitch #pnow{display:block}
 .ph{position:absolute;top:0;bottom:0;width:0;text-decoration:none}
-.ph::before{content:"";position:absolute;top:-6px;bottom:-6px;left:-3px;width:6px;border-radius:3px;background:var(--blue);box-shadow:0 0 10px #28e0d0aa}
-.card.locked .ph::before{background:#3f5a85;box-shadow:none}
 .ph em{position:absolute;left:-14px;top:calc(50% - 14px);width:28px;height:28px;border-radius:50%;background:var(--blue);border:3px solid var(--bg)}
 .card.locked .ph em{background:#3f5a85}
 .card.locked #pf{opacity:.5}
@@ -248,7 +246,7 @@ const $ = s => document.querySelector(s);
 const B = document.body;
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 B.classList.toggle("ios", IOS);
-const DEF = { scale: 2, line: 5, after: 5, interval: 0, mode: "time", cnt: 3, win: 10, lock: false, pitch: false, pmin: 250, pmax: 800, volume: 10, vib: true, test: false, dim: true };
+const DEF = { scale: 2, line: 5, after: 5, interval: 0, mode: "count", cnt: 3, win: 3, lock: false, pitch: false, pmin: 250, pmax: 800, volume: 10, vib: true, test: false, dim: true };
 const LO = -80, SPAN = 80;
 const pp = f => Math.max(0, Math.min(100, Math.log(f / 100) / Math.log(15) * 100));
 const lineDb = n => LO + (n - 1) / 9 * SPAN;
@@ -554,6 +552,8 @@ function graphs() {
         g.fillText(`${k} / ${cfg.cnt}`, out ? bx - 6 * d : bx + 6 * d, 14 * d);
       }
     } else {
+      const lineH = (hz, c) => { const y = Yp(pp(hz)); g.strokeStyle = c; g.lineWidth = 2 * d; g.setLineDash([7 * d, 6 * d]); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); };
+      const lc = cfg.pitch ? "#28e0d0" : "#28e0d055"; lineH(cfg.pmin, lc); lineH(cfg.pmax, lc);
       let prev = null;
       for (const e of hist) {
         if (!e.hz) { prev = null; continue; }
