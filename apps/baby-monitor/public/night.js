@@ -1,32 +1,43 @@
 /* Baby Monitor: animated top-down parents' bedroom at night (tutorial scene 2, sibling of house.js).
    window.drawNight(el) fills el with one responsive inline SVG (viewBox 360x500).
-   Story loop (14 s): everyone sleeps -> baby wiggles and cries -> the phone on the nightstand rings ->
+   Story loop (17.5 s): everyone sleeps -> baby stirs asleep, wakes up and cries -> the phone on the nightstand rings ->
    parents wake -> one sits up and feeds him -> the clock runs 10 minutes -> back to bed, all asleep.
    With prefers-reduced-motion the un-animated base styles show the "alert" moment. */
 window.drawNight = function (el) {
   var FONT = 'system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
-  var D = '14s', ARROW = String.fromCharCode(8594), i;
-
-  /* keyframe helpers; all percentages are of the 14 s loop */
+  var D = '17.5s', ARROW = String.fromCharCode(8594), i;
+  /* The story was timed on a 14 s loop. q() stretches it to 17.5 s: +2.5 s before the cry (a long stirring phase,
+     eyes still closed) and +1 s so the alert rings longer. Percentages are original-timeline values. */
+  var q = function (p) { var s = 14 * p / 100; if (p >= 15) s += 2.5; if (p >= 35) s += 1; return +(s / 17.5 * 100).toFixed(2); };
+  var pc = function (sec) { return +(sec / 17.5 * 100).toFixed(2); };
+  var kf = function (name, list) { /* list of [[percents], css] in the original timeline */
+    var out = '@keyframes ' + name + '{';
+    for (var k = 0; k < list.length; k++) out += list[k][0].map(q).join('%,') + '%{' + list[k][1] + '}';
+    return out + '}';
+  };
   var gate = function (name, a, b) { /* visible only between a% and b% */
-    return '@keyframes ' + name + '{0%,' + a + '%{opacity:0}' + (a + 2) + '%,' + b + '%{opacity:1}' + (b + 3) + '%,100%{opacity:0}}';
+    return '@keyframes ' + name + '{0%,' + q(a) + '%{opacity:0}' + q(a + 2) + '%,' + q(b) + '%{opacity:1}' + q(b + 3) + '%,100%{opacity:0}}';
   };
   var hide = function (name, a, b) { /* hidden only between a% and b% */
-    return '@keyframes ' + name + '{0%,' + a + '%{opacity:1}' + (a + 2) + '%,' + b + '%{opacity:0}' + (b + 3) + '%,100%{opacity:1}}';
+    return '@keyframes ' + name + '{0%,' + q(a) + '%{opacity:1}' + q(a + 2) + '%,' + q(b) + '%{opacity:0}' + q(b + 3) + '%,100%{opacity:1}}';
   };
   var pop = function (name, a, b) { /* scale in at a%, out at b% */
-    return '@keyframes ' + name + '{0%,' + a + '%{transform:scale(0)}' + (a + 2) + '%{transform:scale(1.18)}' + (a + 4) + '%,' + b + '%{transform:scale(1)}' + (b + 3) + '%,100%{transform:scale(0)}}';
+    return '@keyframes ' + name + '{0%,' + q(a) + '%{transform:scale(0)}' + q(a + 2) + '%{transform:scale(1.18)}' + q(a + 4) + '%,' + q(b) + '%{transform:scale(1)}' + q(b + 3) + '%,100%{transform:scale(0)}}';
   };
   var osc = function (name, a, b, n, x, y, rest) { /* wiggle between x and y from a% to b% */
-    var s = '@keyframes ' + name + '{0%,' + a + '%{' + rest + '}';
-    for (var k = 1; k < n; k++) s += (a + (b - a) * k / n).toFixed(1) + '%{' + (k % 2 ? x : y) + '}';
-    return s + b + '%,100%{' + rest + '}}';
+    var s = '@keyframes ' + name + '{0%,' + q(a) + '%{' + rest + '}';
+    for (var k = 1; k < n; k++) s += q(a + (b - a) * k / n) + '%{' + (k % 2 ? x : y) + '}';
+    return s + q(b) + '%,100%{' + rest + '}}';
   };
-  /* baby: small wriggle, bigger wriggle, carried to the lap, carried back */
+  /* baby (seconds): sleeps, stirs small, then wriggles bigger with eyes still shut, cries from 4.6 s,
+     carried to the lap, carried back */
   var HOME = 'transform:translate(0px,0px) rotate(0deg)';
-  var babyKf = '@keyframes nt-babymove{0%,8%{' + HOME + '}';
-  for (i = 1; i <= 16; i++) babyKf += (8 + i * 1.6).toFixed(1) + '%{transform:translate(' + (i > 6 ? (i % 2 ? 2 : -2) : 0) + 'px,0px) rotate(' + (i % 2 ? 1 : -1) * (i > 6 ? 11 : 4) + 'deg)}';
-  babyKf += '35%{' + HOME + '}41%,72%{transform:translate(58px,50px) rotate(-40deg)}78%,100%{' + HOME + '}}';
+  var babyKf = '@keyframes nt-babymove{0%,' + pc(1.1) + '%{' + HOME + '}';
+  for (i = 1; i <= 18; i++) {
+    var ts = 1.1 + i * 0.39, big = ts >= 2.8;
+    babyKf += pc(ts) + '%{transform:translate(' + (big ? (i % 2 ? 2 : -2) : 0) + 'px,' + (big ? (i % 3 ? 1 : -1) : 0) + 'px) rotate(' + (i % 2 ? 1 : -1) * (big ? 11 : 4) + 'deg)}';
+  }
+  babyKf += q(35) + '%{' + HOME + '}' + q(41) + '%,' + q(72) + '%{transform:translate(58px,50px) rotate(-40deg)}' + q(78) + '%,100%{' + HOME + '}}';
 
   var arc = function (cx, cy, r, a0, a1) {
     var p = function (a) { a = a * Math.PI / 180; return (cx + r * Math.cos(a)).toFixed(1) + ' ' + (cy + r * Math.sin(a)).toFixed(1); };
@@ -53,6 +64,7 @@ window.drawNight = function (el) {
     '.nt-cap{font:700 15px ' + FONT + ';fill:#f3eeff}',
     '.nt-z{font:800 15px ' + FONT + ';fill:#bfeaff}',
     '.nt-waaa{font:800 16px ' + FONT + ';fill:#ff6fb5}',
+    '.nt-mm{font:800 14px ' + FONT + ';fill:#bfeaff;opacity:0}',
     '.nt-min10{font:800 15px ' + FONT + ';fill:#2a1166}',
     '.nt-fx,.nt-fxc{transform-box:fill-box;transform-origin:center}',
     '.nt-wave{fill:none;stroke:#ff4fa3;stroke-width:3;stroke-linecap:round}',
@@ -73,6 +85,7 @@ window.drawNight = function (el) {
     '.nt-wave{animation:nt-blink 1s ease-in-out infinite}.nt-ringarc{animation:nt-blink .6s ease-in-out infinite}',
     '.nt-d2{animation-delay:.15s}.nt-d3{animation-delay:.3s}',
     '.nt-waaa{animation:nt-yell 1s ease-in-out infinite}',
+    '.nt-mm{animation:nt-g-mm ' + D + ' linear infinite}',
     '.nt-tear{animation:nt-drip 1s ease-in infinite}.nt-tear2{animation-delay:-.5s}',
     '.nt-alert{animation:nt-g-alert ' + D + ' linear infinite}.nt-glow{animation:nt-ping 1.2s ease-out infinite}',
     '.nt-phone{animation:nt-shake ' + D + ' ease-in-out infinite}',
@@ -96,19 +109,21 @@ window.drawNight = function (el) {
     '@keyframes nt-drip{0%{transform:translateY(-2px);opacity:0}25%{opacity:1}100%{transform:translateY(8px);opacity:0}}',
     '@keyframes nt-ping{0%{transform:scale(.6);opacity:.8}100%{transform:scale(1.5);opacity:0}}',
     gate('nt-g-alert', 20, 35),
-    osc('nt-shake', 20, 37, 18, 'transform:rotate(-10deg)', 'transform:rotate(10deg)', 'transform:none'),
+    osc('nt-shake', 20, 37, 30, 'transform:rotate(-10deg)', 'transform:rotate(10deg)', 'transform:none'),
     pop('nt-pop', 20, 35), pop('nt-bangpop', 23, 30),
     hide('nt-h-pc', 22, 79), gate('nt-g-po', 22, 79),
-    '@keyframes nt-perk{0%,22%{transform:none}25%,76%{transform:translateY(3px) scale(1.1)}80%,100%{transform:none}}',
-    '@keyframes nt-situp{0%,22%{transform:none}25%,34%{transform:translateY(3px) scale(1.1)}40%,72%{transform:translateY(34px) scale(1.12)}79%,100%{transform:none}}',
+    kf('nt-perk', [[[0,22],'transform:none'],[[25,76],'transform:translateY(3px) scale(1.1)'],[[80,100],'transform:none']]),
+    kf('nt-situp', [[[0,22],'transform:none'],[[25,34],'transform:translateY(3px) scale(1.1)'],[[40,72],'transform:translateY(34px) scale(1.12)'],[[79,100],'transform:none']]),
     gate('nt-g-sit', 37, 72), gate('nt-g-bottle', 41, 69), gate('nt-g-heart', 43, 69),
-    '@keyframes nt-drink{0%,43%{transform:scaleY(1)}68%,100%{transform:scaleY(.15)}}',
+    kf('nt-drink', [[[0,43],'transform:scaleY(1)'],[[68,100],'transform:scaleY(.15)']]),
     '@keyframes nt-rise{0%{transform:translateY(4px) scale(.5)}100%{transform:translateY(-22px) scale(1.15)}}',
-    '@keyframes nt-grow{0%,46%{transform:none}50%,66%{transform:scale(1.45)}70%,100%{transform:none}}',
-    '@keyframes nt-sweep{0%,51%{transform:rotate(0deg)}64%,88%{transform:rotate(60deg)}96%,100%{transform:rotate(0deg)}}',
-    '@keyframes nt-fill{0%,51%{stroke-dasharray:0 360}64%,70%{stroke-dasharray:60 360}71%,100%{stroke-dasharray:0 360}}',
+    kf('nt-grow', [[[0,46],'transform:none'],[[50,66],'transform:scale(1.45)'],[[70,100],'transform:none']]),
+    kf('nt-sweep', [[[0,51],'transform:rotate(0deg)'],[[64,88],'transform:rotate(60deg)'],[[96,100],'transform:rotate(0deg)']]),
+    kf('nt-fill', [[[0,51],'stroke-dasharray:0 360'],[[64,70],'stroke-dasharray:60 360'],[[71,100],'stroke-dasharray:0 360']]),
     gate('nt-g-lapse', 49, 66), pop('nt-pillpop', 49, 65),
-    '@keyframes nt-moon{0%,50%{transform:skewX(12deg)}65%,88%{transform:skewX(-6deg)}99%,100%{transform:skewX(12deg)}}'
+    kf('nt-moon', [[[0,50],'transform:skewX(12deg)'],[[65,88],'transform:skewX(-6deg)'],[[99,100],'transform:skewX(12deg)']]),
+    /* "mm..." while the baby stirs asleep */
+    '@keyframes nt-g-mm{0%,' + pc(2.2) + '%{opacity:0}' + pc(2.7) + '%,' + pc(4.3) + '%{opacity:1}' + pc(4.6) + '%,100%{opacity:0}}'
   ].join('');
 
   var grad = function (id, a, b) {
@@ -183,6 +198,7 @@ window.drawNight = function (el) {
     '</g>';
 
   var fx = zzz(140, 106, 'nt-zz') + zzz(256, 106, 'nt-zz') + zzz(186, 150, 'nt-zzb') +
+    '<text class="nt-mm nt-fx" x="180" y="134" text-anchor="middle">mm...</text>' +
     '<g class="nt-noise">' + wave(21, 1) + wave(29, 2) + '<text class="nt-waaa nt-fx" x="180" y="134" text-anchor="middle">Waaa!</text></g>' +
     bang(98, 108, 1) + bang(262, 108, 2) + heart(288, 232, '') + heart(200, 226, 'nt-h2');
 

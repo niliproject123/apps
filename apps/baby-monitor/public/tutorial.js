@@ -8,14 +8,15 @@ const CSS = `
 #tut button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;padding:0}
 #tut .top{width:100%;max-width:440px;height:48px;flex:none;display:flex;align-items:center;justify-content:center}
 #tut .dots{display:flex;gap:8px}
-#tut .dots i{width:9px;height:9px;border-radius:5px;background:#ffffff33;transition:all .3s}
+#tut .dots i{position:relative;width:9px;height:9px;border-radius:5px;background:#ffffff33;transition:all .3s;cursor:pointer}
+#tut .dots i::after{content:"";position:absolute;inset:-14px -4px}
 #tut .dots i.d{background:#8b5cff}
 #tut .dots i.on{width:26px;background:linear-gradient(90deg,#28e0d0,#ff4fa3);box-shadow:0 0 12px #28e0d088}
 #tut .skip{position:absolute;top:max(8px,env(safe-area-inset-top));right:12px;z-index:13;height:36px;padding:0 16px!important;border-radius:18px;background:#ffffff1f!important;border:1px solid #ffffff2a!important;font-size:15px;font-weight:700}
 #tut .cap{position:absolute;left:0;top:0;z-index:10;pointer-events:none;white-space:nowrap;display:none}
-#tut .cap span{display:block;padding:9px 18px;border-radius:20px;font-size:20px;font-weight:800;line-height:1.1;color:#fff;background:linear-gradient(90deg,#28e0d0,#8b5cff,#ff4fa3,#28e0d0);background-size:200% 100%;box-shadow:0 0 24px #8b5cffaa,0 6px 18px #0007;text-shadow:0 1px 0 #0005;animation:tpop .5s cubic-bezier(.2,1.6,.4,1),tshim 2.6s linear infinite}
+#tut .cap span{display:block;padding:8px 18px;border-radius:22px;border:3px solid transparent;font-size:21px;font-weight:900;line-height:1.1;color:#fff;background:linear-gradient(#0c0420,#0c0420) padding-box,linear-gradient(90deg,#28e0d0,#ffd76a,#ff4fa3,#8b5cff,#28e0d0) border-box;background-size:100% 100%,300% 100%;box-shadow:0 0 0 2px #0c0420,0 0 26px #28e0d0aa,0 8px 22px #000b;text-shadow:0 0 12px #8b5cffcc;animation:tpop .5s cubic-bezier(.2,1.6,.4,1),tshim 2.6s linear infinite}
 @keyframes tpop{from{opacity:0;transform:scale(.3) translateY(14px)}}
-@keyframes tshim{to{background-position:-200% 0}}
+@keyframes tshim{to{background-position:0 0,-300% 0}}
 #tut .stg{flex:1 1 0;min-height:0;width:100%;max-width:444px;padding:0 12px 14px}
 #tut .fp{position:relative;height:100%;border-radius:30px;overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:12px;background:radial-gradient(120% 70% at 20% 0,#3a1670 0,#190b44 45%,#0a0a26 100%);border:1px solid #ffffff2a;box-shadow:0 18px 60px #000a,0 0 0 4px #ffffff0a}
 #tut .hd{display:flex;gap:9px;align-items:center;flex:none}
@@ -68,6 +69,18 @@ const CSS = `
 #tut .al h2{margin:0;font-size:clamp(30px,10vw,42px);line-height:1.1;font-weight:900}
 #tut .al p{margin:8px 0 0;font-size:19px;opacity:.9}
 #tut .stop{width:100%;height:38%;border-radius:30px;background:#fff!important;color:#a00018;font-size:clamp(44px,15vw,64px);font-weight:900;box-shadow:0 10px 36px #0007}
+#tut .nav{flex:none;width:100%;max-width:444px;height:58px;padding:0 14px 10px;display:flex;align-items:center;justify-content:space-between;position:relative;z-index:9}
+#tut .nav button{height:44px;min-width:104px;padding:0 18px!important;border-radius:22px;background:#ffffff22!important;border:1px solid #ffffff44!important;font-size:16px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:6px;color:#fff}
+#tut .nav button:active{background:#ffffff40!important}
+#tut .nav svg{width:18px;height:18px}
+#tut.w .nav{display:none}
+#tut.rd .nav .nx{visibility:hidden}
+#tut .intro{display:none;flex:1 1 0;width:100%;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:0 10px}
+#tut .scn.it .intro{display:flex}
+#tut .scn.it .house{display:none}
+#tut .intro h2{margin:0;font-size:clamp(34px,11vw,52px);font-weight:900;line-height:1.1;text-shadow:0 0 30px #8b5cffcc}
+#tut .intro h2 em{display:inline-block;white-space:nowrap;font-style:normal;margin:0 .14em}
+#tut .intro p{margin:14px 0 0;font-size:clamp(19px,5.4vw,24px);font-weight:700;color:#d9ccff;max-width:20em;animation:tz .7s cubic-bezier(.2,1.5,.4,1) 1s both}
 #tut .scn,#tut .rdy{display:none;flex:1 1 0;min-height:0;width:100%;max-width:460px;flex-direction:column;align-items:center;gap:16px;padding:6px 16px 22px}
 #tut.sc .scn{display:flex}
 #tut.rd .rdy{display:flex;justify-content:center}
@@ -75,7 +88,7 @@ const CSS = `
 #tut.rd .skip{display:none}
 #tut .rdy img{width:104px;height:104px;border-radius:26px;box-shadow:0 0 44px #8b5cffaa,0 12px 30px #0008;animation:tz .9s cubic-bezier(.2,1.5,.4,1) both,tfl 3.2s ease-in-out .9s infinite}
 #tut .rdy h2{margin:10px 0 18px;font-size:clamp(38px,12vw,56px);font-weight:900;line-height:1.05;text-shadow:0 0 30px #8b5cffcc}
-#tut .rdy h2 span{display:inline-block;color:hsl(calc(170 + var(--i)*17),95%,72%);animation:tz .7s cubic-bezier(.2,1.7,.4,1) both;animation-delay:calc(.4s + var(--i)*.07s)}
+#tut .intro h2 span,#tut .rdy h2 span{display:inline-block;color:hsl(calc(170 + var(--i)*17),95%,72%);animation:tz .7s cubic-bezier(.2,1.7,.4,1) both;animation-delay:calc(.4s + var(--i)*.07s)}
 #tut.rd .start{animation:tz .6s cubic-bezier(.2,1.5,.4,1) 1.2s both,tpl 1.8s ease-in-out 2s infinite}
 @keyframes tpl{50%{transform:scale(1.05);box-shadow:0 8px 40px #3df5a0aa}}
 #tut .spk{width:84px;height:72px;margin:0 auto 8px;display:block;color:#fff;overflow:visible;animation:tbeat .5s ease-in-out infinite}
@@ -113,7 +126,7 @@ const CSS = `
 #tut .snd.off .sp{display:none}
 #tut .snd.off .xm{display:block}
 @media (prefers-reduced-motion:reduce){#tut .wel *{animation:none!important;opacity:1!important}}
-@media (max-height:640px){#tut .cap span{font-size:18px;padding:7px 14px}#tut .top{height:42px}#tut .stg{padding-bottom:8px}#tut .fp{gap:6px;padding:9px}#tut .stt{height:22px;font-size:14px}#tut .cd{gap:6px;padding:7px 10px}#tut .mt{height:36px}#tut canvas{margin-top:9px}#tut .al h2{font-size:28px}#tut .stop{font-size:42px}#tut .start{height:54px}}
+@media (max-height:640px){#tut .nav{height:50px;padding-bottom:6px}#tut .nav button{height:38px}#tut .cap span{font-size:18px;padding:6px 14px}#tut .top{height:42px}#tut .stg{padding-bottom:8px}#tut .fp{gap:6px;padding:9px}#tut .stt{height:22px;font-size:14px}#tut .cd{gap:6px;padding:7px 10px}#tut .mt{height:36px}#tut canvas{margin-top:9px}#tut .al h2{font-size:28px}#tut .stop{font-size:42px}#tut .start{height:54px}}
 @media (prefers-reduced-motion:reduce){#tut .al,#tut .pl.r,#tut .cap span,#tut .spk,#tut .spk path,#tut.rd .start{animation:none!important}#tut .spk path{opacity:1!important}}
 `;
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="#f3eeff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
@@ -134,7 +147,8 @@ const HTML = `<div class="top"><div class="dots"></div></div><button class="skip
 </div>
 <div class="al"><div><svg class="spk" viewBox="0 0 28 24"><path class="b" d="M11 5 6 9H3v6h3l5 4z"/><path class="a1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="a2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="a3" d="M21.5 2.5a13 13 0 0 1 0 19"/></svg><h2>Baby is crying</h2><p>Alert!</p></div><button class="stop">STOP</button></div>
 </div></div>
-<div class="scn"><div class="house"></div></div><div class="rdy"><img src="icon.svg" alt=""><h2>${READY}</h2><button class="start">Start</button></div>
+<div class="scn"><div class="intro"><h2></h2><p></p></div><div class="house"></div></div><div class="rdy"><img src="icon.svg" alt=""><h2>${READY}</h2><button class="start">Start</button></div>
+<div class="nav"><button class="bk" aria-label="Back"><svg viewBox="0 0 24 24" ${SPK}><path d="m15 5-7 7 7 7"/></svg>Back</button><button class="nx" aria-label="Next">Next<svg viewBox="0 0 24 24" ${SPK}><path d="m9 5 7 7-7 7"/></svg></button></div>
 <div class="hand">${HAND}</div>`;
 const CAPS = ["", "", "Turn it on", "Above the line = alert", "Only these pitches count", "Muted: no sound", ""];
 const WIN = 12000, STEP = 90, N = 7;
@@ -273,14 +287,17 @@ function start() {
   };
 
   // ---- the steps ----
-  const scene = (fn, ms) => async h => {
-    const hs = $(".house"); hs.innerHTML = "";
+  const words = t => { let i = 0; return t.split(" ").map(w => "<em>" + [...w].map(c => `<span style="--i:${i++}">${c}</span>`).join("") + "</em>").join(" "); };
+  const scene = (fn, ms, title, sub) => async h => {
+    const hs = $(".house"), scn = $(".scn"); hs.innerHTML = "";
+    $(".intro h2").innerHTML = words(title); $(".intro p").textContent = sub; scn.classList.add("it");
+    await h.w(2600); scn.classList.remove("it");
     try { if (typeof window[fn] !== "function") throw 0; window[fn](hs); } catch (e) { hs.innerHTML = '<div class="ph0">scene</div>'; }
     await h.w(ms);
   };
   const SEQ = [
-    scene("drawHouse", 9000),
-    scene("drawNight", 14500),
+    scene("drawHouse", 9000, "Listen from any room", "Your earbud becomes the baby's microphone."),
+    scene("drawNight", 18000, "Sleep next to your baby", "Get an alert, feed him, back to sleep."),
     async h => { // 1 turn on
       await h.w(500); await h.tap($(".mn"), () => { S.on = 1; prefill(performance.now()); S.H = []; });
       await h.w(900); await h.mv($(".gv"), 900, 40, 20); await h.w(1000);
@@ -288,7 +305,7 @@ function start() {
     async h => { // 2 volume line + alert
       await h.w(300); await h.drag($(".thr em"), .78, .42, 1100, v => S.line = v);
       await h.w(500); S.cry = 1;
-      await h.until(() => S.al); await h.w(1100);
+      await h.until(() => S.al); await h.w(2800);
       await h.tap($(".stop"), () => { S.al = 0; S.cry = 0; S.latch = 1; });
       await h.w(900);
     },
@@ -301,7 +318,7 @@ function start() {
     async h => { // 4 mute
       await h.w(300); await h.drag($(".kn"), 0, 1, 1000, v => S.mk = v);
       await h.w(500); S.cry = 1;
-      await h.until(() => S.sil); await h.w(1500); S.cry = 0; await h.w(300);
+      await h.until(() => S.sil); await h.w(2800); S.cry = 0; await h.w(300);
     },
     async h => { await h.w(1); }, // ready
   ];
@@ -334,8 +351,11 @@ function start() {
     })();
   }
 
-  const onClick = e => { if (e.target.closest(".snd")) { try { M() && M().toggle(); } catch (x) {} return sndUi(); } if (e.target.closest(".skip")) return finish(); if (cur < 0) return begin(); if (e.target.closest(".start")) return finish(); if (cur < N - 1) go(cur + 1); };
-  const onKey = e => { if (e.key === "Escape") finish(); };
+  const jump = n => { if (cur < 0) { clearTimeout(wt); clearTimeout(wt2); el.classList.remove("w"); cur = 0; } hand.classList.remove("dn"); go(clamp(n, 0, N - 1)); };
+  const onClick = e => { if (e.target.closest(".snd")) { try { M() && M().toggle(); } catch (x) {} return sndUi(); } if (e.target.closest(".skip")) return finish();
+    if (e.target.closest(".nav .bk")) return jump(cur - 1); if (e.target.closest(".nav .nx")) return jump(cur + 1);
+    const dt = e.target.closest(".dots i"); if (dt) return jump([...dots.children].indexOf(dt)); if (cur < 0) return begin(); if (e.target.closest(".start")) return finish(); if (cur < N - 1) go(cur + 1); };
+  const onKey = e => { if (e.key === "Escape") finish(); else if (e.key === "ArrowLeft") jump(cur - 1); else if (e.key === "ArrowRight") jump(cur + 1); };
   let rt = 0; const onResize = () => { clearTimeout(rt); rt = setTimeout(() => alive && go(cur), 250); };
   el.addEventListener("click", onClick); addEventListener("keydown", onKey); addEventListener("resize", onResize);
   kill = () => { alive = 0; tok++; clearTimeout(wt); clearTimeout(wt2); try { M() && M().stop(); } catch (e) {} cancelAnimationFrame(raf); clearTimeout(rt); removeEventListener("keydown", onKey); removeEventListener("resize", onResize); el.remove(); css.remove(); };
