@@ -1,0 +1,291 @@
+/* Baby Monitor tutorial: auto-playing overlay with a fake app replica and a mock hand.
+   API: window.Tutorial = { start(), stop() }. Self-contained, no dependencies. */
+(() => {
+"use strict";
+const CSS = `
+#tut{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;color:#f3eeff;font:600 18px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 70% at 20% 0,#3a1670 0,#190b44 45%,#0a0a26 100%);touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+#tut *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+#tut button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;padding:0}
+#tut .top{width:100%;max-width:440px;height:48px;flex:none;display:flex;align-items:center;justify-content:center}
+#tut .dots{display:flex;gap:8px}
+#tut .dots i{width:9px;height:9px;border-radius:5px;background:#ffffff33;transition:all .3s}
+#tut .dots i.d{background:#8b5cff}
+#tut .dots i.on{width:26px;background:linear-gradient(90deg,#28e0d0,#ff4fa3);box-shadow:0 0 12px #28e0d088}
+#tut .skip{position:absolute;top:max(8px,env(safe-area-inset-top));right:12px;z-index:9;height:36px;padding:0 16px!important;border-radius:18px;background:#ffffff1f!important;border:1px solid #ffffff2a!important;font-size:15px;font-weight:700}
+#tut .cap{flex:none;min-height:56px;padding:0 16px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:27px;font-weight:800;line-height:1.1;text-shadow:0 0 22px #28e0d0aa,0 2px 0 #0006;animation:tpop .4s ease-out}
+@keyframes tpop{from{opacity:0;transform:translateY(8px) scale(.96)}}
+#tut .stg{flex:1 1 0;min-height:0;width:100%;max-width:444px;padding:0 12px 14px}
+#tut .fp{position:relative;height:100%;border-radius:30px;overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:12px;background:radial-gradient(120% 70% at 20% 0,#3a1670 0,#190b44 45%,#0a0a26 100%);border:1px solid #ffffff2a;box-shadow:0 18px 60px #000a,0 0 0 4px #ffffff0a}
+#tut .hd{display:flex;gap:9px;align-items:center;flex:none}
+#tut .mn{width:78px;height:46px;border-radius:15px;background:#ffffff14!important;border:1px solid #ffffff1f!important;color:#a89bd6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:color .2s}
+#tut .mn small{font-size:11px;font-weight:800;letter-spacing:.06em;line-height:1}
+#tut .sw{position:relative;width:40px;height:22px;border-radius:11px;background:#ffffff26;transition:background .2s,box-shadow .2s}
+#tut .sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+#tut.on .mn{color:#3df5a0}
+#tut.on .sw{background:linear-gradient(90deg,#1fe08f,#3df5a0);box-shadow:0 0 16px #3df5a0aa}
+#tut.on .sw::after{transform:translateX(18px)}
+#tut .gr{width:46px;height:46px;flex:none;border-radius:15px;background:#ffffff14;border:1px solid #ffffff1f;display:flex;align-items:center;justify-content:center}
+#tut .gr svg{width:22px;height:22px}
+#tut .sl{flex:1;min-width:0;height:46px;border-radius:15px;background:#ffffff14;border:1px solid #ffffff1f;padding:0 6px;display:flex;align-items:center}
+#tut .tr{position:relative;width:100%;height:34px;border-radius:17px;background:#ffffff1c;--k:0}
+#tut .tr::before{content:"";position:absolute;inset:0;border-radius:17px;background:linear-gradient(90deg,#28e0d0,#8b5cff);box-shadow:0 0 16px #8b5cff77;transition:opacity .25s}
+#tut .tr b{position:absolute;top:0;bottom:0;display:flex;align-items:center;font-size:14px;font-weight:800;white-space:nowrap;transition:opacity .2s}
+#tut .t1{left:42px;color:#fff}
+#tut .t2{right:42px;color:#8f86b4;opacity:0}
+#tut .kn{position:absolute;top:3px;left:calc(3px + (100% - 34px)*var(--k));width:28px;height:28px;border-radius:50%;background:#fff;color:#2a3350;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0005}
+#tut .kn svg{width:17px;height:17px}
+#tut .kn .xm,#tut .sl.mu .kn .sp,#tut .sl.mu .t1{display:none}
+#tut .sl.mu .kn .xm{display:block}
+#tut .sl.mu .tr::before{opacity:0}
+#tut .sl.mu .t2{opacity:1}
+#tut .stt{flex:none;height:26px;text-align:center;font-size:16px;color:#a89bd6}
+#tut .pl{display:inline-block;padding:2px 12px;border-radius:12px;font-weight:800;font-size:14px;color:#fff;background:#ff3d7f}
+#tut .pl.r{animation:tblink 1s steps(1) infinite}
+@keyframes tblink{50%{background:#7a0016}}
+#tut .cd{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:10px;padding:10px 12px;border-radius:22px;background:linear-gradient(160deg,#ffffff18,#ffffff08);border:1px solid #ffffff1f}
+#tut .gs{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+#tut .gs>*{flex:none}
+#tut .lb{display:flex;justify-content:space-between;align-items:center;font-size:15px;margin-bottom:7px}
+#tut .lb b{color:#ff4fa3;font-size:17px}
+#tut .lb.c b{color:#28e0d0}
+#tut .gs>canvas{flex:1 1 0;min-height:30px;width:calc(100% - 8px);margin:12px 4px 0;border-radius:14px;background:#0a0624aa;display:block}
+#tut .mt,#tut .pbar{position:relative;margin:0 4px;border-radius:13px;background:#ffffff14}
+#tut .mt{height:42px}
+#tut .pbar{height:34px;background:#ffffff10}
+#tut .lvl{position:absolute;inset:0 auto 0 0;width:0;border-radius:13px;background:linear-gradient(90deg,#28e0d0,#8b5cff 60%,#ff4fa3);box-shadow:0 0 16px #8b5cff88;transition:width .08s}
+#tut.al .lvl{box-shadow:0 0 24px #ff4fa3cc}
+#tut .thr{position:absolute;top:-6px;bottom:-6px;width:0;text-decoration:none}
+#tut .thr::before{content:"";position:absolute;top:0;bottom:0;left:-3px;width:6px;border-radius:3px;background:#ff4fa3;box-shadow:0 0 10px #ff4fa3}
+#tut .thr em{position:absolute;left:-17px;top:calc(50% - 17px);width:34px;height:34px;border-radius:50%;background:#ff4fa3;border:4px solid #150a38;box-shadow:0 0 14px #ff4fa3aa}
+#tut .bd{position:absolute;top:0;bottom:0;background:#28e0d044;text-decoration:none;border-radius:8px}
+#tut .h1,#tut .h2{position:absolute;top:0;bottom:0;width:0;text-decoration:none}
+#tut .pbar em{position:absolute;left:-14px;top:calc(50% - 14px);width:28px;height:28px;border-radius:50%;background:#28e0d0;border:3px solid #150a38;box-shadow:0 0 12px #28e0d088}
+#tut .al{position:absolute;inset:0;z-index:3;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:9% 7% 7%;text-align:center;background:#ff3d7f;animation:tflash 1s steps(1) infinite}
+#tut .al.on{display:flex}
+@keyframes tflash{50%{background:#5a0010}}
+#tut .al h2{margin:0;font-size:clamp(30px,10vw,42px);line-height:1.1;font-weight:900}
+#tut .al p{margin:8px 0 0;font-size:19px;opacity:.9}
+#tut .stop{width:100%;height:38%;border-radius:30px;background:#fff!important;color:#a00018;font-size:clamp(44px,15vw,64px);font-weight:900;box-shadow:0 10px 36px #0007}
+#tut .fin{display:none;flex:1 1 0;min-height:0;width:100%;max-width:460px;flex-direction:column;align-items:center;gap:16px;padding:6px 16px 22px}
+#tut.f .fin{display:flex}
+#tut.f .stg,#tut.f .cap{display:none}
+#tut .house{flex:1 1 0;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+#tut .house>*{max-width:100%;max-height:100%}
+#tut .ph0{width:100%;height:80%;border:3px dashed #ffffff55;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:30px;color:#a89bd6}
+#tut .start{flex:none;width:min(320px,100%);height:64px;border-radius:32px;background:linear-gradient(90deg,#28e0d0,#3df5a0)!important;color:#06142b;font-size:26px;font-weight:900;box-shadow:0 8px 30px #3df5a066}
+#tut .hand{position:absolute;left:0;top:0;z-index:8;width:0;height:0;pointer-events:none;transition:opacity .3s}
+#tut .hand svg{position:absolute;left:-23px;top:-4px;width:64px;height:84px;overflow:visible;filter:drop-shadow(0 8px 8px #0008);transform-origin:23px 4px;transition:transform .12s}
+#tut .hand.dn svg{transform:scale(.86)}
+#tut .rip{position:absolute;z-index:7;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 18px #28e0d0;pointer-events:none;animation:trip .6s ease-out forwards}
+@keyframes trip{from{transform:scale(.2);opacity:1}to{transform:scale(1.5);opacity:0}}
+@media (max-height:640px){#tut .cap{font-size:22px;min-height:42px}#tut .top{height:42px}#tut .stg{padding-bottom:8px}#tut .fp{gap:6px;padding:9px}#tut .stt{height:22px;font-size:14px}#tut .cd{gap:6px;padding:7px 10px}#tut .mt{height:36px}#tut canvas{margin-top:9px}#tut .al h2{font-size:28px}#tut .stop{font-size:42px}#tut .start{height:54px}}
+@media (prefers-reduced-motion:reduce){#tut .al,#tut .pl.r,#tut .cap{animation:none}}
+`;
+const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="#f3eeff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+const SPK = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
+const HAND = '<svg viewBox="0 0 64 84"><g stroke="#d99a7c" stroke-width="2" stroke-linejoin="round" fill="#ffe3cf"><rect x="10" y="36" width="46" height="46" rx="18"/><ellipse cx="9" cy="54" rx="7" ry="11" transform="rotate(-18 9 54)"/><rect x="16" y="3" width="14" height="50" rx="7"/></g><rect x="17.5" y="34" width="11" height="14" fill="#ffe3cf"/><path d="M36 44v9M44 44v9" stroke="#d99a7c" stroke-width="2" stroke-linecap="round"/></svg>';
+const HTML = `<div class="top"><div class="dots"></div></div><button class="skip">Skip</button><div class="cap"></div>
+<div class="stg"><div class="fp">
+<div class="hd"><div class="mn"><small>OFF</small><i class="sw"></i></div><div class="gr">${GEAR}</div>
+<div class="sl"><span class="tr"><b class="t1">Sound on</b><b class="t2">Muted</b><i class="kn"><svg class="sp" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="xm" viewBox="0 0 24 24" ${SPK} style="display:none"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></div></div>
+<div class="stt"><span class="st"></span></div>
+<div class="cd">
+<div class="gs"><div class="lb"><span>Alarm line</span><b class="lv"></b></div><div class="mt"><i class="lvl"></i><u class="thr"><em></em></u></div><canvas class="gv"></canvas></div>
+<div class="gs"><div class="lb c"><span>Pitch</span><b class="pv"></b></div><div class="pbar"><s class="bd"></s><u class="h1"><em></em></u><u class="h2"><em></em></u></div><canvas class="gp"></canvas></div>
+</div>
+<div class="al"><div><h2>Baby is crying</h2><p>Alert!</p></div><button class="stop">STOP</button></div>
+</div></div>
+<div class="fin"><div class="house"></div><button class="start">Start</button></div>
+<div class="hand">${HAND}</div>`;
+const CAPS = ["Turn it on", "Above the line = alert", "Only these pitches count", "Muted: no sound", ""];
+const WIN = 12000, STEP = 90, N = 5;
+const rm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const sp = rm ? .45 : 1;
+let kill = null;
+
+function stop() { if (kill) kill(); kill = null; }
+
+function start() {
+  stop();
+  const css = document.createElement("style"); css.textContent = CSS;
+  const el = document.createElement("div"); el.id = "tut"; el.innerHTML = HTML;
+  document.head.appendChild(css); document.body.appendChild(el);
+  const $ = s => el.querySelector(s);
+  const hand = $(".hand"), cap = $(".cap"), dots = $(".dots"), sl = $(".sl"), tr = $(".tr"), alEl = $(".al");
+  dots.innerHTML = "<i></i>".repeat(N);
+  const S = { on: 0, line: .7, pmin: .15, pmax: .85, mk: 0, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, above: 0, H: [], last: 0, lv: 0 };
+  let tok = 0, cur = 0, alive = 1, hx = innerWidth / 2, hy = innerHeight + 60, raf = 0;
+  const rnd = Math.random, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const put = () => hand.style.transform = `translate(${hx}px,${hy}px)`;
+  const ctr = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const hue = k => { const A = [40, 224, 208], M = [139, 92, 255], P = [255, 79, 163], m = (x, y, t) => x.map((v, i) => Math.round(v + (y[i] - v) * t)); return `rgb(${(k < .5 ? m(A, M, k * 2) : m(M, P, (k - .5) * 2)).join(",")})`; };
+
+  // ---- fake data ----
+  function sample(t) {
+    S.cv += (S.cry - S.cv) * .22;
+    const n = rnd() - .5, v = clamp(.1 + n * .06 + S.cv * (.58 + .1 * Math.sin(t / 110) + n * .12), .02, 1);
+    const hz = S.cv > .25 ? clamp(.55 + .22 * Math.sin(t / 430) + .08 * Math.sin(t / 130) + n * .04, .03, .97) : null;
+    const over = v > S.line; S.above = over ? S.above + 1 : 0;
+    if (!over) S.latch = 0;
+    if (S.above >= 3 && !S.latch && !S.al && !S.sil) { if (S.mk > .5) S.sil = 1; else S.al = 1; }
+    S.H.push({ t, v, hz, a: S.al || S.sil ? 1 : 0, trig: over && (S.above === 1 || S.above % 5 === 0) });
+    S.lv = v;
+  }
+  function prefill(T) {
+    S.H = []; S.cv = 0;
+    for (let t = T - WIN; t < T; t += STEP) { const n = rnd() - .5; S.H.push({ t, v: .1 + n * .06, hz: null, a: 0, trig: false }); }
+    S.last = T;
+  }
+
+  // ---- drawing ----
+  function draw(cv, vol, T) {
+    const r = cv.getBoundingClientRect(); if (!r.height) return;
+    const d = devicePixelRatio || 1, W = Math.round(r.width * d), H = Math.round(r.height * d);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const g = cv.getContext("2d"), X = t => W - (T - t) / WIN * W, Y = v => H - 3 * d - v * (H - 6 * d);
+    g.clearRect(0, 0, W, H); g.lineJoin = g.lineCap = "round";
+    g.fillStyle = "#ff4fa338";
+    for (const e of S.H) if (e.a) g.fillRect(X(e.t), 0, W * STEP / WIN + 1, H);
+    if (!vol) {
+      const a = Y(S.pmax), b = Y(S.pmin);
+      g.fillStyle = "#28e0d02a"; g.fillRect(0, a, W, b - a);
+      g.strokeStyle = "#28e0d080"; g.lineWidth = d; g.setLineDash([3 * d, 5 * d]);
+      for (const y of [a, b]) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+      g.setLineDash([]);
+      let p = null;
+      for (const e of S.H) {
+        if (e.hz == null) { p = null; continue; }
+        const x = X(e.t), y = Y(e.hz), c = hue(e.hz), inr = e.hz >= S.pmin && e.hz <= S.pmax;
+        g.strokeStyle = c;
+        if (p) for (const [w, al] of [[8, .2], [3, 1]]) { g.globalAlpha = (inr ? 1 : .35) * al; g.lineWidth = w * d; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(x, y); g.stroke(); }
+        p = [x, y];
+      }
+      g.globalAlpha = 1; return;
+    }
+    const pts = S.H.map(e => [X(e.t), Y(e.v)]);
+    if (pts.length > 1) {
+      const fg = g.createLinearGradient(0, 0, 0, H), lg = g.createLinearGradient(0, 0, 0, H);
+      fg.addColorStop(0, "rgba(255,79,163,.85)"); fg.addColorStop(.5, "rgba(139,92,255,.55)"); fg.addColorStop(1, "rgba(40,224,208,.08)");
+      lg.addColorStop(0, "#ff7ac0"); lg.addColorStop(.5, "#b58cff"); lg.addColorStop(1, "#28e0d0");
+      g.fillStyle = fg; g.beginPath(); g.moveTo(pts[0][0], H); for (const [x, y] of pts) g.lineTo(x, y); g.lineTo(pts[pts.length - 1][0], H); g.fill();
+      g.strokeStyle = lg;
+      for (const [w, al] of [[7, .18], [2.6, 1]]) { g.globalAlpha = al; g.lineWidth = w * d; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const [x, y] of pts) g.lineTo(x, y); g.stroke(); }
+      g.globalAlpha = 1;
+    }
+    const ly = Y(S.line);
+    g.strokeStyle = "#ff4fa3"; g.lineWidth = 2 * d; g.setLineDash([7 * d, 6 * d]);
+    g.beginPath(); g.moveTo(0, ly); g.lineTo(W, ly); g.stroke(); g.setLineDash([]);
+    g.fillStyle = "#fff";
+    for (const e of S.H) if (e.trig) { g.beginPath(); g.arc(X(e.t), ly, 4.5 * d, 0, 7); g.fill(); g.stroke(); }
+  }
+
+  // ---- per-frame UI ----
+  function frame(now) {
+    if (!alive) return;
+    raf = requestAnimationFrame(frame);
+    const T = performance.now();
+    if (S.on) { if (T - S.last > 1000) S.last = T - STEP; while (T - S.last >= STEP) { S.last += STEP; sample(S.last); } }
+    el.classList.toggle("on", !!S.on); el.classList.toggle("al", !!S.al);
+    $(".mn small").textContent = S.on ? "ON" : "OFF";
+    $(".st").innerHTML = S.sil ? '<span class="pl">ALERT (silent)</span>' : S.al ? '<span class="pl r">Crying!</span>' : S.on ? "Listening..." : "Off";
+    alEl.classList.toggle("on", !!S.al);
+    sl.classList.toggle("mu", S.mk > .5); tr.style.setProperty("--k", S.mk);
+    $(".xm").style.display = S.mk > .5 ? "block" : "none";
+    $(".lvl").style.width = (S.on ? S.lv * 100 : 0) + "%";
+    $(".thr").style.left = S.line * 100 + "%";
+    $(".lv").textContent = Math.round(30 + S.line * 70) + " dB";
+    $(".bd").style.cssText = `left:${S.pmin * 100}%;width:${(S.pmax - S.pmin) * 100}%`;
+    $(".h1").style.left = S.pmin * 100 + "%"; $(".h2").style.left = S.pmax * 100 + "%";
+    const hzf = f => Math.round((200 + f * 800) / 10) * 10;
+    $(".pv").textContent = hzf(S.pmin) + "-" + hzf(S.pmax) + " Hz";
+    draw($(".gv"), true, T); draw($(".gp"), false, T);
+  }
+
+  // ---- animation helpers (stale-safe: reject when step changed) ----
+  const mk = id => {
+    const chk = () => { if (id !== tok || !alive) throw "stale"; };
+    const w = ms => new Promise((ok, no) => setTimeout(() => (id === tok && alive) ? ok() : no("stale"), ms * sp));
+    const tw = (ms, f) => new Promise((ok, no) => {
+      const t0 = performance.now(), d = ms * sp;
+      const fr = () => {
+        if (id !== tok || !alive) return no("stale");
+        const t = clamp((performance.now() - t0) / d, 0, 1);
+        f(t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+        t < 1 ? requestAnimationFrame(fr) : ok();
+      };
+      requestAnimationFrame(fr);
+    });
+    const mv = (e, ms = 800, dx = 0, dy = 0) => { const [x, y] = ctr(e), x0 = hx, y0 = hy; return tw(ms, k => { hx = x0 + (x + dx - x0) * k; hy = y0 + (y + dy - y0) * k; put(); }); };
+    const down = () => { hand.classList.add("dn"); return w(130); };
+    const up = () => { hand.classList.remove("dn"); return w(130); };
+    const tap = async (e, fn) => {
+      await mv(e); await down(); chk();
+      const r = document.createElement("i"); r.className = "rip"; r.style.cssText = `left:${hx}px;top:${hy}px`; el.appendChild(r); setTimeout(() => r.remove(), 700);
+      fn && fn(); await up();
+    };
+    const drag = async (e, from, to, ms, set) => {
+      await mv(e, 800); await down();
+      await tw(ms, k => { set(from + (to - from) * k); const [x, y] = ctr(e); hx = x; hy = y; put(); });
+      await up();
+    };
+    return { w, tw, mv, tap, drag, chk, until: async f => { while (!f()) await w(60); } };
+  };
+
+  // ---- the steps ----
+  const SEQ = [
+    async h => { // 1 turn on
+      await h.w(500); await h.tap($(".mn"), () => { S.on = 1; prefill(performance.now()); S.H = []; });
+      await h.w(900); await h.mv($(".gv"), 900, 40, 20); await h.w(1000);
+    },
+    async h => { // 2 volume line + alert
+      await h.w(300); await h.drag($(".thr em"), .78, .42, 1100, v => S.line = v);
+      await h.w(500); S.cry = 1;
+      await h.until(() => S.al); await h.w(1100);
+      await h.tap($(".stop"), () => { S.al = 0; S.cry = 0; S.latch = 1; });
+      await h.w(900);
+    },
+    async h => { // 3 pitch range
+      await h.w(200); S.cry = .7;
+      await h.drag($(".h1 em"), .12, .38, 950, v => S.pmin = v);
+      await h.drag($(".h2 em"), .88, .68, 950, v => S.pmax = v);
+      await h.w(900);
+    },
+    async h => { // 4 mute
+      await h.w(300); await h.drag($(".kn"), 0, 1, 1000, v => S.mk = v);
+      await h.w(500); S.cry = 1;
+      await h.until(() => S.sil); await h.w(1500); S.cry = 0; await h.w(300);
+    },
+    async h => { // 5 house
+      const hs = $(".house"); hs.innerHTML = "";
+      try { if (typeof window.drawHouse !== "function") throw 0; window.drawHouse(hs); } catch (e) { hs.innerHTML = '<div class="ph0">house</div>'; }
+    },
+  ];
+  const SETUP = [{ on: 0, line: .7 }, { on: 1, line: .78 }, { on: 1, line: .92, pmin: .12, pmax: .88 }, { on: 1, line: .4, pmin: .3, pmax: .75 }, { on: 1, line: .4 }];
+
+  function finish() { try { localStorage.setItem("tutDone", "1"); } catch (e) {} stop(); }
+  function go(n) {
+    if (n >= N) return finish();
+    cur = n; const id = ++tok;
+    Object.assign(S, { cry: 0, cv: 0, al: 0, sil: 0, latch: 0, above: 0, mk: 0, pmin: .15, pmax: .85, lv: 0, H: [] }, SETUP[n]);
+    if (S.on) prefill(performance.now());
+    el.classList.toggle("f", n === N - 1);
+    hand.style.opacity = n === N - 1 ? 0 : 1;
+    [...dots.children].forEach((d, i) => d.className = i === n ? "on" : i < n ? "d" : "");
+    cap.textContent = CAPS[n]; cap.style.animation = "none"; void cap.offsetWidth; cap.style.animation = "";
+    if (n === 0) { hx = innerWidth / 2; hy = innerHeight + 60; put(); }
+    (async () => {
+      try { await SEQ[n](mk(id)); if (n < N - 1) { await mk(id).w(700); go(n + 1); } }
+      catch (e) { if (e !== "stale") console.error(e); }
+    })();
+  }
+
+  const onClick = e => { if (e.target.closest(".skip")) return finish(); if (e.target.closest(".start")) return finish(); if (cur < N - 1) go(cur + 1); };
+  const onKey = e => { if (e.key === "Escape") finish(); };
+  let rt = 0; const onResize = () => { clearTimeout(rt); rt = setTimeout(() => alive && go(cur), 250); };
+  el.addEventListener("click", onClick); addEventListener("keydown", onKey); addEventListener("resize", onResize);
+  kill = () => { alive = 0; tok++; cancelAnimationFrame(raf); clearTimeout(rt); removeEventListener("keydown", onKey); removeEventListener("resize", onResize); el.remove(); css.remove(); };
+  put(); raf = requestAnimationFrame(frame); go(0);
+}
+
+window.Tutorial = { start, stop };
+})();
