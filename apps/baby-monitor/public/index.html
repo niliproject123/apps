@@ -20,30 +20,30 @@ html,body{margin:0;min-height:100%;color:var(--ink);font:500 18px/1.35 system-ui
 body{background:radial-gradient(120% 70% at 20% 0,#3a1670 0,#190b44 45%,#0a0a26 100%) fixed}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 #app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;gap:12px;padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
-header{display:flex;align-items:center;gap:12px}
+header{display:flex;align-items:center;gap:8px}
 header h1{flex:1;margin:0;font-size:19px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gear{height:56px;width:56px;justify-content:center;padding:0;border-radius:20px;background:#ffffff14;border:1px solid #ffffff1f;display:flex;align-items:center;gap:8px;font-weight:700}
-.gear svg{width:26px;height:26px}
+.gear{height:56px;width:48px;flex:none;justify-content:center;padding:0;border-radius:20px;background:#ffffff14;border:1px solid #ffffff1f;display:flex;align-items:center;gap:8px;font-weight:700}
+.gear svg{width:24px;height:24px}
+.gear.help{font-size:24px;font-weight:800;line-height:1;color:var(--cyan)}
 body.m-count .tm,body:not(.m-count) .cn{display:none}
 #silent{flex:1;min-width:0;height:56px;border-radius:18px;background:#ffffff14;border:1px solid #ffffff1f;padding:0 8px;display:flex;align-items:center;touch-action:pan-y}
-#silent .tr{position:relative;width:100%;height:40px;border-radius:20px;background:#ffffff26;transition:background .15s}
+#silent .tr{position:relative;width:100%;height:40px;border-radius:20px;background:linear-gradient(90deg,var(--cyan),var(--violet));box-shadow:0 0 16px #8b5cff77;transition:background .15s,box-shadow .15s}
 #silent .kn{position:absolute;top:3px;left:3px;width:34px;height:34px;border-radius:50%;background:#fff;color:#2a3350;display:flex;align-items:center;justify-content:center;transition:left .15s}
 #silent svg{width:20px;height:20px}
 #silent .mu,body.test #silent .sp{display:none}
 body.test #silent .mu{display:block}
-body.test #silent .tr{background:var(--warn);box-shadow:0 0 16px #ffc94d66}
+body.test #silent .tr{background:#ffffff1f;box-shadow:none}
 #silent .tr b{position:absolute;top:0;bottom:0;display:flex;align-items:center;font-size:15px;font-weight:800;white-space:nowrap}
 #silent .t1{left:46px;color:#fff}
-#silent .tr b.t2{right:46px;color:#3a2600;display:none}
+#silent .tr b.t2{right:46px;color:var(--muted);display:none}
 body.test #silent .tr b.t1{display:none}
 body.test #silent .tr b.t2{display:flex}
 body.test #silent .kn{left:calc(100% - 37px)}
 #main{touch-action:pan-y}
-.sw{position:relative;width:48px;height:26px;border-radius:13px;background:#ffffff26;transition:background .15s}
-.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
-body.test #silent{color:var(--warn)}
-body.on .sw{background:linear-gradient(90deg,#1fe08f,var(--on));box-shadow:0 0 16px #3df5a088}
-body.on .sw::after{transform:translateX(22px)}
+.sw{position:relative;width:38px;height:20px;border-radius:10px;background:#ffffff26;transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
+body.on .sw{background:linear-gradient(90deg,#1fe08f,var(--on));box-shadow:0 0 12px #3df5a088}
+body.on .sw::after{transform:translateX(18px)}
 body.locked #silent{opacity:.45}
 body.talarm #small{color:#fff!important;background:var(--bad);border-radius:12px;padding:4px 10px;display:inline-block;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{background:#7a0016}}
@@ -98,8 +98,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;heigh
 input[type=range]::-moz-range-track{height:14px;border-radius:7px;background:linear-gradient(to right,var(--cyan),var(--violet) var(--p),#ffffff1f var(--p))}
 input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 14px #8b5cffaa}
 
-#main{width:96px;height:56px;border-radius:18px;background:#ffffff14;border:1px solid #ffffff1f;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
-#main small{font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1}
+#main{width:68px;height:44px;flex:none;border-radius:16px;background:#ffffff14;border:1px solid #ffffff1f;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#main small{font-size:11px;font-weight:800;letter-spacing:.06em;line-height:1}
 body.on #main{color:var(--on)}
 #main small{color:inherit}
 
@@ -153,13 +153,14 @@ body.ios .ios-only{display:block}
 body.ios .novib{display:none}
 .ios-only p{margin:0 0 8px}
 .ver{color:var(--muted);font-size:13px;text-align:center}
-@media (max-height:700px){.card{gap:8px;padding:8px 14px}.lab{margin-bottom:6px}#meter{height:44px}#pbar{height:32px}#app{gap:8px}.gear,#silent,#main{height:48px}.hist{margin-top:18px;min-height:38px}.card{border-radius:18px}#app{padding-bottom:10px}#small{font-size:17px;min-height:24px}.srow input{height:36px}}
+@media (max-height:700px){.card{gap:8px;padding:8px 14px}.lab{margin-bottom:6px}#meter{height:44px}#pbar{height:32px}#app{gap:8px}.gear,#silent{height:48px}#main{height:42px}.hist{margin-top:18px;min-height:38px}.card{border-radius:18px}#app{padding-bottom:10px}#small{font-size:17px;min-height:24px}.srow input{height:36px}}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
     <button id="main" role="switch" aria-checked="false" aria-label="Listening"><small>OFF</small><i class="sw"></i></button>
+    <button class="gear help" id="help" aria-label="Help">?</button>
     <button class="gear" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <button id="silent" role="switch" aria-checked="false" aria-label="Silent"><span class="tr"><b class="t1">Sound on</b><b class="t2">Muted</b><i class="kn"><svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="mu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></button>
   </header>
@@ -216,7 +217,7 @@ body.ios .novib{display:none}
   <div class="row novib"><div class="lab"><span>Vibrate</span></div><div class="seg" data-k="vib"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
   <div class="row"><div class="lab"><span>Darken the screen while ON</span></div><p>Goes black after 20 sec. Keeps listening.</p><div class="seg" data-k="dim"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
   <div class="row ios-only"><div class="lab"><span>iPhone tips</span></div>
-    <p>Share → Add to Home Screen, then open from the icon.</p>
+    <p>Optional: Share → Add to Home Screen for a full-screen view.</p>
     <p>Keep it plugged in with the screen on. iPhone stops listening when the screen locks.</p>
     <p>Settings → Display &amp; Brightness → Auto-Lock → Never.</p>
     <p>Turn off Low Power Mode.</p>
@@ -228,6 +229,8 @@ body.ios .novib{display:none}
   <div class="ver">Version __VERSION__</div>
 </div></div>
 
+<script src="house.js"></script>
+<script src="tutorial.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const B = document.body;
@@ -486,13 +489,6 @@ function graphs() {
     if (cm) { g.fillStyle = "#b58cff22"; g.fillRect(bx, 0, W - bx, H); g.fillStyle = "#b58cffaa"; g.fillRect(bx - d, 0, 2 * d, H); }
     g.fillStyle = "#ff4fa338";
     for (const e of hist) if (e.a) g.fillRect(X(e.t), 0, cw, H);
-    if (!vol) {
-      const a = Yp(pp(cfg.pmax)), b = Yp(pp(cfg.pmin));
-      g.fillStyle = cfg.pitch ? "#28e0d02a" : "#ffffff0f"; g.fillRect(0, a, W, b - a);
-      g.strokeStyle = cfg.pitch ? "#28e0d080" : "#ffffff40"; g.lineWidth = d; g.setLineDash([3 * d, 5 * d]);
-      for (const y of [a, b]) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-      g.setLineDash([]);
-    }
     if (vol && !cm && cfg.interval > 0) {
       g.lineWidth = 2 * d;
       const w = cfg.interval / 60 * W, y = 9 * d, br = (x0, x1, c) => { g.strokeStyle = c; g.beginPath(); g.moveTo(x0, y - 4 * d); g.lineTo(x0, y + 4 * d); g.moveTo(x0, y); g.lineTo(x1, y); g.moveTo(x1, y - 4 * d); g.lineTo(x1, y + 4 * d); g.stroke(); };
@@ -550,8 +546,8 @@ function graphs() {
         const inr = e.hz >= cfg.pmin && e.hz <= cfg.pmax;
         g.strokeStyle = c; g.fillStyle = c;
         if (prev && e.t - prev[2] < 400) {
-          for (const [w, al] of [[8, .2], [3, 1]]) {
-            g.globalAlpha = (inr ? 1 : .35) * al; g.lineWidth = w * d;
+          {
+            g.globalAlpha = inr ? 1 : .35; g.lineWidth = 2.6 * d;
             g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(x, y); g.stroke();
           }
         } else { g.globalAlpha = inr ? 1 : .35; g.beginPath(); g.arc(x, y, 2.5 * d, 0, 7); g.fill(); }
@@ -696,6 +692,7 @@ slider($("#main"), "main", () => on);
 $("#stop").onclick = stopAlarm;
 $("#toTest").onclick = () => { cfg.test = true; save(); stopAlarm(); };
 slider($("#silent"), "silent", () => cfg.test);
+$("#help").onclick = () => { try { window.Tutorial && Tutorial.start(); } catch {} };
 $("#gear").onclick = () => { B.classList.add("settings"); view(); };
 $("#done").onclick = () => { B.classList.remove("settings"); lastTouch = Date.now(); };
 $("#try").onclick = () => ring("Alarm test");
@@ -720,6 +717,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 addEventListener("resize", graphs);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 view();
+try { if (window.Tutorial && !localStorage.getItem("tutDone")) setTimeout(() => { try { Tutorial.start(); } catch {} }, 600); } catch { if (window.Tutorial) setTimeout(() => { try { Tutorial.start(); } catch {} }, 600); }
 </script>
 </body>
 </html>
