@@ -1,5 +1,5 @@
-const CACHE = "baby-monitor-3";
-self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => Promise.all(["/", "/manifest.json", "/icon-192.png", "/house.js", "/music.js", "/tutorial.js", "/icon.svg"].map(u => c.add(u).catch(() => {}))))); });
+const CACHE = "baby-monitor-4";
+self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => Promise.all(["/", "/manifest.json", "/icon-192.png", "/house.js", "/night.js", "/music.js", "/tutorial.js", "/icon.svg"].map(u => c.add(u).catch(() => {}))))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;

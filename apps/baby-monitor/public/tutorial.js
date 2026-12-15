@@ -12,8 +12,10 @@ const CSS = `
 #tut .dots i.d{background:#8b5cff}
 #tut .dots i.on{width:26px;background:linear-gradient(90deg,#28e0d0,#ff4fa3);box-shadow:0 0 12px #28e0d088}
 #tut .skip{position:absolute;top:max(8px,env(safe-area-inset-top));right:12px;z-index:13;height:36px;padding:0 16px!important;border-radius:18px;background:#ffffff1f!important;border:1px solid #ffffff2a!important;font-size:15px;font-weight:700}
-#tut .cap{flex:none;min-height:56px;padding:0 16px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:27px;font-weight:800;line-height:1.1;text-shadow:0 0 22px #28e0d0aa,0 2px 0 #0006;animation:tpop .4s ease-out}
-@keyframes tpop{from{opacity:0;transform:translateY(8px) scale(.96)}}
+#tut .cap{position:absolute;left:0;top:0;z-index:10;pointer-events:none;white-space:nowrap;display:none}
+#tut .cap span{display:block;padding:9px 18px;border-radius:20px;font-size:20px;font-weight:800;line-height:1.1;color:#fff;background:linear-gradient(90deg,#28e0d0,#8b5cff,#ff4fa3,#28e0d0);background-size:200% 100%;box-shadow:0 0 24px #8b5cffaa,0 6px 18px #0007;text-shadow:0 1px 0 #0005;animation:tpop .5s cubic-bezier(.2,1.6,.4,1),tshim 2.6s linear infinite}
+@keyframes tpop{from{opacity:0;transform:scale(.3) translateY(14px)}}
+@keyframes tshim{to{background-position:-200% 0}}
 #tut .stg{flex:1 1 0;min-height:0;width:100%;max-width:444px;padding:0 12px 14px}
 #tut .fp{position:relative;height:100%;border-radius:30px;overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:12px;background:radial-gradient(120% 70% at 20% 0,#3a1670 0,#190b44 45%,#0a0a26 100%);border:1px solid #ffffff2a;box-shadow:0 18px 60px #000a,0 0 0 4px #ffffff0a}
 #tut .hd{display:flex;gap:9px;align-items:center;flex:none}
@@ -66,9 +68,24 @@ const CSS = `
 #tut .al h2{margin:0;font-size:clamp(30px,10vw,42px);line-height:1.1;font-weight:900}
 #tut .al p{margin:8px 0 0;font-size:19px;opacity:.9}
 #tut .stop{width:100%;height:38%;border-radius:30px;background:#fff!important;color:#a00018;font-size:clamp(44px,15vw,64px);font-weight:900;box-shadow:0 10px 36px #0007}
-#tut .fin{display:none;flex:1 1 0;min-height:0;width:100%;max-width:460px;flex-direction:column;align-items:center;gap:16px;padding:6px 16px 22px}
-#tut.f .fin{display:flex}
-#tut.f .stg,#tut.f .cap{display:none}
+#tut .scn,#tut .rdy{display:none;flex:1 1 0;min-height:0;width:100%;max-width:460px;flex-direction:column;align-items:center;gap:16px;padding:6px 16px 22px}
+#tut.sc .scn{display:flex}
+#tut.rd .rdy{display:flex;justify-content:center}
+#tut.sc .stg,#tut.rd .stg{display:none}
+#tut.rd .skip{display:none}
+#tut .rdy img{width:104px;height:104px;border-radius:26px;box-shadow:0 0 44px #8b5cffaa,0 12px 30px #0008;animation:tz .9s cubic-bezier(.2,1.5,.4,1) both,tfl 3.2s ease-in-out .9s infinite}
+#tut .rdy h2{margin:10px 0 18px;font-size:clamp(38px,12vw,56px);font-weight:900;line-height:1.05;text-shadow:0 0 30px #8b5cffcc}
+#tut .rdy h2 span{display:inline-block;color:hsl(calc(170 + var(--i)*17),95%,72%);animation:tz .7s cubic-bezier(.2,1.7,.4,1) both;animation-delay:calc(.4s + var(--i)*.07s)}
+#tut.rd .start{animation:tz .6s cubic-bezier(.2,1.5,.4,1) 1.2s both,tpl 1.8s ease-in-out 2s infinite}
+@keyframes tpl{50%{transform:scale(1.05);box-shadow:0 8px 40px #3df5a0aa}}
+#tut .spk{width:84px;height:72px;margin:0 auto 8px;display:block;color:#fff;overflow:visible;animation:tbeat .5s ease-in-out infinite}
+#tut .spk .b{fill:currentColor}
+#tut .spk path:not(.b){fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;animation:tarc 1s ease-out infinite;opacity:0}
+#tut .spk .a2{animation-delay:.18s!important}#tut .spk .a3{animation-delay:.36s!important}
+@keyframes tarc{0%{opacity:0}35%{opacity:1}100%{opacity:0}}
+@keyframes tbeat{50%{transform:scale(1.12)}}
+#tut .hand.zi svg{animation:hz .8s cubic-bezier(.2,1.5,.4,1)}
+@keyframes hz{from{transform:scale(0) rotate(-30deg);opacity:0}}
 #tut .house{flex:1 1 0;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
 #tut .house>*{max-width:100%;max-height:100%}
 #tut .ph0{width:100%;height:80%;border:3px dashed #ffffff55;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:30px;color:#a89bd6}
@@ -96,13 +113,14 @@ const CSS = `
 #tut .snd.off .sp{display:none}
 #tut .snd.off .xm{display:block}
 @media (prefers-reduced-motion:reduce){#tut .wel *{animation:none!important;opacity:1!important}}
-@media (max-height:640px){#tut .cap{font-size:22px;min-height:42px}#tut .top{height:42px}#tut .stg{padding-bottom:8px}#tut .fp{gap:6px;padding:9px}#tut .stt{height:22px;font-size:14px}#tut .cd{gap:6px;padding:7px 10px}#tut .mt{height:36px}#tut canvas{margin-top:9px}#tut .al h2{font-size:28px}#tut .stop{font-size:42px}#tut .start{height:54px}}
-@media (prefers-reduced-motion:reduce){#tut .al,#tut .pl.r,#tut .cap{animation:none}}
+@media (max-height:640px){#tut .cap span{font-size:18px;padding:7px 14px}#tut .top{height:42px}#tut .stg{padding-bottom:8px}#tut .fp{gap:6px;padding:9px}#tut .stt{height:22px;font-size:14px}#tut .cd{gap:6px;padding:7px 10px}#tut .mt{height:36px}#tut canvas{margin-top:9px}#tut .al h2{font-size:28px}#tut .stop{font-size:42px}#tut .start{height:54px}}
+@media (prefers-reduced-motion:reduce){#tut .al,#tut .pl.r,#tut .cap span,#tut .spk,#tut .spk path,#tut.rd .start{animation:none!important}#tut .spk path{opacity:1!important}}
 `;
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="#f3eeff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 const SPK = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const HAND = '<svg viewBox="0 0 64 84"><g stroke="#d99a7c" stroke-width="2" stroke-linejoin="round" fill="#ffe3cf"><rect x="10" y="36" width="46" height="46" rx="18"/><ellipse cx="9" cy="54" rx="7" ry="11" transform="rotate(-18 9 54)"/><rect x="16" y="3" width="14" height="50" rx="7"/></g><rect x="17.5" y="34" width="11" height="14" fill="#ffe3cf"/><path d="M36 44v9M44 44v9" stroke="#d99a7c" stroke-width="2" stroke-linecap="round"/></svg>';
-const WORD = [..."Baby Monitor"].map((c, i) => `<span style="--i:${i}">${c === " " ? "&nbsp;" : c}</span>`).join("");
+const letters = t => [...t].map((c, i) => `<span style="--i:${i}">${c === " " ? "&nbsp;" : c}</span>`).join("");
+const WORD = letters("Baby Monitor"), READY = letters("You're ready!");
 const SND = `<button class="snd" aria-label="Music"><svg class="sp" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="xm" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></button>`;
 const HTML = `<div class="top"><div class="dots"></div></div><button class="skip">Skip</button>${SND}
 <div class="wel"><img src="icon.svg" alt=""><p>Welcome to</p><h1>${WORD}</h1><b style="left:16%;top:22%"></b><b style="right:14%;top:30%;animation-delay:.5s"></b><b style="left:22%;bottom:24%;animation-delay:1s"></b><b style="right:20%;bottom:18%;animation-delay:.3s"></b></div><div class="cap"></div>
@@ -114,12 +132,12 @@ const HTML = `<div class="top"><div class="dots"></div></div><button class="skip
 <div class="gs"><div class="lb"><span>Alarm line</span><b class="lv"></b></div><div class="mt"><i class="lvl"></i><u class="thr"><em></em></u></div><canvas class="gv"></canvas></div>
 <div class="gs"><div class="lb c"><span>Pitch</span><b class="pv"></b></div><div class="pbar"><s class="bd"></s><u class="h1"><em></em></u><u class="h2"><em></em></u></div><canvas class="gp"></canvas></div>
 </div>
-<div class="al"><div><h2>Baby is crying</h2><p>Alert!</p></div><button class="stop">STOP</button></div>
+<div class="al"><div><svg class="spk" viewBox="0 0 28 24"><path class="b" d="M11 5 6 9H3v6h3l5 4z"/><path class="a1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="a2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="a3" d="M21.5 2.5a13 13 0 0 1 0 19"/></svg><h2>Baby is crying</h2><p>Alert!</p></div><button class="stop">STOP</button></div>
 </div></div>
-<div class="fin"><div class="house"></div><button class="start">Start</button></div>
+<div class="scn"><div class="house"></div></div><div class="rdy"><img src="icon.svg" alt=""><h2>${READY}</h2><button class="start">Start</button></div>
 <div class="hand">${HAND}</div>`;
-const CAPS = ["Turn it on", "Above the line = alert", "Only these pitches count", "Muted: no sound", ""];
-const WIN = 12000, STEP = 90, N = 5;
+const CAPS = ["", "", "Turn it on", "Above the line = alert", "Only these pitches count", "Muted: no sound", ""];
+const WIN = 12000, STEP = 90, N = 7;
 const rm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sp = rm ? .45 : 1;
 let kill = null;
@@ -135,9 +153,15 @@ function start() {
   const hand = $(".hand"), cap = $(".cap"), dots = $(".dots"), sl = $(".sl"), tr = $(".tr"), alEl = $(".al");
   dots.innerHTML = "<i></i>".repeat(N);
   const S = { on: 0, line: .7, pmin: .15, pmax: .85, mk: 0, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, above: 0, H: [], last: 0, lv: 0 };
-  let tok = 0, cur = 0, alive = 1, hx = innerWidth / 2, hy = innerHeight + 60, raf = 0;
+  let lastSt = "", tok = 0, cur = 0, alive = 1, hx = innerWidth / 2, hy = innerHeight + 60, raf = 0;
   const rnd = Math.random, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const put = () => hand.style.transform = `translate(${hx}px,${hy}px)`;
+  const place = () => {
+    if (cap.style.display === "none") return;
+    const w = cap.offsetWidth || 200, h = cap.offsetHeight || 40;
+    let y = hy + 88; if (y + h > innerHeight - 8) y = hy - h - 22;
+    cap.style.left = clamp(hx - w / 2, 8, innerWidth - w - 8) + "px"; cap.style.top = clamp(y, 56, innerHeight - h - 8) + "px";
+  };
+  const put = () => { hand.style.transform = `translate(${hx}px,${hy}px)`; place(); };
   const ctr = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   const hue = k => { const A = [40, 224, 208], M = [139, 92, 255], P = [255, 79, 163], m = (x, y, t) => x.map((v, i) => Math.round(v + (y[i] - v) * t)); return `rgb(${(k < .5 ? m(A, M, k * 2) : m(M, P, (k - .5) * 2)).join(",")})`; };
 
@@ -203,7 +227,8 @@ function start() {
     if (S.on) { if (T - S.last > 1000) S.last = T - STEP; while (T - S.last >= STEP) { S.last += STEP; sample(S.last); } }
     el.classList.toggle("on", !!S.on); el.classList.toggle("al", !!S.al);
     $(".mn small").textContent = S.on ? "ON" : "OFF";
-    $(".st").innerHTML = S.sil ? '<span class="pl">ALERT (silent)</span>' : S.al ? '<span class="pl r">Crying!</span>' : S.on ? "Listening..." : "Off";
+    const sth = S.sil ? `<span class="pl"><svg viewBox="0 0 24 24" ${SPK} style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>ALERT (silent)</span>` : S.al ? `<span class="pl r"><svg viewBox="0 0 24 24" ${SPK} style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>Crying!</span>` : S.on ? "Listening..." : "Off";
+    if (sth !== lastSt) $(".st").innerHTML = lastSt = sth;
     alEl.classList.toggle("on", !!S.al);
     sl.classList.toggle("mu", S.mk > .5); tr.style.setProperty("--k", S.mk);
     $(".sl .xm").style.display = S.mk > .5 ? "block" : "none";
@@ -248,7 +273,14 @@ function start() {
   };
 
   // ---- the steps ----
+  const scene = (fn, ms) => async h => {
+    const hs = $(".house"); hs.innerHTML = "";
+    try { if (typeof window[fn] !== "function") throw 0; window[fn](hs); } catch (e) { hs.innerHTML = '<div class="ph0">scene</div>'; }
+    await h.w(ms);
+  };
   const SEQ = [
+    scene("drawHouse", 9000),
+    scene("drawNight", 14500),
     async h => { // 1 turn on
       await h.w(500); await h.tap($(".mn"), () => { S.on = 1; prefill(performance.now()); S.H = []; });
       await h.w(900); await h.mv($(".gv"), 900, 40, 20); await h.w(1000);
@@ -271,12 +303,9 @@ function start() {
       await h.w(500); S.cry = 1;
       await h.until(() => S.sil); await h.w(1500); S.cry = 0; await h.w(300);
     },
-    async h => { // 5 house
-      const hs = $(".house"); hs.innerHTML = "";
-      try { if (typeof window.drawHouse !== "function") throw 0; window.drawHouse(hs); } catch (e) { hs.innerHTML = '<div class="ph0">house</div>'; }
-    },
+    async h => { await h.w(1); }, // ready
   ];
-  const SETUP = [{ on: 0, line: .7 }, { on: 1, line: .78 }, { on: 1, line: .92, pmin: .12, pmax: .88 }, { on: 1, line: .4, pmin: .3, pmax: .75 }, { on: 1, line: .4 }];
+  const SETUP = [{ on: 0 }, { on: 0 }, { on: 0, line: .7 }, { on: 1, line: .78 }, { on: 1, line: .92, pmin: .12, pmax: .88 }, { on: 1, line: .4, pmin: .3, pmax: .75 }, { on: 1, line: .4 }];
 
   function finish() { try { localStorage.setItem("tutDone", "1"); } catch (e) {} stop(); }
   const M = () => window.TutorialMusic, snd = $(".snd"), wel = $(".wel");
@@ -293,11 +322,12 @@ function start() {
     if (n > 0) try { M() && M().ding(); } catch (e) {}
     Object.assign(S, { cry: 0, cv: 0, al: 0, sil: 0, latch: 0, above: 0, mk: 0, pmin: .15, pmax: .85, lv: 0, H: [] }, SETUP[n]);
     if (S.on) prefill(performance.now());
-    el.classList.toggle("f", n === N - 1);
-    hand.style.opacity = n === N - 1 ? 0 : 1;
+    const demo = n >= 2 && n < N - 1;
+    el.classList.toggle("sc", n < 2); el.classList.toggle("rd", n === N - 1);
+    hand.style.opacity = demo ? 1 : 0;
     [...dots.children].forEach((d, i) => d.className = i === n ? "on" : i < n ? "d" : "");
-    cap.textContent = CAPS[n]; cap.style.animation = "none"; void cap.offsetWidth; cap.style.animation = "";
-    if (n === 0) { hx = innerWidth / 2; hy = innerHeight + 60; put(); }
+    cap.innerHTML = demo ? `<span>${CAPS[n]}</span>` : ""; cap.style.display = demo ? "block" : "none";
+    if (n === 2) { hx = innerWidth * .5; hy = innerHeight * .6; hand.classList.remove("zi"); void hand.offsetWidth; hand.classList.add("zi"); put(); } else place();
     (async () => {
       try { await SEQ[n](mk(id)); if (n < N - 1) { await mk(id).w(700); go(n + 1); } }
       catch (e) { if (e !== "stale") console.error(e); }

@@ -106,6 +106,14 @@ body.on #main{color:var(--on)}
 #alarm{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:48px 20px max(24px,env(safe-area-inset-bottom));z-index:30;background:var(--bad);animation:flash 1s steps(1) infinite;text-align:center}
 body.alarm #alarm{display:flex}
 @keyframes flash{50%{background:#5a0010}}
+#alarm .spk{width:96px;height:80px;margin:0 auto 10px;display:block;color:#fff;overflow:visible;animation:sbeat .5s ease-in-out infinite}
+#alarm .spk .b{fill:currentColor}
+#alarm .spk path:not(.b){fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;opacity:0;animation:sarc 1s ease-out infinite}
+#alarm .spk .a2{animation-delay:.18s!important}#alarm .spk .a3{animation-delay:.36s!important}
+body.test #alarm .spk{display:none}
+@keyframes sarc{0%{opacity:0}35%{opacity:1}100%{opacity:0}}
+@keyframes sbeat{50%{transform:scale(1.12)}}
+@media (prefers-reduced-motion:reduce){#alarm .spk,#alarm .spk path{animation:none!important}#alarm .spk path{opacity:1!important}}
 #alarm h2{font-size:48px;margin:0;line-height:1.1}
 #alarm p{font-size:22px;margin:10px 0 0}
 #alarm .tag{display:none;background:var(--warn);color:#201400;padding:10px 20px;border-radius:999px;font-weight:800;font-size:20px;margin-bottom:12px}
@@ -201,7 +209,7 @@ body.ios .novib{display:none}
 <div id="dim"><b>ON</b><span id="dimTxt">Quiet</span><span>Tap to see the screen</span></div>
 
 <div id="alarm">
-  <div><span class="tag">SILENT</span><h2 id="alarmTitle">Baby is crying</h2><p id="alarmSub"></p></div>
+  <div><svg class="spk" viewBox="0 0 28 24"><path class="b" d="M11 5 6 9H3v6h3l5 4z"/><path class="a1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="a2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="a3" d="M21.5 2.5a13 13 0 0 1 0 19"/></svg><span class="tag">SILENT</span><h2 id="alarmTitle">Baby is crying</h2><p id="alarmSub"></p></div>
   <div class="abtns"><button id="stop">STOP</button><button id="toTest">Silence &amp; adjust settings<small>turns on Silent</small></button></div>
 </div>
 
@@ -230,6 +238,7 @@ body.ios .novib{display:none}
 </div></div>
 
 <script src="house.js"></script>
+<script src="night.js"></script>
 <script src="music.js"></script>
 <script src="tutorial.js"></script>
 <script>
