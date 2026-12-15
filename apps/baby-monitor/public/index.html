@@ -405,11 +405,14 @@ async function lockScreen() {
 
 const banner = t => { const g = $("#gapB"); g.textContent = t; g.hidden = !t; };
 $("#gapB").onclick = () => banner("");
+let bT = 0;
 function gapped(ms, now) {
+  if (ms < 5000) return;
   const why = hidAt ? "Screen locked or app left." : "The phone paused the app.";
-  const txt = `Not listening ${mmss(ms / 1000)} (${clock(now - ms)}–${clock(now)}). ${why}`;
-  wlog("gap", txt);
-  banner(txt);
+  wlog("gap", `Not listening ${mmss(ms / 1000)} (${clock(now - ms)}–${clock(now)}). ${why}`);
+  if (ms < 30000) return;
+  banner(`Not listening for ${mmss(ms / 1000)} (${clock(now - ms)}–${clock(now)}). Tap to dismiss.`);
+  clearTimeout(bT); bT = setTimeout(() => banner(""), 30000);
 }
 const WK = { gap: "Not listening", lost: "Screen lock lost", refused: "Screen lock refused", restored: "Screen lock restored" };
 function drawWlog() {
