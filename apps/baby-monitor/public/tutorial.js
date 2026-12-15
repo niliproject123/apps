@@ -6,7 +6,7 @@ const CSS = `
 #tut{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;color:#f3eeff;font:600 18px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 70% at 20% 0,#3a1670 0,#190b44 45%,#0a0a26 100%);touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
 #tut *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 #tut button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;padding:0}
-#tut .top{width:100%;max-width:440px;height:48px;flex:none;display:flex;align-items:center;justify-content:center}
+#tut .top{position:relative;z-index:11;width:100%;max-width:440px;height:48px;flex:none;display:flex;align-items:center;justify-content:center}
 #tut .dots{display:flex;gap:8px}
 #tut .dots i{position:relative;width:9px;height:9px;border-radius:5px;background:#ffffff33;transition:all .3s;cursor:pointer}
 #tut .dots i::after{content:"";position:absolute;inset:-14px -4px}
@@ -39,8 +39,8 @@ const CSS = `
 #tut .kn svg{width:17px;height:17px}
 #tut .kn .xm,#tut .sl.mu .kn .sp,#tut .sl.mu .t1{display:none}
 #tut .sl.mu .kn .xm{display:block}
-#tut .sl.mu .tr::before{opacity:0}
-#tut .sl.mu .t2{opacity:1}
+#tut .sl.mu .tr::before{background:linear-gradient(90deg,#ffd76a,#ff9f43);box-shadow:0 0 18px #ffc94dcc}
+#tut .sl.mu .t2{opacity:1;color:#3a2200}
 #tut .stt{flex:none;height:26px;text-align:center;font-size:16px;color:#a89bd6}
 #tut .pl{display:inline-block;padding:2px 12px;border-radius:12px;font-weight:800;font-size:14px;color:#fff;background:#ff3d7f}
 #tut .pl.r{animation:tblink 1s steps(1) infinite}
@@ -62,6 +62,7 @@ const CSS = `
 #tut .thr em{position:absolute;left:-17px;top:calc(50% - 17px);width:34px;height:34px;border-radius:50%;background:#ff4fa3;border:4px solid #150a38;box-shadow:0 0 14px #ff4fa3aa}
 #tut .bd{position:absolute;top:0;bottom:0;background:#28e0d044;text-decoration:none;border-radius:8px}
 #tut .h1,#tut .h2{position:absolute;top:0;bottom:0;width:0;text-decoration:none}
+#tut .h1::before,#tut .h2::before{content:"";position:absolute;top:-6px;bottom:-6px;left:-3px;width:6px;border-radius:3px;background:#28e0d0;box-shadow:0 0 10px #28e0d0aa}
 #tut .pbar em{position:absolute;left:-14px;top:calc(50% - 14px);width:28px;height:28px;border-radius:50%;background:#28e0d0;border:3px solid #150a38;box-shadow:0 0 12px #28e0d088}
 #tut .al{position:absolute;inset:0;z-index:3;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:9% 7% 7%;text-align:center;background:#ff3d7f;animation:tflash 1s steps(1) infinite}
 #tut .al.on{display:flex}
@@ -74,6 +75,14 @@ const CSS = `
 #tut .nav button:active{background:#ffffff40!important}
 #tut .nav svg{width:18px;height:18px}
 #tut.w .nav{display:none}
+#tut .nav .pp{min-width:44px;width:44px;padding:0!important;border-radius:50%}
+#tut .nav .pp svg{width:20px;height:20px}
+#tut:not(.pz) .pp .pl2,#tut.pz .pp .ps{display:none}
+#tut.rd .nav .pp{visibility:hidden}
+#tut.pz *{animation-play-state:paused!important}
+#tut .pzb{position:absolute;top:58px;left:50%;transform:translateX(-50%);z-index:14;padding:5px 14px;border-radius:16px;background:#000b;border:1px solid #ffffff44;font-size:14px;font-weight:800;display:none;pointer-events:none}
+#tut.pz .pzb{display:block}
+#tut .zm{position:fixed;z-index:5;pointer-events:none;background:radial-gradient(120% 70% at 20% 0,#3a1670 0,#190b44 45%,#0a0a26 100%);border:3px solid #28e0d0;box-shadow:0 0 30px #28e0d0aa;box-sizing:border-box}
 #tut.rd .nav .nx{visibility:hidden}
 #tut .intro{display:none;flex:1 1 0;width:100%;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:0 10px}
 #tut .scn.it .intro{display:flex}
@@ -148,7 +157,7 @@ const HTML = `<div class="top"><div class="dots"></div></div><button class="skip
 <div class="al"><div><svg class="spk" viewBox="0 0 28 24"><path class="b" d="M11 5 6 9H3v6h3l5 4z"/><path class="a1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="a2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="a3" d="M21.5 2.5a13 13 0 0 1 0 19"/></svg><h2>Baby is crying</h2><p>Alert!</p></div><button class="stop">STOP</button></div>
 </div></div>
 <div class="scn"><div class="intro"><h2></h2><p></p></div><div class="house"></div></div><div class="rdy"><img src="icon.svg" alt=""><h2>${READY}</h2><button class="start">Start</button></div>
-<div class="nav"><button class="bk" aria-label="Back"><svg viewBox="0 0 24 24" ${SPK}><path d="m15 5-7 7 7 7"/></svg>Back</button><button class="nx" aria-label="Next">Next<svg viewBox="0 0 24 24" ${SPK}><path d="m9 5 7 7-7 7"/></svg></button></div>
+<div class="pzb">Paused</div><div class="nav"><button class="bk" aria-label="Back"><svg viewBox="0 0 24 24" ${SPK}><path d="m15 5-7 7 7 7"/></svg>Back</button><button class="pp" aria-label="Pause"><svg class="ps" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg><svg class="pl2" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg></button><button class="nx" aria-label="Next">Next<svg viewBox="0 0 24 24" ${SPK}><path d="m9 5 7 7-7 7"/></svg></button></div>
 <div class="hand">${HAND}</div>`;
 const CAPS = ["", "", "Turn it on", "Above the line = alert", "Only these pitches count", "Muted: no sound", ""];
 const WIN = 12000, STEP = 90, N = 7;
@@ -167,6 +176,8 @@ function start() {
   const hand = $(".hand"), cap = $(".cap"), dots = $(".dots"), sl = $(".sl"), tr = $(".tr"), alEl = $(".al");
   dots.innerHTML = "<i></i>".repeat(N);
   const S = { on: 0, line: .7, pmin: .15, pmax: .85, mk: 0, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, above: 0, H: [], last: 0, lv: 0 };
+  let paused = 0, pAt = 0, pOff = 0, musicWas = 0;
+  const vnow = () => (paused ? pAt : performance.now()) - pOff;
   let lastSt = "", tok = 0, cur = 0, alive = 1, hx = innerWidth / 2, hy = innerHeight + 60, raf = 0;
   const rnd = Math.random, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const place = () => {
@@ -237,7 +248,7 @@ function start() {
   function frame(now) {
     if (!alive) return;
     raf = requestAnimationFrame(frame);
-    const T = performance.now();
+    const T = vnow();
     if (S.on) { if (T - S.last > 1000) S.last = T - STEP; while (T - S.last >= STEP) { S.last += STEP; sample(S.last); } }
     el.classList.toggle("on", !!S.on); el.classList.toggle("al", !!S.al);
     $(".mn small").textContent = S.on ? "ON" : "OFF";
@@ -259,12 +270,12 @@ function start() {
   // ---- animation helpers (stale-safe: reject when step changed) ----
   const mk = id => {
     const chk = () => { if (id !== tok || !alive) throw "stale"; };
-    const w = ms => new Promise((ok, no) => setTimeout(() => (id === tok && alive) ? ok() : no("stale"), ms * sp));
+    const w = ms => new Promise((ok, no) => { const t0 = vnow(), d = ms * sp; const f = () => { if (id !== tok || !alive) return no("stale"); vnow() - t0 >= d ? ok() : setTimeout(f, 30); }; f(); });
     const tw = (ms, f) => new Promise((ok, no) => {
-      const t0 = performance.now(), d = ms * sp;
+      const t0 = vnow(), d = ms * sp;
       const fr = () => {
         if (id !== tok || !alive) return no("stale");
-        const t = clamp((performance.now() - t0) / d, 0, 1);
+        const t = clamp((vnow() - t0) / d, 0, 1);
         f(t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
         t < 1 ? requestAnimationFrame(fr) : ok();
       };
@@ -288,18 +299,29 @@ function start() {
 
   // ---- the steps ----
   const words = t => { let i = 0; return t.split(" ").map(w => "<em>" + [...w].map(c => `<span style="--i:${i++}">${c}</span>`).join("") + "</em>").join(" "); };
-  const scene = (fn, ms, title, sub) => async h => {
+  const zoomIn = async h => { // the phone on the nightstand grows until it fills the screen
+    const ph = $(".house .nt-phone rect"); if (!ph) return;
+    const r = ph.getBoundingClientRect(), scn = $(".scn"), sr = scn.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+    const z = document.createElement("div"); z.className = "zm"; z.innerHTML = '<img src="icon.svg" alt="" style="position:absolute;left:50%;top:50%;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:26px;box-shadow:0 0 40px #8b5cffaa;opacity:0">'; el.appendChild(z); const zi = z.firstChild;
+    scn.style.transformOrigin = `${r.left + r.width / 2 - sr.left}px ${r.top + r.height / 2 - sr.top}px`;
+    await h.tw(1400, k => {
+      scn.style.transform = `scale(${1 + k * 2.5})`; scn.style.opacity = String(1 - k * .85);
+      zi.style.opacity = String(Math.max(0, (k - .55) * 2.2)); z.style.cssText = `left:${r.left * (1 - k)}px;top:${r.top * (1 - k)}px;width:${r.width + (vw - r.width) * k}px;height:${r.height + (vh - r.height) * k}px;border-radius:${Math.max(0, 7 * (1 - k))}px;border-width:${3 * (1 - k)}px`;
+    });
+  };
+  const scene = (fn, ms, title, sub, zoom) => async h => {
     const hs = $(".house"), scn = $(".scn"); hs.innerHTML = "";
     $(".intro h2").innerHTML = words(title); $(".intro p").textContent = sub; scn.classList.add("it");
     await h.w(2600); scn.classList.remove("it");
     try { if (typeof window[fn] !== "function") throw 0; window[fn](hs); } catch (e) { hs.innerHTML = '<div class="ph0">scene</div>'; }
     await h.w(ms);
+    if (zoom) await zoomIn(h);
   };
   const SEQ = [
-    scene("drawHouse", 9000, "Listen from any room", "Your earbud becomes the baby's microphone."),
-    scene("drawNight", 18000, "Sleep next to your baby", "Get an alert, feed him, back to sleep."),
+    scene("drawHouse", 6500, "Remotely alerts when he cries", "Earbud or headphones = microphone."),
+    scene("drawNight", 16500, "Sleep feeding", "He stirs, you get the alert, feed him, back to sleep.", 1),
     async h => { // 1 turn on
-      await h.w(500); await h.tap($(".mn"), () => { S.on = 1; prefill(performance.now()); S.H = []; });
+      await h.w(500); await h.tap($(".mn"), () => { S.on = 1; prefill(vnow()); S.H = []; });
       await h.w(900); await h.mv($(".gv"), 900, 40, 20); await h.w(1000);
     },
     async h => { // 2 volume line + alert
@@ -324,6 +346,13 @@ function start() {
   ];
   const SETUP = [{ on: 0 }, { on: 0 }, { on: 0, line: .7 }, { on: 1, line: .78 }, { on: 1, line: .92, pmin: .12, pmax: .88 }, { on: 1, line: .4, pmin: .3, pmax: .75 }, { on: 1, line: .4 }];
 
+  function setPause(v) {
+    v = v ? 1 : 0; if (v === paused) return;
+    if (v) { pAt = performance.now(); paused = 1; } else { pOff += performance.now() - pAt; paused = 0; }
+    el.classList.toggle("pz", !!paused); $(".pp").setAttribute("aria-label", paused ? "Play" : "Pause");
+    try { const m = M(); if (paused) { musicWas = m && m.isOn() ? 1 : 0; if (musicWas) m.toggle(); } else if (musicWas) { musicWas = 0; m && m.toggle(); } } catch (e) {}
+    sndUi();
+  }
   function finish() { try { localStorage.setItem("tutDone", "1"); } catch (e) {} stop(); }
   const M = () => window.TutorialMusic, snd = $(".snd"), wel = $(".wel");
   const sndUi = () => snd.classList.toggle("off", !(M() && M().isOn()));
@@ -335,10 +364,12 @@ function start() {
   }
   function go(n) {
     if (n >= N) return finish();
-    cur = n; const id = ++tok;
+    setPause(0); cur = n; const id = ++tok;
+    el.querySelectorAll(".zm").forEach(z => { z.style.transition = "opacity .5s"; z.style.opacity = 0; setTimeout(() => z.remove(), 550); });
+    { const sc = $(".scn"); sc.style.transform = sc.style.opacity = ""; }
     if (n > 0) try { M() && M().ding(); } catch (e) {}
     Object.assign(S, { cry: 0, cv: 0, al: 0, sil: 0, latch: 0, above: 0, mk: 0, pmin: .15, pmax: .85, lv: 0, H: [] }, SETUP[n]);
-    if (S.on) prefill(performance.now());
+    if (S.on) prefill(vnow());
     const demo = n >= 2 && n < N - 1;
     el.classList.toggle("sc", n < 2); el.classList.toggle("rd", n === N - 1);
     hand.style.opacity = demo ? 1 : 0;
@@ -353,9 +384,9 @@ function start() {
 
   const jump = n => { if (cur < 0) { clearTimeout(wt); clearTimeout(wt2); el.classList.remove("w"); cur = 0; } hand.classList.remove("dn"); go(clamp(n, 0, N - 1)); };
   const onClick = e => { if (e.target.closest(".snd")) { try { M() && M().toggle(); } catch (x) {} return sndUi(); } if (e.target.closest(".skip")) return finish();
-    if (e.target.closest(".nav .bk")) return jump(cur - 1); if (e.target.closest(".nav .nx")) return jump(cur + 1);
-    const dt = e.target.closest(".dots i"); if (dt) return jump([...dots.children].indexOf(dt)); if (cur < 0) return begin(); if (e.target.closest(".start")) return finish(); if (cur < N - 1) go(cur + 1); };
-  const onKey = e => { if (e.key === "Escape") finish(); else if (e.key === "ArrowLeft") jump(cur - 1); else if (e.key === "ArrowRight") jump(cur + 1); };
+    if (e.target.closest(".nav .pp")) return setPause(!paused); if (e.target.closest(".nav .bk")) return jump(cur - 1); if (e.target.closest(".nav .nx")) return jump(cur + 1);
+    const dt = e.target.closest(".dots i"); if (dt) return jump([...dots.children].indexOf(dt)); if (cur < 0) return begin(); if (e.target.closest(".start")) return finish(); if (cur < N - 1) setPause(!paused); };
+  const onKey = e => { if (e.key === "Escape") finish(); else if (e.key === " ") { e.preventDefault(); if (cur >= 0 && cur < N - 1) setPause(!paused); } else if (e.key === "ArrowLeft") jump(cur - 1); else if (e.key === "ArrowRight") jump(cur + 1); };
   let rt = 0; const onResize = () => { clearTimeout(rt); rt = setTimeout(() => alive && go(cur), 250); };
   el.addEventListener("click", onClick); addEventListener("keydown", onKey); addEventListener("resize", onResize);
   kill = () => { alive = 0; tok++; clearTimeout(wt); clearTimeout(wt2); try { M() && M().stop(); } catch (e) {} cancelAnimationFrame(raf); clearTimeout(rt); removeEventListener("keydown", onKey); removeEventListener("resize", onResize); el.remove(); css.remove(); };

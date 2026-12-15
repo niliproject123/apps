@@ -153,17 +153,23 @@ window.drawHouse = function (el) {
     '<path class="hb-tear hb-fx" d="M39 62q-3.500 5 0 6.500q3.500-1.500 0-6.500z" fill="#7fdcff"/><path class="hb-tear hb-tear2 hb-fx" d="M65 62q-3.500 5 0 6.500q3.500-1.500 0-6.500z" fill="#7fdcff"/></g>' +
     '</g>' +
     '<g class="hb-zz"><text class="hb-z hb-fx" x="72" y="46">z</text><text class="hb-z hb-z2 hb-fx" x="82" y="38">z</text><text class="hb-z hb-z3 hb-fx" x="92" y="30">z</text></g>' +
-    '<g class="hb-noise">' + wave(18, 1) + wave(27, 2) + wave(36, 3) + '<text class="hb-waaa hb-fx" x="90" y="126">Waaa!</text></g>';
+    '<g class="hb-noise">' + wave(18, 1) + wave(27, 2) + wave(36, 3) + '<text class="hb-waaa hb-fx" x="52" y="160" text-anchor="middle">Waaa!</text></g>';
 
   var earbud =
-    '<text class="hb-t" x="150" y="34" text-anchor="middle">Your earbud</text>' +
-    '<path d="M150 41V66" fill="none" stroke="#ffc94d" stroke-width="3" stroke-linecap="round" marker-end="url(#hb-arr)"/>' +
-    '<g class="hb-mic"><circle class="hb-mring hb-fx" cx="150" cy="96" r="20" fill="none" stroke="#3df5a0" stroke-width="3"/><circle cx="150" cy="96" r="21" fill="#3df5a0" opacity=".3"/></g>' +
+    '<text class="hb-t" x="158" y="34" text-anchor="middle" textLength="124" lengthAdjust="spacingAndGlyphs">Earbud or headphones</text>' +
+    '<path d="M130 41V66" fill="none" stroke="#ffc94d" stroke-width="3" stroke-linecap="round" marker-end="url(#hb-arr)"/><path d="M190 41V66" fill="none" stroke="#ffc94d" stroke-width="3" stroke-linecap="round" marker-end="url(#hb-arr)"/>' +
+    '<g transform="translate(-20 0)"><g class="hb-mic"><circle class="hb-mring hb-fx" cx="150" cy="96" r="20" fill="none" stroke="#3df5a0" stroke-width="3"/><circle cx="150" cy="96" r="21" fill="#3df5a0" opacity=".3"/></g>' +
     '<g filter="url(#hb-glow)"><rect x="144" y="98" width="12" height="32" rx="6" fill="url(#hb-ear)" transform="rotate(-16 150 96)"/>' +
     '<circle cx="150" cy="94" r="16" fill="url(#hb-ear)"/><circle cx="150" cy="94" r="7.500" fill="#8b5cff" opacity=".5"/></g>' +
     '<circle cx="171" cy="116" r="11" fill="#ffc94d" stroke="#2a1166" stroke-width="2"/>' +
-    '<g fill="none" stroke="#2a1166" stroke-width="1.8" stroke-linecap="round"><rect x="168.500" y="109.500" width="5" height="9" rx="2.500" fill="#2a1166"/><path d="M165.500 116a5.500 5.500 0 0 0 11 0M171 122v3"/></g>' +
-    '<text class="hb-t" x="143" y="153" text-anchor="middle">= microphone</text>';
+    '<g fill="none" stroke="#2a1166" stroke-width="1.8" stroke-linecap="round"><rect x="168.500" y="109.500" width="5" height="9" rx="2.500" fill="#2a1166"/><path d="M165.500 116a5.500 5.500 0 0 0 11 0M171 122v3"/></g></g>' +
+    /* headphones: band + two cups, glowing like the earbud while it listens */
+    '<g class="hb-mic"><circle class="hb-mring hb-fx" cx="190" cy="98" r="22" fill="none" stroke="#3df5a0" stroke-width="3"/><circle cx="190" cy="98" r="23" fill="#3df5a0" opacity=".3"/></g>' +
+    '<g filter="url(#hb-glow)"><path d="M173 102C173 76 207 76 207 102" fill="none" stroke="url(#hb-ear)" stroke-width="5.500" stroke-linecap="round"/>' +
+    '<rect x="167" y="95" width="12" height="22" rx="6" fill="url(#hb-ear)"/><rect x="201" y="95" width="12" height="22" rx="6" fill="url(#hb-ear)"/>' +
+    '<rect x="170" y="100" width="6" height="12" rx="3" fill="#8b5cff" opacity=".55"/><rect x="204" y="100" width="6" height="12" rx="3" fill="#8b5cff" opacity=".55"/></g>' +
+    '<path d="M146 112L160 106M178 118L164 106" fill="none" stroke="#6bfff0" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 5" opacity=".8"/>' +
+    '<text class="hb-t" x="158" y="153" text-anchor="middle">= microphone</text>';
 
   var link = '<path d="' + LINK + '" fill="none" stroke="#28e0d0" stroke-width="9" opacity=".16" stroke-linecap="round"/>' +
     '<path class="hb-dash" d="' + LINK + '" fill="none" stroke="#6bfff0" stroke-width="2.5" stroke-linecap="round" opacity=".75"/>' +
@@ -194,9 +200,9 @@ window.drawHouse = function (el) {
     '<text class="hb-t" x="133" y="266" text-anchor="middle" fill="#fff">Alert!</text></g>';
 
   var caption = '<rect x="8" y="456" width="344" height="36" rx="18" fill="#8b5cff" opacity=".24"/>' +
-    '<text class="hb-cap" x="180" y="479" text-anchor="middle" textLength="318" lengthAdjust="spacingAndGlyphs">Earbud = microphone. Works from another room.</text>';
+    '<text class="hb-cap" x="180" y="479" text-anchor="middle" textLength="330" lengthAdjust="spacingAndGlyphs">Earbud or headphones = mic. Works from another room.</text>';
 
   el.innerHTML = '<svg viewBox="0 0 360 500" width="100%" style="display:block;width:100%;height:auto" xmlns="http://www.w3.org/2000/svg" role="img" ' +
-    'aria-label="Top-down home: the baby cries in the nursery, the earbud next to the crib works as a microphone and sends the sound by Bluetooth to your phone in the living room, where the alert rings">' +
+    'aria-label="Top-down home: the baby cries in the nursery, the earbud or headphones next to the crib work as a microphone and sends the sound by Bluetooth to your phone in the living room, where the alert rings">' +
     '<style>' + css + '</style>' + defs + floors + furniture + walls + baby + earbud + link + person + caption + '</svg>';
 };
