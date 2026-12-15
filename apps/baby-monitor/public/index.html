@@ -280,7 +280,7 @@ let presets = store("presets") || {};
 for (const n in presets) fixCfg(presets[n]);
 const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const current = () => Object.keys(presets).find(n => KEYS.every(k => presets[n][k] === cfg[k]));
-const idle = () => log[0] ? `Last alarm ${day(log[0].t)}${clock(log[0].t)}` : "";
+const idle = () => "";
 
 const timing = c => { const f = fixCfg({ ...c }); return f.mode === "count" ? [`Count ${f.cnt} in ${f.win} sec`] : [`Crying ${f.after.toFixed(1)} sec`, `Interval ${f.interval.toFixed(1)} sec`]; };
 const sum = c => [`Line ${Number(c.line).toFixed(1)}`, `Pitch ${c.pmin}–${c.pmax} Hz ${c.pitch ? "on" : "off"}`, ...timing(c), `Volume ${c.volume}`, `Vibrate ${c.vib ? "on" : "off"}`, `Dark ${c.dim ? "on" : "off"}`].join(" · ");
@@ -298,7 +298,7 @@ function view() {
   $("#main").setAttribute("aria-checked", on);
   if (!on) { B.classList.remove("heard", "dim", "haspitch", "talarm"); $("#lvl").style.width = 0; $("#small").textContent = idle() || (IOS && !navigator.standalone ? "Tip: Share → Add to Home Screen" : ""); }
   $("#thr").style.left = pos(lineDb(cfg.line)) + "%";
-  $("#lineV").textContent = cfg.line.toFixed(1);
+  $("#lineV").textContent = "";
   $("#afterV").textContent = `${cfg.after.toFixed(1)} sec`;
   $("#lock").setAttribute("aria-pressed", cfg.lock);
   $("#lock").innerHTML = cfg.lock
@@ -312,7 +312,7 @@ function view() {
   $("#winV").textContent = `${cfg.win} sec`;
   B.classList.toggle("m-count", cfg.mode === "count");
   B.classList.toggle("pfoff", !cfg.pitch);
-  $("#pitchV").textContent = `${cfg.pmin}–${cfg.pmax} Hz`;
+  $("#pitchV").textContent = "";
   $("#pf").setAttribute("aria-pressed", cfg.pitch);
   $("#pf").textContent = cfg.pitch ? "Filter on" : "Filter off";
   $("#band").style.left = pp(cfg.pmin) + "%";
@@ -469,7 +469,7 @@ function tick() {
   const due = count ? n >= cfg.cnt : (crying && now - ep.start >= cfg.after * 1000) || now < hold;
   B.classList.toggle("talarm", due && cfg.test);
   const hzt = hz ? ` · ${Math.round(hz)} Hz` : "";
-  const idleTxt = ["Quiet", idle()].filter(Boolean).join(" · ");
+  const idleTxt = "";
   status(due && cfg.test ? `ALARM (silent)${hzt}` : count ? (n ? `Over the line ${n} / ${cfg.cnt}${hzt}` : idleTxt) : crying ? `Crying ${Math.min((now - ep.start) / 1000, cfg.after).toFixed(1)} / ${cfg.after.toFixed(1)} sec${hzt}` : idleTxt);
   rec({ t: now, lv, hz, loud, a: due, trig: onset, hit });
   if (due && !cfg.test) ring("Baby is crying", "alert");
@@ -572,7 +572,6 @@ function graphs() {
     }
     g.font = `600 ${11 * d}px system-ui,sans-serif`; g.fillStyle = "#ffffff80";
     g.textAlign = "left"; g.fillText("1 min", 6 * d, H - 5 * d);
-    g.textAlign = "right"; g.fillText("now", W - 6 * d, H - 5 * d);
   }
 }
 
