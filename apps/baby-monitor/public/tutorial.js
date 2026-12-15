@@ -50,6 +50,7 @@ const CSS = `
 #tut .gs>*{flex:none}
 #tut .lb{display:flex;justify-content:space-between;align-items:center;font-size:15px;margin-bottom:7px}
 #tut .lb b{color:#ff4fa3;font-size:17px}
+#tut .lv,#tut .pv{direction:ltr;unicode-bidi:isolate}
 #tut .lb.c b{color:#28e0d0}
 #tut .gs>canvas{flex:1 1 0;min-height:30px;width:calc(100% - 8px);margin:12px 4px 0;border-radius:14px;background:#0a0624aa;display:block}
 #tut .mt,#tut .pbar{position:relative;margin:0 4px;border-radius:13px;background:#ffffff14}
@@ -153,24 +154,24 @@ const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="#f3eeff" stroke-width
 const SPK = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const HAND = '<svg viewBox="0 0 64 84"><g stroke="#d99a7c" stroke-width="2" stroke-linejoin="round" fill="#ffe3cf"><rect x="10" y="36" width="46" height="46" rx="18"/><ellipse cx="9" cy="54" rx="7" ry="11" transform="rotate(-18 9 54)"/><rect x="16" y="3" width="14" height="50" rx="7"/></g><rect x="17.5" y="34" width="11" height="14" fill="#ffe3cf"/><path d="M36 44v9M44 44v9" stroke="#d99a7c" stroke-width="2" stroke-linecap="round"/></svg>';
 const letters = t => [...t].map((c, i) => `<span style="--i:${i}">${c === " " ? "&nbsp;" : c}</span>`).join("");
-const WORD = letters("Baby Monitor"), READY = letters("You're ready!");
-const SND = `<button class="snd" aria-label="Music"><svg class="sp" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="xm" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></button>`;
-const HTML = `<div class="top"><div class="dots"></div></div><button class="skip">Skip</button>${SND}
-<div class="wel"><img src="icon.svg" alt=""><p>Welcome to</p><h1>${WORD}</h1><b style="left:16%;top:22%"></b><b style="right:14%;top:30%;animation-delay:.5s"></b><b style="left:22%;bottom:24%;animation-delay:1s"></b><b style="right:20%;bottom:18%;animation-delay:.3s"></b></div><div class="cap"></div>
+const WORD = letters("מוניטור תינוק"), READY = letters("אתם מוכנים!");
+const SND = `<button class="snd" aria-label="מוזיקה"><svg class="sp" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="xm" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></button>`;
+const HTML = `<div class="top"><div class="dots"></div></div><button class="skip">דלג</button>${SND}
+<div class="wel"><img src="icon.svg" alt=""><p>ברוכים הבאים</p><h1>${WORD}</h1><b style="left:16%;top:22%"></b><b style="right:14%;top:30%;animation-delay:.5s"></b><b style="left:22%;bottom:24%;animation-delay:1s"></b><b style="right:20%;bottom:18%;animation-delay:.3s"></b></div><div class="cap"></div>
 <div class="stg"><div class="fp">
-<div class="hd"><div class="mn"><small>OFF</small><i class="sw"></i></div><div class="gr">${GEAR}</div>
-<div class="sl"><span class="tr"><b class="t1">Sound on</b><b class="t2">Muted</b><i class="kn"><svg class="sp" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="xm" viewBox="0 0 24 24" ${SPK} style="display:none"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></div></div>
+<div class="hd"><div class="mn"><small>כבוי</small><i class="sw"></i></div><div class="gr">${GEAR}</div>
+<div class="sl"><span class="tr"><b class="t1">צליל פועל</b><b class="t2">מושתק</b><i class="kn"><svg class="sp" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="xm" viewBox="0 0 24 24" ${SPK} style="display:none"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></div></div>
 <div class="stt"><span class="st"></span></div>
 <div class="cd">
-<div class="gs"><div class="lb"><span>Alarm line</span><b class="lv"></b></div><div class="mt"><i class="lvl"></i><u class="thr"><em></em></u></div><canvas class="gv"></canvas></div>
-<div class="gs"><div class="lb c"><span>Pitch</span><b class="pv"></b></div><div class="pbar"><s class="bd"></s><u class="h1"><em></em></u><u class="h2"><em></em></u></div><canvas class="gp"></canvas></div>
-<div class="cr"><div class="lbx"><span>Count</span><b class="cv"></b></div><div class="rg"><i class="rf rfc"></i><u class="kc"><em></em></u></div></div>
-<div class="cr"><div class="lbx"><span>Window</span><b class="wv"></b></div><div class="rg"><i class="rf rfw"></i><u class="kw"><em></em></u></div></div>
+<div class="gs"><div class="lb"><span>קו התראה</span><b class="lv"></b></div><div class="mt"><i class="lvl"></i><u class="thr"><em></em></u></div><canvas class="gv"></canvas></div>
+<div class="gs"><div class="lb c"><span>גובה צליל</span><b class="pv"></b></div><div class="pbar"><s class="bd"></s><u class="h1"><em></em></u><u class="h2"><em></em></u></div><canvas class="gp"></canvas></div>
+<div class="cr"><div class="lbx"><span>ספירה</span><b class="cv"></b></div><div class="rg"><i class="rf rfc"></i><u class="kc"><em></em></u></div></div>
+<div class="cr"><div class="lbx"><span>חלון</span><b class="wv"></b></div><div class="rg"><i class="rf rfw"></i><u class="kw"><em></em></u></div></div>
 </div>
-<div class="al"><div><svg class="spk" viewBox="0 0 28 24"><path class="b" d="M11 5 6 9H3v6h3l5 4z"/><path class="a1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="a2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="a3" d="M21.5 2.5a13 13 0 0 1 0 19"/></svg><h2>Baby is crying</h2><p>Alert!</p></div><button class="stop">STOP</button></div>
+<div class="al"><div><svg class="spk" viewBox="0 0 28 24"><path class="b" d="M11 5 6 9H3v6h3l5 4z"/><path class="a1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="a2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="a3" d="M21.5 2.5a13 13 0 0 1 0 19"/></svg><h2>התינוק בוכה</h2><p>התראה!</p></div><button class="stop">עצור</button></div>
 </div></div>
-<div class="scn"><div class="intro"><h2></h2></div><div class="ttl"><h2></h2></div><div class="house"></div></div><div class="rdy"><img src="icon.svg" alt=""><h2>${READY}</h2><button class="start">Start</button></div>
-<div class="pzb">Paused</div><div class="nav"><button class="bk" aria-label="Back"><svg viewBox="0 0 24 24" ${SPK}><path d="m15 5-7 7 7 7"/></svg>Back</button><button class="pp" aria-label="Pause"><svg class="ps" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg><svg class="pl2" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg></button><button class="nx" aria-label="Next">Next<svg viewBox="0 0 24 24" ${SPK}><path d="m9 5 7 7-7 7"/></svg></button></div>
+<div class="scn"><div class="intro"><h2></h2></div><div class="ttl"><h2></h2></div><div class="house"></div></div><div class="rdy"><img src="icon.svg" alt=""><h2>${READY}</h2><button class="start">התחלה</button></div>
+<div class="pzb">מושהה</div><div class="nav"><button class="bk" aria-label="הקודם"><svg viewBox="0 0 24 24" ${SPK}><path d="m9 5 7 7-7 7"/></svg>הקודם</button><button class="pp" aria-label="השהיה"><svg class="ps" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg><svg class="pl2" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg></button><button class="nx" aria-label="הבא">הבא<svg viewBox="0 0 24 24" ${SPK}><path d="m15 5-7 7 7 7"/></svg></button></div>
 <div class="hand">${HAND}</div>`;
 const WIN = 12000, STEP = 90, N = 4;
 const rm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -270,8 +271,8 @@ function start() {
     const T = vnow();
     if (S.on) { if (T - S.last > 1000) S.last = T - STEP; while (T - S.last >= STEP) { S.last += STEP; sample(S.last); } }
     el.classList.toggle("on", !!S.on); el.classList.toggle("al", !!S.al);
-    $(".mn small").textContent = S.on ? "ON" : "OFF";
-    const sth = S.sil ? `<span class="pl"><svg viewBox="0 0 24 24" ${SPK} style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>ALERT (silent)</span>` : S.al ? `<span class="pl r"><svg viewBox="0 0 24 24" ${SPK} style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>Crying!</span>` : S.on ? "Listening..." : "Off";
+    $(".mn small").textContent = S.on ? "פועל" : "כבוי";
+    const sth = S.sil ? `<span class="pl"><svg viewBox="0 0 24 24" ${SPK} style="width:14px;height:14px;vertical-align:-2px;margin-inline-end:5px"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>התראה (שקטה)</span>` : S.al ? `<span class="pl r"><svg viewBox="0 0 24 24" ${SPK} style="width:14px;height:14px;vertical-align:-2px;margin-inline-end:5px"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>בוכה!</span>` : S.on ? "מאזין..." : "כבוי";
     if (sth !== lastSt) $(".st").innerHTML = lastSt = sth;
     alEl.classList.toggle("on", !!S.al);
     sl.classList.toggle("mu", S.mk > .5); tr.style.setProperty("--k", S.mk);
@@ -283,7 +284,7 @@ function start() {
     $(".h1").style.left = S.pmin * 100 + "%"; $(".h2").style.left = S.pmax * 100 + "%";
     const hzf = f => Math.round((200 + f * 800) / 10) * 10;
     $(".pv").textContent = hzf(S.pmin) + "-" + hzf(S.pmax) + " Hz";
-    $(".cv").textContent = CNT() + (CNT() === 1 ? " time" : " times"); $(".wv").textContent = WINS() + " sec";
+    $(".cv").textContent = CNT() + (CNT() === 1 ? " פעם" : " פעמים"); $(".wv").textContent = WINS() + " שניות";
     $(".kc").style.left = $(".rfc").style.width = S.cf * 100 + "%"; $(".kw").style.left = $(".rfw").style.width = S.wf * 100 + "%";
     draw($(".gv"), true, T); draw($(".gp"), false, T);
   }
@@ -336,29 +337,29 @@ function start() {
     await h.w(2600); scn.classList.remove("it");
     try { if (typeof window[fn] !== "function") throw 0; window[fn](hs); } catch (e) { hs.innerHTML = '<div class="ph0">scene</div>'; }
     await h.w(ms);
-    if (zoom) { $(".ttl h2").innerHTML = words("Setup"); scn.classList.add("tt"); await h.w(2200); await zoomIn(h); scn.classList.remove("tt"); }
+    if (zoom) { $(".ttl h2").innerHTML = words("הגדרה"); scn.classList.add("tt"); await h.w(2200); await zoomIn(h); scn.classList.remove("tt"); }
   };
   const say = t => { cap.innerHTML = `<span>${t}</span>`; cap.style.display = "block"; place(); };
   const SEQ = [
-    scene("drawHouse", 6500, "Remotely alerts when the baby cries"),
-    scene("drawNight", 16500, "Sleep feeding", 1),
+    scene("drawHouse", 6500, "התראה מרחוק כשהתינוק בוכה"),
+    scene("drawNight", 16500, "האכלה בשינה", 1),
     async h => { // setup: one continuous take on the same graphs, ends with the alert
       const burst = async (n, on = 650, off = 450) => { for (let i = 0; i < n && !S.al; i++) { S.cry = 1; await h.w(on); S.cry = 0; await h.w(off); } };
-      await h.w(500); say("Turn it on");
+      await h.w(500); say("מפעילים");
       await h.tap($(".mn"), () => { S.on = 1; prefill(vnow()); S.H = []; });
-      await h.w(800); say("Above the line = alert");
+      await h.w(800); say("מעל הקו = התראה");
       await h.drag($(".thr em"), .78, .42, 1100, v => S.line = v);
       await burst(1); await h.w(300);
-      say("Only these pitches count");
+      say("רק הגבהים האלה נספרים");
       await h.drag($(".h1 em"), .12, .38, 900, v => S.pmin = v);
       await h.drag($(".h2 em"), .88, .68, 900, v => S.pmax = v);
       await burst(1); await h.w(300);
-      say("3 times in 3 sec = alert");
+      say("3 פעמים ב-3 שניות = התראה");
       await h.drag($(".kc em"), S.cf, 2 / 9, 900, v => S.cf = v);
       await h.drag($(".kw em"), S.wf, 2 / 59, 900, v => S.wf = v);
-      await h.w(500); say("Muted: no sound");
+      await h.w(500); say("מושתק: בלי צליל");
       await h.drag($(".kn"), 0, 1, 900, v => S.mk = v); await h.w(1100);
-      say("Sound on");
+      say("צליל פועל");
       await h.drag($(".kn"), 1, 0, 900, v => S.mk = v); await h.w(500);
       cap.style.display = "none"; hand.style.opacity = 0;
       for (let i = 0; i < 6 && !S.al; i++) await burst(3, 500, 350);
@@ -371,7 +372,7 @@ function start() {
   function setPause(v) {
     v = v ? 1 : 0; if (v === paused) return;
     if (v) { pAt = performance.now(); paused = 1; } else { pOff += performance.now() - pAt; paused = 0; }
-    el.classList.toggle("pz", !!paused); $(".pp").setAttribute("aria-label", paused ? "Play" : "Pause");
+    el.classList.toggle("pz", !!paused); $(".pp").setAttribute("aria-label", paused ? "המשך" : "השהיה");
     try { const m = M(); if (paused) { musicWas = m && m.isOn() ? 1 : 0; if (musicWas) m.toggle(); } else if (musicWas) { musicWas = 0; m && m.toggle(); } } catch (e) {}
     sndUi();
   }
@@ -408,7 +409,7 @@ function start() {
   const onClick = e => { if (e.target.closest(".snd")) { try { M() && M().toggle(); } catch (x) {} return sndUi(); } if (e.target.closest(".skip")) return finish();
     if (e.target.closest(".nav .pp")) return setPause(!paused); if (e.target.closest(".nav .bk")) return jump(cur - 1); if (e.target.closest(".nav .nx")) return jump(cur + 1);
     const dt = e.target.closest(".dots i"); if (dt) return jump([...dots.children].indexOf(dt)); if (cur < 0) return begin(); if (e.target.closest(".start")) return finish(); if (cur < N - 1) setPause(!paused); };
-  const onKey = e => { if (e.key === "Escape") finish(); else if (e.key === " ") { e.preventDefault(); if (cur >= 0 && cur < N - 1) setPause(!paused); } else if (e.key === "ArrowLeft") jump(cur - 1); else if (e.key === "ArrowRight") jump(cur + 1); };
+  const onKey = e => { if (e.key === "Escape") finish(); else if (e.key === " ") { e.preventDefault(); if (cur >= 0 && cur < N - 1) setPause(!paused); } else if (e.key === "ArrowRight") jump(cur - 1); else if (e.key === "ArrowLeft") jump(cur + 1); };
   let rt = 0; const onResize = () => { clearTimeout(rt); rt = setTimeout(() => alive && go(cur), 250); };
   el.addEventListener("click", onClick); addEventListener("keydown", onKey); addEventListener("resize", onResize);
   kill = () => { alive = 0; tok++; clearTimeout(wt); clearTimeout(wt2); try { M() && M().stop(); } catch (e) {} cancelAnimationFrame(raf); clearTimeout(rt); removeEventListener("keydown", onKey); removeEventListener("resize", onResize); el.remove(); css.remove(); };

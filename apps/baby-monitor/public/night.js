@@ -1,11 +1,12 @@
-/* Baby Monitor: animated top-down parents' bedroom at night (tutorial scene 2, sibling of house.js).
+/* Baby Monitor: animated top-down parents' bedroom at night (tutorial scene 2, sibling of house.js; Hebrew labels, safe inside an RTL page:
+   the svg is forced to direction:ltr so the layout is never mirrored, each label sets direction:rtl itself).
    window.drawNight(el) fills el with one responsive inline SVG (viewBox 360x500).
    Story loop (16.5 s): everyone sleeps -> baby stirs in his sleep (never cries) -> the phone on the nightstand rings ->
    parents wake -> one sits up and feeds him -> the clock runs 10 minutes -> back to bed, all asleep.
    With prefers-reduced-motion the un-animated base styles show the "alert" moment. */
 window.drawNight = function (el) {
   var FONT = 'system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
-  var D = '16.5s', ARROW = String.fromCharCode(8594), i;
+  var D = '16.5s', ARROW = String.fromCharCode(8592), i;
   /* The story was timed on a 14 s loop. q() stretches it to 16.5 s: +1.5 s of stirring before the alert (the baby only moves, he never cries)
      and +1 s so the alert rings longer. Percentages are original-timeline values. */
   var q = function (p) { var s = 14 * p / 100; if (p >= 15) s += 1.5; if (p >= 35) s += 1; return +(s / 16.5 * 100).toFixed(2); };
@@ -61,6 +62,7 @@ window.drawNight = function (el) {
 
   var css = [
     '.nt-t{font:700 15px ' + FONT + ';fill:#f3eeff}',
+    '.nt-t,.nt-cap,.nt-min10{direction:rtl;unicode-bidi:embed}',
     '.nt-cap{font:700 15px ' + FONT + ';fill:#f3eeff}',
     '.nt-z{font:800 15px ' + FONT + ';fill:#bfeaff}',
     '.nt-waaa{font:800 16px ' + FONT + ';fill:#ff6fb5}',
@@ -198,7 +200,7 @@ window.drawNight = function (el) {
     '<g class="nt-alert"><rect x="312" y="117" width="16" height="28" rx="2.500" fill="url(#nt-alertg)"/><path d="M320 123a4.500 4.500 0 0 0-4.500 4.500v5l-1.500 2.500h12l-1.500-2.500v-5A4.500 4.500 0 0 0 320 123zM318 137.500a2 2 0 0 0 4 0z" fill="#fff"/></g></g>' +
     '<g class="nt-bubble" style="transform-origin:318px 100px"><path d="M300 76L318 102L326 76z" fill="url(#nt-alertg)"/>' +
     '<rect x="266" y="48" width="76" height="32" rx="16" fill="url(#nt-alertg)" stroke="#fff" stroke-width="1.500"/>' +
-    '<text class="nt-t" x="304" y="69.500" text-anchor="middle" fill="#fff">Alert!</text></g>';
+    '<text class="nt-t" x="304" y="69.500" text-anchor="middle" fill="#fff">התראה!</text></g>';
 
   var clock = '<g class="nt-clock"><circle cx="40" cy="132" r="20" fill="#fff7e0" stroke="#ffc94d" stroke-width="4.500" filter="url(#nt-glowf)"/>' +
     '<circle class="nt-wedge" cx="40" cy="132" r="8" fill="none" stroke="#ff4fa3" stroke-width="16" opacity=".6" pathLength="360" stroke-dasharray="0 360" transform="rotate(-90 40 132)"/>' +
@@ -206,13 +208,13 @@ window.drawNight = function (el) {
     '<path d="M40 132H50" stroke="#2a1166" stroke-width="3.500" stroke-linecap="round"/>' +
     '<path class="nt-min" d="M40 132V117" stroke="#2a1166" stroke-width="2.600" stroke-linecap="round"/><circle cx="40" cy="132" r="2.600" fill="#ff4fa3"/></g>' +
     '<g class="nt-lapse"><g class="nt-pill" style="transform-origin:46px 190px"><rect x="14" y="174" width="66" height="30" rx="15" fill="#ffc94d" stroke="#fff" stroke-width="1.500"/>' +
-    '<text class="nt-min10" x="47" y="194.500" text-anchor="middle">10 min</text></g></g>';
+    '<text class="nt-min10" x="47" y="194.500" text-anchor="middle">10 דק׳</text></g></g>';
 
   var caption = '<rect x="8" y="456" width="344" height="36" rx="18" fill="#8b5cff" opacity=".24"/>' +
-    '<text class="nt-cap" x="180" y="479" text-anchor="middle" textLength="236" lengthAdjust="spacingAndGlyphs">Alert ' + ARROW + ' feed ' + ARROW + ' back to sleep.</text>';
+    '<text class="nt-cap" x="180" y="479" text-anchor="middle">התראה ' + ARROW + ' האכלה ' + ARROW + ' חזרה לישון</text>';
 
-  el.innerHTML = '<svg viewBox="0 0 360 500" width="100%" style="display:block;width:100%;height:auto" xmlns="http://www.w3.org/2000/svg" role="img" ' +
-    'aria-label="Top-down bedroom at night: the baby sleeping between the parents wriggles, the phone on the nightstand rings an alert, the parents wake up, feed him for ten minutes and everyone goes back to sleep">' +
+  el.innerHTML = '<svg viewBox="0 0 360 500" width="100%" style="display:block;width:100%;height:auto;direction:ltr" lang="he" xmlns="http://www.w3.org/2000/svg" role="img" ' +
+    'aria-label="מבט מלמעלה על חדר השינה בלילה: התינוק ישן בין ההורים ומתנועע, הטלפון על שידת הלילה מצלצל בהתראה, ההורים מתעוררים, מאכילים אותו עשר דקות וכולם חוזרים לישון">' +
     '<style>' + css + '</style>' + defs + room + walls +
     parent(122, '#5a2d1e', false, 'nt-p1') + sitBack + parent(238, '#a0643a', true, 'nt-p2') + baby + sitHands + fx + phone + clock + caption + '</svg>';
 };

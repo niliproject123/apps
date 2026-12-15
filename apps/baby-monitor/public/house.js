@@ -1,4 +1,5 @@
-/* Baby Monitor: animated top-down home for the tutorial's last screen.
+/* Baby Monitor: animated top-down home for the tutorial's last screen (Hebrew labels, safe inside an RTL page:
+   the svg is forced to direction:ltr so the layout is never mirrored, each label sets direction:rtl itself).
    window.drawHouse(el) fills el with one responsive inline SVG (viewBox 360x500).
    Story loop (8 s): baby sleeps -> wakes and cries -> the earbud's microphone hears it ->
    Bluetooth pulses run through the doorways -> the phone in the living room rings.
@@ -34,6 +35,7 @@ window.drawHouse = function (el) {
 
   var css = [
     '.hb-t{font:700 14px ' + FONT + ';fill:#f3eeff}',
+    '.hb-t,.hb-cap,.hb-waaa{direction:rtl;unicode-bidi:embed}',
     '.hb-cap{font:700 15px ' + FONT + ';fill:#f3eeff}',
     '.hb-z{font:800 14px ' + FONT + ';fill:#bfeaff}',
     '.hb-waaa{font:800 15px ' + FONT + ';fill:#ff6fb5}',
@@ -153,10 +155,10 @@ window.drawHouse = function (el) {
     '<path class="hb-tear hb-fx" d="M39 62q-3.500 5 0 6.500q3.500-1.500 0-6.500z" fill="#7fdcff"/><path class="hb-tear hb-tear2 hb-fx" d="M65 62q-3.500 5 0 6.500q3.500-1.500 0-6.500z" fill="#7fdcff"/></g>' +
     '</g>' +
     '<g class="hb-zz"><text class="hb-z hb-fx" x="72" y="46">z</text><text class="hb-z hb-z2 hb-fx" x="82" y="38">z</text><text class="hb-z hb-z3 hb-fx" x="92" y="30">z</text></g>' +
-    '<g class="hb-noise">' + wave(18, 1) + wave(27, 2) + wave(36, 3) + '<text class="hb-waaa hb-fx" x="52" y="160" text-anchor="middle">Waaa!</text></g>';
+    '<g class="hb-noise">' + wave(18, 1) + wave(27, 2) + wave(36, 3) + '<text class="hb-waaa hb-fx" x="52" y="160" text-anchor="middle">בואה!</text></g>';
 
   var earbud =
-    '<text class="hb-t" x="158" y="34" text-anchor="middle" textLength="124" lengthAdjust="spacingAndGlyphs">Earbud or headphones</text>' +
+    '<text class="hb-t" x="158" y="34" text-anchor="middle">אוזנייה או אוזניות</text>' +
     '<path d="M130 41V66" fill="none" stroke="#ffc94d" stroke-width="3" stroke-linecap="round" marker-end="url(#hb-arr)"/><path d="M190 41V66" fill="none" stroke="#ffc94d" stroke-width="3" stroke-linecap="round" marker-end="url(#hb-arr)"/>' +
     '<g transform="translate(-20 0)"><g class="hb-mic"><circle class="hb-mring hb-fx" cx="150" cy="96" r="20" fill="none" stroke="#3df5a0" stroke-width="3"/><circle cx="150" cy="96" r="21" fill="#3df5a0" opacity=".3"/></g>' +
     '<g filter="url(#hb-glow)"><rect x="144" y="98" width="12" height="32" rx="6" fill="url(#hb-ear)" transform="rotate(-16 150 96)"/>' +
@@ -169,7 +171,7 @@ window.drawHouse = function (el) {
     '<rect x="167" y="95" width="12" height="22" rx="6" fill="url(#hb-ear)"/><rect x="201" y="95" width="12" height="22" rx="6" fill="url(#hb-ear)"/>' +
     '<rect x="170" y="100" width="6" height="12" rx="3" fill="#8b5cff" opacity=".55"/><rect x="204" y="100" width="6" height="12" rx="3" fill="#8b5cff" opacity=".55"/></g>' +
     '<path d="M146 112L160 106M178 118L164 106" fill="none" stroke="#6bfff0" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 5" opacity=".8"/>' +
-    '<text class="hb-t" x="158" y="153" text-anchor="middle">= microphone</text>';
+    '<text class="hb-t" x="158" y="153" text-anchor="middle">= מיקרופון</text>';
 
   var link = '<path d="' + LINK + '" fill="none" stroke="#28e0d0" stroke-width="9" opacity=".16" stroke-linecap="round"/>' +
     '<path class="hb-dash" d="' + LINK + '" fill="none" stroke="#6bfff0" stroke-width="2.5" stroke-linecap="round" opacity=".75"/>' +
@@ -186,23 +188,23 @@ window.drawHouse = function (el) {
     '<circle cx="56" cy="332" r="5" fill="#ffd7b5"/><circle cx="76" cy="332" r="5" fill="#ffd7b5"/></g>' +
     '<g class="hb-head hb-fxc"><circle cx="66" cy="364" r="14" fill="#5a2d1e"/><path d="M57 357q9-6 18 0" fill="none" stroke="#8a5a3c" stroke-width="2.500" stroke-linecap="round"/>' +
     '<circle cx="52" cy="364" r="2.800" fill="#ffd7b5"/><circle cx="80" cy="364" r="2.800" fill="#ffd7b5"/></g>' +
-    '<text class="hb-t" x="150" y="377">You</text>' +
+    '<text class="hb-t" x="164" y="377" text-anchor="middle">את/ה</text>' +
     '<path d="M144 372H108" fill="none" stroke="#ffc94d" stroke-width="3" stroke-linecap="round" marker-end="url(#hb-arr)"/>' +
     /* Bluetooth badge */
     '<rect class="hb-bt" x="98" y="304" width="118" height="32" rx="16" fill="none" stroke="#5aa2ff" stroke-width="5" filter="url(#hb-glow)"/>' +
     '<rect x="98" y="304" width="118" height="32" rx="16" fill="#150a38" stroke="#5aa2ff" stroke-width="2"/>' +
     '<circle cx="115" cy="320" r="11" fill="#2f7bff"/>' +
     '<path d="M110 315L120 325L115 330V310L120 315L110 325" fill="none" stroke="#fff" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '<text class="hb-t" x="131" y="325" textLength="78" lengthAdjust="spacingAndGlyphs">Bluetooth on</text>' +
+    '<text class="hb-t" x="170" y="325" text-anchor="middle" style="font-size:13px">בלוטות׳ פעיל</text>' +
     /* alert bubble */
     '<g class="hb-bubble" style="transform-origin:96px 286px"><path d="M100 268L84 290L116 276z" fill="url(#hb-alertg)"/>' +
     '<rect x="96" y="246" width="74" height="30" rx="15" fill="url(#hb-alertg)" stroke="#fff" stroke-width="1.500"/>' +
-    '<text class="hb-t" x="133" y="266" text-anchor="middle" fill="#fff">Alert!</text></g>';
+    '<text class="hb-t" x="133" y="266" text-anchor="middle" fill="#fff">התראה!</text></g>';
 
   var caption = '<rect x="8" y="456" width="344" height="36" rx="18" fill="#8b5cff" opacity=".24"/>' +
-    '<text class="hb-cap" x="180" y="479" text-anchor="middle" textLength="330" lengthAdjust="spacingAndGlyphs">Earbud or headphones = mic. Works from another room.</text>';
+    '<text class="hb-cap" x="180" y="479" text-anchor="middle">אוזנייה או אוזניות = מיקרופון. עובד מחדר אחר.</text>';
 
-  el.innerHTML = '<svg viewBox="0 0 360 500" width="100%" style="display:block;width:100%;height:auto" xmlns="http://www.w3.org/2000/svg" role="img" ' +
-    'aria-label="Top-down home: the baby cries in the nursery, the earbud or headphones next to the crib work as a microphone and sends the sound by Bluetooth to your phone in the living room, where the alert rings">' +
+  el.innerHTML = '<svg viewBox="0 0 360 500" width="100%" style="display:block;width:100%;height:auto;direction:ltr" lang="he" xmlns="http://www.w3.org/2000/svg" role="img" ' +
+    'aria-label="מבט מלמעלה על הבית: התינוק בוכה בחדר התינוק, אוזנייה או אוזניות ליד העריסה משמשות כמיקרופון ושולחות את הקול בבלוטות׳ לטלפון שלך בסלון, והוא מצלצל בהתראה">' +
     '<style>' + css + '</style>' + defs + floors + furniture + walls + baby + earbud + link + person + caption + '</svg>';
 };

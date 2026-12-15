@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0f1a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Baby Monitor">
+<meta name="apple-mobile-web-app-title" content="מוניטור תינוק">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Baby Monitor</title>
+<title>מוניטור תינוק</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <style>
@@ -161,80 +161,93 @@ body.ios .ios-only{display:block}
 body.ios .novib{display:none}
 .ios-only p{margin:0 0 8px}
 .ver{color:var(--muted);font-size:13px;text-align:center}
+canvas,input[type=range],#meter,#pbar,#silent,#main .sw{direction:ltr}
+.card{position:relative}
+#offMsg{display:none;position:absolute;inset:0;z-index:6;border-radius:inherit;align-items:center;justify-content:center;background:linear-gradient(#150a38d9,#150a38f2);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);pointer-events:none;padding:20px;text-align:center}
+body:not(.on) #offMsg{display:flex}
+#offMsg .om{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:320px}
+#offMsg .pw{width:74px;height:74px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#ffffff14;border:2px solid var(--on);color:var(--on);box-shadow:0 0 28px #3df5a077;animation:omp 1.8s ease-in-out infinite}
+#offMsg .pw svg{width:38px;height:38px}
+@keyframes omp{50%{transform:scale(1.08);box-shadow:0 0 40px #3df5a0aa}}
+#offMsg b{font-size:30px;font-weight:900;line-height:1.1}
+#offMsg span{font-size:20px;color:#d9ccff;line-height:1.3}
+#omBtn{pointer-events:auto;min-width:200px;height:60px;border-radius:30px;background:linear-gradient(90deg,#28e0d0,#3df5a0);color:#06142b;font-size:24px;font-weight:900;box-shadow:0 8px 28px #3df5a066}
+@media (prefers-reduced-motion:reduce){#offMsg .pw{animation:none}}
 @media (max-height:700px){.card{gap:8px;padding:8px 14px}.lab{margin-bottom:6px}#meter{height:44px}#pbar{height:32px}#app{gap:8px}.gear,#silent{height:48px}#main{height:42px}.hist{margin-top:18px;min-height:38px}.card{border-radius:18px}#app{padding-bottom:10px}#small{font-size:17px;min-height:24px}.srow input{height:36px}}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <button id="main" role="switch" aria-checked="false" aria-label="Listening"><small>OFF</small><i class="sw"></i></button>
-    <button class="gear help" id="help" aria-label="Help">?</button>
-    <button class="gear" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-    <button id="silent" role="switch" aria-checked="false" aria-label="Silent"><span class="tr"><b class="t1">Sound on</b><b class="t2">Muted</b><i class="kn"><svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="mu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></button>
+    <button id="main" role="switch" aria-checked="false" aria-label="האזנה"><small>כבוי</small><i class="sw"></i></button>
+    <button class="gear help" id="help" aria-label="עזרה">?</button>
+    <button class="gear" id="gear" aria-label="הגדרות"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <button id="silent" role="switch" aria-checked="false" aria-label="השתקה"><span class="tr"><b class="t1">צליל פועל</b><b class="t2">מושתק</b><i class="kn"><svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="mu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></button>
   </header>
   <div class="status">
     <div id="small"></div>
   </div>
   <div id="gapB" hidden></div>
   <div class="card">
+    <div id="offMsg"><div class="om"><div class="pw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></div><b>כבוי</b><span>הפעילו כדי להתחיל להאזין לתינוק</span><button id="omBtn">הפעלה</button></div></div>
     <div class="gsec">
-      <div class="lab red"><span>Alarm line <b id="lineV"></b></span><button id="lock" aria-pressed="false"></button></div>
-      <div id="meter"><i id="lvl"></i><s id="room"><small>room</small></s><u id="thr"><em></em></u></div>
+      <div class="lab red"><span>קו התראה <b id="lineV"></b></span><button id="lock" aria-pressed="false"></button></div>
+      <div id="meter"><i id="lvl"></i><s id="room"><small>חדר</small></s><u id="thr"><em></em></u></div>
       <canvas class="hist" id="gv"></canvas>
     </div>
     <div class="gsec">
-      <div class="lab blue"><span>Pitch <b id="pitchV"></b></span><button id="pf" class="pill" aria-pressed="false"></button></div>
+      <div class="lab blue"><span>גובה צליל <b id="pitchV"></b></span><button id="pf" class="pill" aria-pressed="false"></button></div>
       <div id="pbar"><s id="band"></s><i id="pnow"><small id="pnowV"></small></i><u class="ph" data-h="pmin"><em></em></u><u class="ph" data-h="pmax"><em></em></u></div>
       <canvas class="hist" id="gp"></canvas>
     </div>
     <div class="srow tm">
-      <div class="lab"><span>Crying time</span><b id="afterV"></b></div>
+      <div class="lab"><span>משך בכי</span><b id="afterV"></b></div>
       <input type="range" data-k="after" min="0" max="5" step="0.2">
     </div>
     <div class="srow tm">
-      <div class="lab"><span>Interval</span><b id="intervalV"></b></div>
+      <div class="lab"><span>מרווח</span><b id="intervalV"></b></div>
       <input type="range" data-k="interval" min="0" max="5" step="0.2">
     </div>
     <div class="srow cn">
-      <div class="lab"><span>Count</span><b id="cntV"></b></div>
+      <div class="lab"><span>ספירה</span><b id="cntV"></b></div>
       <input type="range" data-k="cnt" min="1" max="10" step="1">
     </div>
     <div class="srow cn">
-      <div class="lab"><span>Window</span><b id="winV"></b></div>
+      <div class="lab"><span>חלון</span><b id="winV"></b></div>
       <input type="range" data-k="win" min="1" max="60" step="1">
     </div>
   </div>
 </div>
 
-<div id="dim"><b>ON</b><span id="dimTxt">Quiet</span><span>Tap to see the screen</span></div>
+<div id="dim"><b>פועל</b><span id="dimTxt">שקט</span><span>הקישו להצגת המסך</span></div>
 
 <div id="alarm">
-  <div><svg class="spk" viewBox="0 0 28 24"><path class="b" d="M11 5 6 9H3v6h3l5 4z"/><path class="a1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="a2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="a3" d="M21.5 2.5a13 13 0 0 1 0 19"/></svg><span class="tag">SILENT</span><h2 id="alarmTitle">Baby is crying</h2><p id="alarmSub"></p></div>
-  <div class="abtns"><button id="stop">STOP</button><button id="toTest">Silence &amp; adjust settings<small>turns on Silent</small></button></div>
+  <div><svg class="spk" viewBox="0 0 28 24"><path class="b" d="M11 5 6 9H3v6h3l5 4z"/><path class="a1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="a2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="a3" d="M21.5 2.5a13 13 0 0 1 0 19"/></svg><span class="tag">שקט</span><h2 id="alarmTitle">התינוק בוכה</h2><p id="alarmSub"></p></div>
+  <div class="abtns"><button id="stop">עצור</button><button id="toTest">השתקה וכוונון הגדרות<small>מפעיל השתקה</small></button></div>
 </div>
 
 <div id="sheet"><div class="in">
-  <header class="shead"><h1>Settings</h1><button id="done">Done</button></header>
-  <div class="row"><div class="lab"><span>Saved settings</span></div><p>Saves the alarm line, pitch range and filter, crying time, volume, vibrate and dark screen. Tap one to use it.</p>
+  <header class="shead"><h1>הגדרות</h1><button id="done">סיום</button></header>
+  <div class="row"><div class="lab"><span>הגדרות שמורות</span></div><p>שומר את קו ההתראה, טווח הגובה והסינון, משך הבכי, עוצמה, רטט ומסך חשוך. הקישו על אחת כדי להשתמש בה.</p>
     <div id="presets"></div>
-    <div class="psave"><input id="pname" maxlength="20" placeholder="Name, e.g. Night"><button id="psave">Save</button></div>
+    <div class="psave"><input id="pname" maxlength="20" placeholder="שם, למשל לילה"><button id="psave">שמירה</button></div>
   </div>
-  <div class="row"><div class="lab"><span>Alert method</span></div><p>Duration: crying time and interval. Count: times over the line inside a window.</p><div class="seg" data-k="mode"><button data-v="time">Duration</button><button data-v="count">Count</button></div></div>
-  <div class="row srow"><div class="lab"><span>Volume</span><b id="volumeV"></b></div><input type="range" data-k="volume" min="1" max="10" step="1"></div>
-  <button class="big2" id="try">Test the alarm</button>
-  <div class="row novib"><div class="lab"><span>Vibrate</span></div><div class="seg" data-k="vib"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
-  <div class="row"><div class="lab"><span>Darken the screen while ON</span></div><p>Goes black after 20 sec. Keeps listening.</p><div class="seg" data-k="dim"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
-  <div class="row ios-only"><div class="lab"><span>iPhone tips</span></div>
-    <p>Optional: Share → Add to Home Screen for a full-screen view.</p>
-    <p>Keep it plugged in with the screen on. iPhone stops listening when the screen locks.</p>
-    <p>Settings → Display &amp; Brightness → Auto-Lock → Never.</p>
-    <p>Turn off Low Power Mode.</p>
-    <p>Tap "Test the alarm" once to check you hear it.</p>
+  <div class="row"><div class="lab"><span>שיטת התראה</span></div><p>משך: זמן בכי ומרווח. ספירה: מספר חציות של הקו בתוך חלון זמן.</p><div class="seg" data-k="mode"><button data-v="time">משך</button><button data-v="count">ספירה</button></div></div>
+  <div class="row srow"><div class="lab"><span>עוצמה</span><b id="volumeV"></b></div><input type="range" data-k="volume" min="1" max="10" step="1"></div>
+  <button class="big2" id="try">בדיקת האזעקה</button>
+  <div class="row novib"><div class="lab"><span>רטט</span></div><div class="seg" data-k="vib"><button data-v="false">כבוי</button><button data-v="true">פועל</button></div></div>
+  <div class="row"><div class="lab"><span>החשכת המסך בזמן פעולה</span></div><p>המסך נהיה שחור אחרי 20 שניות. ההאזנה נמשכת.</p><div class="seg" data-k="dim"><button data-v="false">כבוי</button><button data-v="true">פועל</button></div></div>
+  <div class="row ios-only"><div class="lab"><span>טיפים לאייפון</span></div>
+    <p>אופציונלי: שיתוף ← הוספה למסך הבית לתצוגה במסך מלא.</p>
+    <p>השאירו מחובר לחשמל והמסך דולק. האייפון מפסיק להאזין כשהמסך ננעל.</p>
+    <p>הגדרות ← תצוגה ובהירות ← נעילה אוטומטית ← לעולם לא.</p>
+    <p>כבו את מצב החיסכון בסוללה.</p>
+    <p>הקישו פעם אחת על "בדיקת האזעקה" כדי לוודא שאתם שומעים אותה.</p>
   </div>
-  <button class="big2" id="clear">Clear history</button>
-  <div class="row"><div class="lab"><span>Alarm history</span></div><div id="log"></div></div>
-  <div class="row"><div class="lab"><span>Screen lock log</span></div><div id="wlog"></div></div>
-  <div class="ver">Version __VERSION__</div>
+  <button class="big2" id="clear">ניקוי היסטוריה</button>
+  <div class="row"><div class="lab"><span>היסטוריית התראות</span></div><div id="log"></div></div>
+  <div class="row"><div class="lab"><span>יומן נעילת מסך</span></div><div id="wlog"></div></div>
+  <div class="ver">גרסה __VERSION__</div>
 </div></div>
 
 <script src="house.js"></script>
@@ -271,8 +284,8 @@ let log = (store("log") || []).filter(e => e.type === "alert" || e.type === "los
 let lastTickT = 0, hidAt = 0, silent0 = 0, ctx, stream, an, buf, pa, pbuf, hz = 0, lastHz = 0, lastHzT = 0, loop, wake, beepT, subT, master;
 let wlogs = store("wlog") || [], wd, lastLoud = 0, hold = 0, resumeAt = 0, trigs = [], hist = [], ht = Date.now(), shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
 
-const clock = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const day = t => new Date(t).toDateString() === new Date().toDateString() ? "" : new Date(t).toLocaleDateString([], { weekday: "short" }) + " ";
+const clock = t => new Date(t).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+const day = t => new Date(t).toDateString() === new Date().toDateString() ? "" : new Date(t).toLocaleDateString("he-IL", { weekday: "short" }) + " ";
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const save = () => store("cfg2", cfg);
 const KEYS = ["line", "after", "interval", "mode", "cnt", "win", "pitch", "pmin", "pmax", "volume", "vib", "dim"];
@@ -282,39 +295,39 @@ const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&
 const current = () => Object.keys(presets).find(n => KEYS.every(k => presets[n][k] === cfg[k]));
 const idle = () => "";
 
-const timing = c => { const f = fixCfg({ ...c }); return f.mode === "count" ? [`Count ${f.cnt} in ${f.win} sec`] : [`Crying ${f.after.toFixed(1)} sec`, `Interval ${f.interval.toFixed(1)} sec`]; };
-const sum = c => [`Line ${Number(c.line).toFixed(1)}`, `Pitch ${c.pmin}–${c.pmax} Hz ${c.pitch ? "on" : "off"}`, ...timing(c), `Volume ${c.volume}`, `Vibrate ${c.vib ? "on" : "off"}`, `Dark ${c.dim ? "on" : "off"}`].join(" · ");
+const timing = c => { const f = fixCfg({ ...c }); return f.mode === "count" ? [`ספירה ${f.cnt} ב-${f.win} שנ׳`] : [`בכי ${f.after.toFixed(1)} שנ׳`, `מרווח ${f.interval.toFixed(1)} שנ׳`]; };
+const sum = c => [`קו ${Number(c.line).toFixed(1)}`, `גובה ${c.pmin}–${c.pmax} Hz ${c.pitch ? "פועל" : "כבוי"}`, ...timing(c), `עוצמה ${c.volume}`, `רטט ${c.vib ? "פועל" : "כבוי"}`, `חשוך ${c.dim ? "פועל" : "כבוי"}`].join(" · ");
 
 function drawPresets() {
   const cur = current();
-  $("#presets").innerHTML = Object.keys(presets).map(n => `<div class="pre"><button class="use${n === cur ? " cur" : ""}" data-n="${esc(n)}">${esc(n)}<small>${sum(presets[n])}</small></button><button class="del" data-n="${esc(n)}" aria-label="Delete">✕</button></div>`).join("");
+  $("#presets").innerHTML = Object.keys(presets).map(n => `<div class="pre"><button class="use${n === cur ? " cur" : ""}" data-n="${esc(n)}">${esc(n)}<small>${sum(presets[n])}</small></button><button class="del" data-n="${esc(n)}" aria-label="מחיקה">✕</button></div>`).join("");
 }
 
 function view() {
   drawPresets();
   B.classList.toggle("on", on);
   B.classList.toggle("test", cfg.test);
-  $("#main small").textContent = on ? "ON" : "OFF";
+  $("#main small").textContent = on ? "פועל" : "כבוי";
   $("#main").setAttribute("aria-checked", on);
-  if (!on) { B.classList.remove("heard", "dim", "haspitch", "talarm"); $("#lvl").style.width = 0; $("#small").textContent = idle() || (IOS && !navigator.standalone ? "Tip: Share → Add to Home Screen" : ""); }
+  if (!on) { B.classList.remove("heard", "dim", "haspitch", "talarm"); $("#lvl").style.width = 0; $("#small").textContent = idle() || (IOS && !navigator.standalone ? "טיפ: שיתוף ← הוספה למסך הבית" : ""); }
   $("#thr").style.left = pos(lineDb(cfg.line)) + "%";
   $("#lineV").textContent = "";
-  $("#afterV").textContent = `${cfg.after.toFixed(1)} sec`;
+  $("#afterV").textContent = `${cfg.after.toFixed(1)} שניות`;
   $("#lock").setAttribute("aria-pressed", cfg.lock);
   $("#lock").innerHTML = cfg.lock
-    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Locked'
-    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>Lock';
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>נעול'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>נעילה';
   $(".card").classList.toggle("locked", cfg.lock);
   B.classList.toggle("locked", cfg.lock);
   $("#silent").setAttribute("aria-checked", cfg.test);
-  $("#intervalV").textContent = `${cfg.interval.toFixed(1)} sec`;
-  $("#cntV").textContent = `${cfg.cnt} times`;
-  $("#winV").textContent = `${cfg.win} sec`;
+  $("#intervalV").textContent = `${cfg.interval.toFixed(1)} שניות`;
+  $("#cntV").textContent = `${cfg.cnt} פעמים`;
+  $("#winV").textContent = `${cfg.win} שניות`;
   B.classList.toggle("m-count", cfg.mode === "count");
   B.classList.toggle("pfoff", !cfg.pitch);
   $("#pitchV").textContent = "";
   $("#pf").setAttribute("aria-pressed", cfg.pitch);
-  $("#pf").textContent = cfg.pitch ? "Filter on" : "Filter off";
+  $("#pf").textContent = cfg.pitch ? "סינון פעיל" : "סינון כבוי";
   $("#band").style.left = pp(cfg.pmin) + "%";
   $("#band").style.right = 100 - pp(cfg.pmax) + "%";
   document.querySelectorAll(".ph").forEach(h => h.style.left = pp(cfg[h.dataset.h]) + "%");
@@ -324,7 +337,7 @@ function view() {
   document.querySelectorAll(".seg").forEach(s => s.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(cfg[s.dataset.k]) === b.dataset.v)));
   graphs();
   drawWlog();
-  $("#log").innerHTML = log.map(e => `<div><b>${e.type === "lost" ? "Monitor stopped" : "Alarm"}</b><span>${day(e.t)}${clock(e.t)}${e.dur ? " · rang " + mmss(e.dur) : ""}</span></div>`).join("") || `<div><span>No alarms yet</span></div>`;
+  $("#log").innerHTML = log.map(e => `<div><b>${e.type === "lost" ? "הניטור נעצר" : "התראה"}</b><span>${day(e.t)}${clock(e.t)}${e.dur ? " · צלצל " + mmss(e.dur) : ""}</span></div>`).join("") || `<div><span>אין התראות עדיין</span></div>`;
 }
 
 async function turnOn() {
@@ -332,7 +345,7 @@ async function turnOn() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   } catch {
-    $("#small").textContent = "Allow the microphone, then tap again.";
+    $("#small").textContent = "אשרו גישה למיקרופון ואז הקישו שוב.";
     return;
   }
   ctx = ctx || new AudioContext();
@@ -350,7 +363,7 @@ async function turnOn() {
   pbuf = new Float32Array(pa.fftSize);
   const tr = stream.getAudioTracks()[0];
   tr.onended = micLost;
-  tr.onmute = () => banner("The phone paused the microphone.");
+  tr.onmute = () => banner("הטלפון השהה את המיקרופון.");
   tr.onunmute = () => banner("");
   banner(""); lastTickT = 0; silent0 = 0;
   ep = null; lastLoud = 0; hold = 0; trigs = []; shown = LO; levels = []; hist = []; room = null; $("#room").classList.remove("ok");
@@ -379,7 +392,7 @@ async function wlog(kind, why) {
   if (kind === "refused" && last && last.kind === "refused" && last.why === why && Date.now() - last.t < 600000) return;
   if (kind === "restored" && !(last && (last.kind === "lost" || last.kind === "refused"))) return;
   let bat = "";
-  try { const b = await navigator.getBattery(); bat = `${Math.round(b.level * 100)}%${b.charging ? " charging" : ""}`; } catch {}
+  try { const b = await navigator.getBattery(); bat = `${Math.round(b.level * 100)}%${b.charging ? " בטעינה" : ""}`; } catch {}
   wlogs.unshift({ t: Date.now(), kind, why, bat });
   wlogs = wlogs.slice(0, 50);
   store("wlog", wlogs);
@@ -387,16 +400,16 @@ async function wlog(kind, why) {
 }
 async function lockScreen() {
   if (locking || !on || document.visibilityState !== "visible" || (wake && !wake.released)) return;
-  if (!navigator.wakeLock) return wlog("refused", "Not supported by this browser");
+  if (!navigator.wakeLock) return wlog("refused", "הדפדפן אינו תומך");
   locking = true;
   try {
     const w = await navigator.wakeLock.request("screen");
     wake = w;
     w.addEventListener("release", () => {
-      if (!w.mine) wlog("lost", document.visibilityState === "hidden" ? "App not visible (screen off or another app on top)" : `Released by ${IOS ? "iOS" : "Android"} while the app was open (often ${IOS ? "Low Power Mode" : "battery saver"})`);
+      if (!w.mine) wlog("lost", document.visibilityState === "hidden" ? "האפליקציה לא גלויה (המסך כבוי או אפליקציה אחרת מעליה)" : `שוחרר על ידי ${IOS ? "iOS" : "אנדרואיד"} בזמן שהאפליקציה פתוחה (לרוב ${IOS ? "מצב חיסכון בסוללה" : "חיסכון בסוללה"})`);
       setTimeout(lockScreen, 500);
     });
-    wlog("restored", "Asked again and accepted");
+    wlog("restored", "בוקש שוב ואושר");
   } catch (e) { wlog("refused", `${e.name}: ${e.message}`); }
   locking = false;
 }
@@ -406,15 +419,15 @@ $("#gapB").onclick = () => banner("");
 let bT = 0;
 function gapped(ms, now) {
   if (ms < 5000) return;
-  const why = hidAt ? "Screen locked or app left." : "The phone paused the app.";
-  wlog("gap", `Not listening ${mmss(ms / 1000)} (${clock(now - ms)}–${clock(now)}). ${why}`);
+  const why = hidAt ? "המסך ננעל או שעזבתם את האפליקציה." : "הטלפון השהה את האפליקציה.";
+  wlog("gap", `לא הייתה האזנה ${mmss(ms / 1000)} (${clock(now - ms)}–${clock(now)}). ${why}`);
   if (ms < 30000) return;
-  banner(`Not listening for ${mmss(ms / 1000)} (${clock(now - ms)}–${clock(now)}). Tap to dismiss.`);
+  banner(`לא הייתה האזנה ${mmss(ms / 1000)} (${clock(now - ms)}–${clock(now)}). הקישו לסגירה.`);
   clearTimeout(bT); bT = setTimeout(() => banner(""), 30000);
 }
-const WK = { gap: "Not listening", lost: "Screen lock lost", refused: "Screen lock refused", restored: "Screen lock restored" };
+const WK = { gap: "לא הייתה האזנה", lost: "נעילת המסך אבדה", refused: "נעילת המסך נדחתה", restored: "נעילת המסך שוחזרה" };
 function drawWlog() {
-  $("#wlog").innerHTML = wlogs.map(e => `<div><b>${WK[e.kind]}</b><span>${day(e.t)}${clock(e.t)}${e.bat ? " · " + e.bat : ""}</span><small>${esc(e.why)}</small></div>`).join("") || `<div><span>Nothing yet</span></div>`;
+  $("#wlog").innerHTML = wlogs.map(e => `<div><b>${WK[e.kind]}</b><span>${day(e.t)}${clock(e.t)}${e.bat ? " · " + e.bat : ""}</span><small>${esc(e.why)}</small></div>`).join("") || `<div><span>עדיין אין</span></div>`;
 }
 function status(t) { $("#small").textContent = t; $("#dimTxt").textContent = t; }
 
@@ -429,7 +442,7 @@ function tick() {
   let sum = 0;
   for (const v of buf) sum += v * v;
   const lv = 20 * Math.log10(Math.sqrt(sum / buf.length) + 1e-9);
-  if (lv < -100) { if (++silent0 === 50) banner("No sound from the microphone. The phone may have paused it. Turn OFF and ON again."); return; }
+  if (lv < -100) { if (++silent0 === 50) banner("אין קול מהמיקרופון. ייתכן שהטלפון השהה אותו. כבו והדליקו שוב."); return; }
   if (silent0 >= 50) banner("");
   silent0 = 0;
   if (ringing) {
@@ -470,9 +483,9 @@ function tick() {
   B.classList.toggle("talarm", due && cfg.test);
   const hzt = hz ? ` · ${Math.round(hz)} Hz` : "";
   const idleTxt = "";
-  status(due && cfg.test ? `ALARM (silent)${hzt}` : count ? (n ? `Over the line ${n} / ${cfg.cnt}${hzt}` : idleTxt) : crying ? `Crying ${Math.min((now - ep.start) / 1000, cfg.after).toFixed(1)} / ${cfg.after.toFixed(1)} sec${hzt}` : idleTxt);
+  status(due && cfg.test ? `התראה (שקטה)${hzt}` : count ? (n ? `מעל הקו ${n} / ${cfg.cnt}${hzt}` : idleTxt) : crying ? `בכי ${Math.min((now - ep.start) / 1000, cfg.after).toFixed(1)} / ${cfg.after.toFixed(1)} שניות${hzt}` : idleTxt);
   rec({ t: now, lv, hz, loud, a: due, trig: onset, hit });
-  if (due && !cfg.test) ring("Baby is crying", "alert");
+  if (due && !cfg.test) ring("התינוק בוכה", "alert");
 }
 
 function rec(e) {
@@ -571,7 +584,7 @@ function graphs() {
       g.globalAlpha = 1;
     }
     g.font = `600 ${11 * d}px system-ui,sans-serif`; g.fillStyle = "#ffffff80";
-    g.textAlign = "left"; g.fillText("1 min", 6 * d, H - 5 * d);
+    g.textAlign = "left"; g.fillText("דקה", 6 * d, H - 5 * d);
   }
 }
 
@@ -598,7 +611,7 @@ function ring(title, type) {
   B.classList.add("alarm");
   $("#alarmTitle").textContent = title;
   lockScreen();
-  const sub = () => $("#alarmSub").textContent = type ? `since ${clock(alarmAt)} · ${mmss((Date.now() - alarmAt) / 1000)}` : "";
+  const sub = () => $("#alarmSub").textContent = type ? `מאז ${clock(alarmAt)} · ${mmss((Date.now() - alarmAt) / 1000)}` : "";
   sub();
   clearInterval(subT); clearInterval(beepT);
   subT = setInterval(sub, 1000);
@@ -643,8 +656,8 @@ function stopAlarm() {
 function micLost() {
   if (!on) return;
   turnOff();
-  ring("Monitor stopped", "lost");
-  $("#small").textContent = "The microphone stopped. Tap OFF to turn it on.";
+  ring("הניטור נעצר", "lost");
+  $("#small").textContent = "המיקרופון נעצר. הקישו על המתג כדי להפעיל מחדש.";
 }
 
 const meter = $("#meter");
@@ -704,16 +717,17 @@ function slider(el, key, get) {
 }
 slider($("#main"), "main", () => on);
 $("#stop").onclick = stopAlarm;
+$("#omBtn").onclick = () => flip.main(true);
 $("#toTest").onclick = () => { cfg.test = true; save(); stopAlarm(); };
 slider($("#silent"), "silent", () => cfg.test);
 $("#help").onclick = () => { try { window.Tutorial && Tutorial.start(); } catch {} };
 $("#gear").onclick = () => { B.classList.add("settings"); view(); };
 $("#done").onclick = () => { B.classList.remove("settings"); lastTouch = Date.now(); };
-$("#try").onclick = () => ring("Alarm test");
+$("#try").onclick = () => ring("בדיקת אזעקה");
 $("#presets").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   const n = b.dataset.n;
-  if (b.classList.contains("del")) { if (confirm(`Delete "${n}"?`)) { delete presets[n]; store("presets", presets); } }
+  if (b.classList.contains("del")) { if (confirm(`למחוק את "${n}"?`)) { delete presets[n]; store("presets", presets); } }
   else { Object.assign(cfg, fixCfg({ ...presets[n] })); save(); }
   view();
 };
