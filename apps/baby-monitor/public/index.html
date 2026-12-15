@@ -33,11 +33,11 @@ body.m-count .tm,body:not(.m-count) .cn{display:none}
 #silent .mu,body.test #silent .sp{display:none}
 body.test #silent .mu{display:block}
 body.test #silent .tr{background:linear-gradient(90deg,#ffd76a,#ff9f43);box-shadow:0 0 18px #ffc94dcc}
-#silent .tr b{position:absolute;top:0;bottom:0;display:flex;align-items:center;font-size:15px;font-weight:800;white-space:nowrap}
-#silent .t1{left:46px;color:#fff}
-#silent .tr b.t2{right:46px;color:#3a2200;display:none}
+#silent .tr b{position:absolute;top:0;bottom:0;display:block;line-height:40px;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:800;white-space:nowrap}
+#silent .t1{left:46px;right:14px;color:#fff;text-align:left}
+#silent .tr b.t2{right:46px;left:14px;color:#3a2200;display:none;text-align:right}
 body.test #silent .tr b.t1{display:none}
-body.test #silent .tr b.t2{display:flex}
+body.test #silent .tr b.t2{display:block}
 body.test #silent .kn{left:calc(100% - 37px)}
 #main{touch-action:pan-y}
 .sw{position:relative;width:38px;height:20px;border-radius:10px;background:#ffffff26;transition:background .15s}
@@ -161,6 +161,7 @@ body.ios .ios-only{display:block}
 body.ios .novib{display:none}
 .ios-only p{margin:0 0 8px}
 .ver{color:var(--muted);font-size:13px;text-align:center}
+@media (max-width:380px){.gear{width:40px}#main{width:58px}header{gap:6px}#silent .tr b{font-size:13px}#silent .t1 .w{display:none}}
 canvas,input[type=range],#meter,#pbar,#silent,#main .sw{direction:ltr}
 .card{position:relative}
 #offMsg{display:none;position:absolute;inset:0;z-index:6;border-radius:inherit;align-items:center;justify-content:center;background:linear-gradient(#150a38d9,#150a38f2);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);pointer-events:none;padding:20px;text-align:center}
@@ -182,7 +183,7 @@ body:not(.on) #offMsg{display:flex}
     <button id="main" role="switch" aria-checked="false" aria-label="האזנה"><small>כבוי</small><i class="sw"></i></button>
     <button class="gear help" id="help" aria-label="עזרה">?</button>
     <button class="gear" id="gear" aria-label="הגדרות"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-    <button id="silent" role="switch" aria-checked="false" aria-label="השתקה"><span class="tr"><b class="t1">צליל פועל</b><b class="t2">מושתק</b><i class="kn"><svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="mu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></button>
+    <button id="silent" role="switch" aria-checked="false" aria-label="השתקה"><span class="tr"><b class="t1">צליל<span class="w"> פועל</span></b><b class="t2">מושתק</b><i class="kn"><svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="mu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></button>
   </header>
   <div class="status">
     <div id="small"></div>
@@ -191,12 +192,12 @@ body:not(.on) #offMsg{display:flex}
   <div class="card">
     <div id="offMsg"><div class="om"><div class="pw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></div><b>כבוי</b><span>הפעילו כדי להתחיל להאזין לתינוק</span><button id="omBtn">הפעלה</button></div></div>
     <div class="gsec">
-      <div class="lab red"><span>קו התראה <b id="lineV"></b></span><button id="lock" aria-pressed="false"></button></div>
+      <div class="lab red"><span>סף התראה <b id="lineV"></b></span><button id="lock" aria-pressed="false"></button></div>
       <div id="meter"><i id="lvl"></i><s id="room"><small>חדר</small></s><u id="thr"><em></em></u></div>
       <canvas class="hist" id="gv"></canvas>
     </div>
     <div class="gsec">
-      <div class="lab blue"><span>גובה צליל <b id="pitchV"></b></span><button id="pf" class="pill" aria-pressed="false"></button></div>
+      <div class="lab blue"><span>טון <b id="pitchV"></b></span><button id="pf" class="pill" aria-pressed="false"></button></div>
       <div id="pbar"><s id="band"></s><i id="pnow"><small id="pnowV"></small></i><u class="ph" data-h="pmin"><em></em></u><u class="ph" data-h="pmax"><em></em></u></div>
       <canvas class="hist" id="gp"></canvas>
     </div>
@@ -228,11 +229,11 @@ body:not(.on) #offMsg{display:flex}
 
 <div id="sheet"><div class="in">
   <header class="shead"><h1>הגדרות</h1><button id="done">סיום</button></header>
-  <div class="row"><div class="lab"><span>הגדרות שמורות</span></div><p>שומר את קו ההתראה, טווח הגובה והסינון, משך הבכי, עוצמה, רטט ומסך חשוך. הקישו על אחת כדי להשתמש בה.</p>
+  <div class="row"><div class="lab"><span>הגדרות שמורות</span></div><p>שומר את סף ההתראה, טווח הטון והסינון, משך הבכי, עוצמה, רטט ומסך חשוך. הקישו על אחת כדי להשתמש בה.</p>
     <div id="presets"></div>
     <div class="psave"><input id="pname" maxlength="20" placeholder="שם, למשל לילה"><button id="psave">שמירה</button></div>
   </div>
-  <div class="row"><div class="lab"><span>שיטת התראה</span></div><p>משך: זמן בכי ומרווח. ספירה: מספר חציות של הקו בתוך חלון זמן.</p><div class="seg" data-k="mode"><button data-v="time">משך</button><button data-v="count">ספירה</button></div></div>
+  <div class="row"><div class="lab"><span>שיטת התראה</span></div><p>משך: זמן בכי ומרווח. ספירה: מספר חציות של הסף בתוך חלון זמן.</p><div class="seg" data-k="mode"><button data-v="time">משך</button><button data-v="count">ספירה</button></div></div>
   <div class="row srow"><div class="lab"><span>עוצמה</span><b id="volumeV"></b></div><input type="range" data-k="volume" min="1" max="10" step="1"></div>
   <button class="big2" id="try">בדיקת האזעקה</button>
   <div class="row novib"><div class="lab"><span>רטט</span></div><div class="seg" data-k="vib"><button data-v="false">כבוי</button><button data-v="true">פועל</button></div></div>
@@ -296,7 +297,7 @@ const current = () => Object.keys(presets).find(n => KEYS.every(k => presets[n][
 const idle = () => "";
 
 const timing = c => { const f = fixCfg({ ...c }); return f.mode === "count" ? [`ספירה ${f.cnt} ב-${f.win} שנ׳`] : [`בכי ${f.after.toFixed(1)} שנ׳`, `מרווח ${f.interval.toFixed(1)} שנ׳`]; };
-const sum = c => [`קו ${Number(c.line).toFixed(1)}`, `גובה ${c.pmin}–${c.pmax} Hz ${c.pitch ? "פועל" : "כבוי"}`, ...timing(c), `עוצמה ${c.volume}`, `רטט ${c.vib ? "פועל" : "כבוי"}`, `חשוך ${c.dim ? "פועל" : "כבוי"}`].join(" · ");
+const sum = c => [`סף ${Number(c.line).toFixed(1)}`, `טון ${c.pmin}–${c.pmax} Hz ${c.pitch ? "פועל" : "כבוי"}`, ...timing(c), `עוצמה ${c.volume}`, `רטט ${c.vib ? "פועל" : "כבוי"}`, `חשוך ${c.dim ? "פועל" : "כבוי"}`].join(" · ");
 
 function drawPresets() {
   const cur = current();
@@ -483,7 +484,7 @@ function tick() {
   B.classList.toggle("talarm", due && cfg.test);
   const hzt = hz ? ` · ${Math.round(hz)} Hz` : "";
   const idleTxt = "";
-  status(due && cfg.test ? `התראה (שקטה)${hzt}` : count ? (n ? `מעל הקו ${n} / ${cfg.cnt}${hzt}` : idleTxt) : crying ? `בכי ${Math.min((now - ep.start) / 1000, cfg.after).toFixed(1)} / ${cfg.after.toFixed(1)} שניות${hzt}` : idleTxt);
+  status(due && cfg.test ? `התראה (שקטה)${hzt}` : count ? (n ? `מעל הסף ${n} / ${cfg.cnt}${hzt}` : idleTxt) : crying ? `בכי ${Math.min((now - ep.start) / 1000, cfg.after).toFixed(1)} / ${cfg.after.toFixed(1)} שניות${hzt}` : idleTxt);
   rec({ t: now, lv, hz, loud, a: due, trig: onset, hit });
   if (due && !cfg.test) ring("התינוק בוכה", "alert");
 }

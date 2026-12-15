@@ -32,7 +32,7 @@ const CSS = `
 #tut .sl{flex:1;min-width:0;height:46px;border-radius:15px;background:#ffffff14;border:1px solid #ffffff1f;padding:0 6px;display:flex;align-items:center}
 #tut .tr{position:relative;width:100%;height:34px;border-radius:17px;background:#ffffff1c;--k:0}
 #tut .tr::before{content:"";position:absolute;inset:0;border-radius:17px;background:linear-gradient(90deg,#28e0d0,#8b5cff);box-shadow:0 0 16px #8b5cff77;transition:opacity .25s}
-#tut .tr b{position:absolute;top:0;bottom:0;display:flex;align-items:center;font-size:14px;font-weight:800;white-space:nowrap;transition:opacity .2s}
+#tut .tr b{position:absolute;top:0;bottom:0;display:flex;align-items:center;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;max-width:calc(100% - 84px);transition:opacity .2s}
 #tut .t1{left:42px;color:#fff}
 #tut .t2{right:42px;color:#8f86b4;opacity:0}
 #tut .kn{position:absolute;top:3px;left:calc(3px + (100% - 34px)*var(--k));width:28px;height:28px;border-radius:50%;background:#fff;color:#2a3350;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0005}
@@ -163,8 +163,8 @@ const HTML = `<div class="top"><div class="dots"></div></div><button class="skip
 <div class="sl"><span class="tr"><b class="t1">צליל פועל</b><b class="t2">מושתק</b><i class="kn"><svg class="sp" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="xm" viewBox="0 0 24 24" ${SPK} style="display:none"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></div></div>
 <div class="stt"><span class="st"></span></div>
 <div class="cd">
-<div class="gs"><div class="lb"><span>קו התראה</span><b class="lv"></b></div><div class="mt"><i class="lvl"></i><u class="thr"><em></em></u></div><canvas class="gv"></canvas></div>
-<div class="gs"><div class="lb c"><span>גובה צליל</span><b class="pv"></b></div><div class="pbar"><s class="bd"></s><u class="h1"><em></em></u><u class="h2"><em></em></u></div><canvas class="gp"></canvas></div>
+<div class="gs"><div class="lb"><span>סף התראה</span><b class="lv"></b></div><div class="mt"><i class="lvl"></i><u class="thr"><em></em></u></div><canvas class="gv"></canvas></div>
+<div class="gs"><div class="lb c"><span>טון</span><b class="pv"></b></div><div class="pbar"><s class="bd"></s><u class="h1"><em></em></u><u class="h2"><em></em></u></div><canvas class="gp"></canvas></div>
 <div class="cr"><div class="lbx"><span>ספירה</span><b class="cv"></b></div><div class="rg"><i class="rf rfc"></i><u class="kc"><em></em></u></div></div>
 <div class="cr"><div class="lbx"><span>חלון</span><b class="wv"></b></div><div class="rg"><i class="rf rfw"></i><u class="kw"><em></em></u></div></div>
 </div>
@@ -342,15 +342,15 @@ function start() {
   const say = t => { cap.innerHTML = `<span>${t}</span>`; cap.style.display = "block"; place(); };
   const SEQ = [
     scene("drawHouse", 6500, "התראה מרחוק כשהתינוק בוכה"),
-    scene("drawNight", 16500, "האכלה בשינה", 1),
+    scene("drawNight", 16500, "האכלה תוך שינה", 1),
     async h => { // setup: one continuous take on the same graphs, ends with the alert
       const burst = async (n, on = 650, off = 450) => { for (let i = 0; i < n && !S.al; i++) { S.cry = 1; await h.w(on); S.cry = 0; await h.w(off); } };
       await h.w(500); say("מפעילים");
       await h.tap($(".mn"), () => { S.on = 1; prefill(vnow()); S.H = []; });
-      await h.w(800); say("מעל הקו = התראה");
+      await h.w(800); say("מעל הסף = התראה");
       await h.drag($(".thr em"), .78, .42, 1100, v => S.line = v);
       await burst(1); await h.w(300);
-      say("רק הגבהים האלה נספרים");
+      say("רק הטונים האלה נספרים");
       await h.drag($(".h1 em"), .12, .38, 900, v => S.pmin = v);
       await h.drag($(".h2 em"), .88, .68, 900, v => S.pmax = v);
       await burst(1); await h.w(300);

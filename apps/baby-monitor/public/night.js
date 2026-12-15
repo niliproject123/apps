@@ -62,11 +62,10 @@ window.drawNight = function (el) {
 
   var css = [
     '.nt-t{font:700 15px ' + FONT + ';fill:#f3eeff}',
-    '.nt-t,.nt-cap,.nt-min10{direction:rtl;unicode-bidi:embed}',
+    '.nt-t,.nt-cap{direction:rtl;unicode-bidi:embed}',
     '.nt-cap{font:700 15px ' + FONT + ';fill:#f3eeff}',
     '.nt-z{font:800 15px ' + FONT + ';fill:#bfeaff}',
     '.nt-waaa{font:800 16px ' + FONT + ';fill:#ff6fb5}',
-    '.nt-min10{font:800 15px ' + FONT + ';fill:#2a1166}',
     '.nt-fx,.nt-fxc{transform-box:fill-box;transform-origin:center}',
     '.nt-wave{fill:none;stroke:#ff4fa3;stroke-width:3;stroke-linecap:round}',
     '.nt-ringarc{fill:none;stroke:#ffd76a;stroke-width:3;stroke-linecap:round}',
@@ -74,7 +73,7 @@ window.drawNight = function (el) {
     '.nt-clock{transform-origin:22px 132px}.nt-min{transform-origin:40px 132px}.nt-beam{transform-origin:180px 10px}',
     '.nt-milk{transform-box:fill-box;transform-origin:50% 100%}',
     /* still frame (also used for reduced motion) = the alert moment */
-    '.nt-zz,.nt-zzb,.nt-pc,.nt-sit,.nt-bottle,.nt-heart,.nt-lapse{opacity:0}',
+    '.nt-zz,.nt-zzb,.nt-pc,.nt-sit,.nt-bottle,.nt-heart,.nt-sleep{opacity:0}',
     '.nt-phone{transform:rotate(-8deg)}.nt-baby{transform:rotate(8deg)}.nt-glow{opacity:.5}',
     '.nt-p1,.nt-p2{transform:translateY(3px) scale(1.1)}.nt-beam{transform:skewX(12deg)}',
     '@media (prefers-reduced-motion:no-preference){',
@@ -96,8 +95,8 @@ window.drawNight = function (el) {
     '.nt-milk{animation:nt-drink ' + D + ' linear infinite}',
     '.nt-heart{animation:nt-g-heart ' + D + ' linear infinite,nt-rise 2s ease-out infinite}.nt-h2{animation-delay:0s,-1s}',
     '.nt-clock{animation:nt-grow ' + D + ' ease-in-out infinite}.nt-min{animation:nt-sweep ' + D + ' linear infinite}',
-    '.nt-wedge{animation:nt-fill ' + D + ' linear infinite}.nt-lapse{animation:nt-g-lapse ' + D + ' linear infinite}',
-    '.nt-pill{animation:nt-pillpop ' + D + ' ease-out infinite}',
+    '.nt-wedge{animation:nt-fill ' + D + ' linear infinite}',
+    '.nt-sleep{animation:nt-h-sleep ' + D + ' linear infinite}.nt-grumpy{animation:nt-g-grumpy ' + D + ' linear infinite}',
     '.nt-beam{animation:nt-moon ' + D + ' ease-in-out infinite}.nt-star{animation:nt-blink 2.4s ease-in-out infinite}',
     '}',
     hide('nt-h-zz', 20, 84), hide('nt-h-zzb', 7, 84),
@@ -119,7 +118,9 @@ window.drawNight = function (el) {
     kf('nt-grow', [[[0,46],'transform:none'],[[50,66],'transform:scale(1.45)'],[[70,100],'transform:none']]),
     kf('nt-sweep', [[[0,51],'transform:rotate(0deg)'],[[64,88],'transform:rotate(60deg)'],[[96,100],'transform:rotate(0deg)']]),
     kf('nt-fill', [[[0,51],'stroke-dasharray:0 360'],[[64,70],'stroke-dasharray:60 360'],[[71,100],'stroke-dasharray:0 360']]),
-    gate('nt-g-lapse', 49, 66), pop('nt-pillpop', 49, 65),
+    /* peaceful face asleep and while fed; grumpy (eyes shut, frown) from the first stirring until he is picked up */
+    '@keyframes nt-h-sleep{0%,' + pc(1.0) + '%{opacity:1}' + pc(1.3) + '%,' + q(41) + '%{opacity:0}' + (q(41) + 1) + '%,100%{opacity:1}}',
+    '@keyframes nt-g-grumpy{0%,' + pc(1.0) + '%{opacity:0}' + pc(1.3) + '%,' + q(41) + '%{opacity:1}' + (q(41) + 1) + '%,100%{opacity:0}}',
     kf('nt-moon', [[[0,50],'transform:skewX(12deg)'],[[65,88],'transform:skewX(-6deg)'],[[99,100],'transform:skewX(12deg)']])
   ].join('');
 
@@ -184,6 +185,7 @@ window.drawNight = function (el) {
     '<rect x="167" y="184" width="26" height="36" rx="12" fill="#28e0d0"/><path d="M167 196H193M167 207H193" stroke="#b5fff6" stroke-width="3" opacity=".7"/>' +
     '<circle cx="180" cy="176" r="13" fill="#ffd7b5"/><path d="M174.500 165q5.500-6 11 0" fill="none" stroke="#a0643a" stroke-width="3" stroke-linecap="round"/>' +
     '<circle cx="172" cy="180" r="2.800" fill="#ff8fa8" opacity=".7"/><circle cx="188" cy="180" r="2.800" fill="#ff8fa8" opacity=".7"/>' +
+    '<g class="nt-grumpy" fill="none" stroke-width="2" stroke-linecap="round"><path d="M172.500 176q2.500 2 5 0M182.500 176q2.500 2 5 0" stroke="#6b3a1e"/><path d="M171 170.500l6.500 2.500M189 170.500l-6.500 2.500" stroke="#6b3a1e" stroke-width="2.200"/><path d="M176.500 185q3.500-3.500 7 0" stroke="#b3204f" stroke-width="2.400"/></g>' +
     '<g class="nt-sleep" fill="none" stroke-width="2" stroke-linecap="round"><path d="M172.500 175q2.500 2.500 5 0M182.500 175q2.500 2.500 5 0" stroke="#6b3a1e"/><path d="M177.500 182q2.500 2 5 0" stroke="#c0506e"/></g>' +
     /* bottle: nipple at the mouth, milk drains while feeding */
     '<g class="nt-bottle" transform="rotate(95 180 182)"><path d="M176.500 170q3.500 15 7 0z" fill="#ffb37a"/><rect x="173" y="165" width="14" height="6" rx="2.500" fill="#ffc94d"/>' +
@@ -206,9 +208,7 @@ window.drawNight = function (el) {
     '<circle class="nt-wedge" cx="40" cy="132" r="8" fill="none" stroke="#ff4fa3" stroke-width="16" opacity=".6" pathLength="360" stroke-dasharray="0 360" transform="rotate(-90 40 132)"/>' +
     '<path d="M40 115v4M40 145v4M23 132h4M53 132h4" stroke="#8b5cff" stroke-width="2.200" stroke-linecap="round"/>' +
     '<path d="M40 132H50" stroke="#2a1166" stroke-width="3.500" stroke-linecap="round"/>' +
-    '<path class="nt-min" d="M40 132V117" stroke="#2a1166" stroke-width="2.600" stroke-linecap="round"/><circle cx="40" cy="132" r="2.600" fill="#ff4fa3"/></g>' +
-    '<g class="nt-lapse"><g class="nt-pill" style="transform-origin:46px 190px"><rect x="14" y="174" width="66" height="30" rx="15" fill="#ffc94d" stroke="#fff" stroke-width="1.500"/>' +
-    '<text class="nt-min10" x="47" y="194.500" text-anchor="middle">10 דק׳</text></g></g>';
+    '<path class="nt-min" d="M40 132V117" stroke="#2a1166" stroke-width="2.600" stroke-linecap="round"/><circle cx="40" cy="132" r="2.600" fill="#ff4fa3"/></g>';
 
   var caption = '<rect x="8" y="456" width="344" height="36" rx="18" fill="#8b5cff" opacity=".24"/>' +
     '<text class="nt-cap" x="180" y="479" text-anchor="middle">התראה ' + ARROW + ' האכלה ' + ARROW + ' חזרה לישון</text>';
