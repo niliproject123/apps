@@ -11,7 +11,7 @@ const CSS = `
 #tut .dots i{width:9px;height:9px;border-radius:5px;background:#ffffff33;transition:all .3s}
 #tut .dots i.d{background:#8b5cff}
 #tut .dots i.on{width:26px;background:linear-gradient(90deg,#28e0d0,#ff4fa3);box-shadow:0 0 12px #28e0d088}
-#tut .skip{position:absolute;top:max(8px,env(safe-area-inset-top));right:12px;z-index:9;height:36px;padding:0 16px!important;border-radius:18px;background:#ffffff1f!important;border:1px solid #ffffff2a!important;font-size:15px;font-weight:700}
+#tut .skip{position:absolute;top:max(8px,env(safe-area-inset-top));right:12px;z-index:13;height:36px;padding:0 16px!important;border-radius:18px;background:#ffffff1f!important;border:1px solid #ffffff2a!important;font-size:15px;font-weight:700}
 #tut .cap{flex:none;min-height:56px;padding:0 16px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:27px;font-weight:800;line-height:1.1;text-shadow:0 0 22px #28e0d0aa,0 2px 0 #0006;animation:tpop .4s ease-out}
 @keyframes tpop{from{opacity:0;transform:translateY(8px) scale(.96)}}
 #tut .stg{flex:1 1 0;min-height:0;width:100%;max-width:444px;padding:0 12px 14px}
@@ -78,13 +78,34 @@ const CSS = `
 #tut .hand.dn svg{transform:scale(.86)}
 #tut .rip{position:absolute;z-index:7;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 18px #28e0d0;pointer-events:none;animation:trip .6s ease-out forwards}
 @keyframes trip{from{transform:scale(.2);opacity:1}to{transform:scale(1.5);opacity:0}}
+#tut .wel{position:absolute;inset:0;z-index:12;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:0 16px;background:radial-gradient(110% 70% at 50% 35%,#4a1c8c 0,#190b44 55%,#0a0a26 100%);transition:opacity .5s}
+#tut.w .wel{display:flex}
+#tut.w .top,#tut.w .cap,#tut.w .stg,#tut.w .hand{visibility:hidden}
+#tut .wel.wo{opacity:0}
+#tut .wel img{width:112px;height:112px;border-radius:28px;box-shadow:0 0 50px #8b5cffaa,0 12px 30px #0008;animation:tz .9s cubic-bezier(.2,1.5,.4,1) both,tfl 3.2s ease-in-out .9s infinite}
+#tut .wel p{margin:6px 0 0;font-size:26px;font-weight:700;color:#d9ccff;animation:tz .7s cubic-bezier(.2,1.5,.4,1) .35s both}
+#tut .wel h1{margin:0;font-size:clamp(40px,13vw,60px);line-height:1.05;font-weight:900;letter-spacing:-.01em;text-shadow:0 0 30px #8b5cffcc}
+#tut .wel h1 span{display:inline-block;color:hsl(calc(170 + var(--i)*13),95%,72%);animation:tz .7s cubic-bezier(.2,1.7,.4,1) both;animation-delay:calc(.6s + var(--i)*.07s)}
+#tut .wel b{position:absolute;width:14px;height:14px;background:#fff;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:ttw 1.6s ease-in-out infinite;opacity:0}
+@keyframes tz{from{transform:scale(0) rotate(-14deg);opacity:0;filter:blur(8px)}70%{filter:blur(0)}to{transform:none;opacity:1}}
+@keyframes tfl{50%{transform:translateY(-8px) scale(1.04)}}
+@keyframes ttw{50%{opacity:1;transform:scale(1.6) rotate(45deg)}}
+#tut .snd{position:absolute;top:max(8px,env(safe-area-inset-top));left:12px;z-index:13;width:36px;height:36px;border-radius:18px;background:#ffffff1f!important;border:1px solid #ffffff2a!important;display:flex;align-items:center;justify-content:center}
+#tut .snd svg{width:19px;height:19px}
+#tut .snd .xm{display:none}
+#tut .snd.off .sp{display:none}
+#tut .snd.off .xm{display:block}
+@media (prefers-reduced-motion:reduce){#tut .wel *{animation:none!important;opacity:1!important}}
 @media (max-height:640px){#tut .cap{font-size:22px;min-height:42px}#tut .top{height:42px}#tut .stg{padding-bottom:8px}#tut .fp{gap:6px;padding:9px}#tut .stt{height:22px;font-size:14px}#tut .cd{gap:6px;padding:7px 10px}#tut .mt{height:36px}#tut canvas{margin-top:9px}#tut .al h2{font-size:28px}#tut .stop{font-size:42px}#tut .start{height:54px}}
 @media (prefers-reduced-motion:reduce){#tut .al,#tut .pl.r,#tut .cap{animation:none}}
 `;
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="#f3eeff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 const SPK = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const HAND = '<svg viewBox="0 0 64 84"><g stroke="#d99a7c" stroke-width="2" stroke-linejoin="round" fill="#ffe3cf"><rect x="10" y="36" width="46" height="46" rx="18"/><ellipse cx="9" cy="54" rx="7" ry="11" transform="rotate(-18 9 54)"/><rect x="16" y="3" width="14" height="50" rx="7"/></g><rect x="17.5" y="34" width="11" height="14" fill="#ffe3cf"/><path d="M36 44v9M44 44v9" stroke="#d99a7c" stroke-width="2" stroke-linecap="round"/></svg>';
-const HTML = `<div class="top"><div class="dots"></div></div><button class="skip">Skip</button><div class="cap"></div>
+const WORD = [..."Baby Monitor"].map((c, i) => `<span style="--i:${i}">${c === " " ? "&nbsp;" : c}</span>`).join("");
+const SND = `<button class="snd" aria-label="Music"><svg class="sp" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="xm" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></button>`;
+const HTML = `<div class="top"><div class="dots"></div></div><button class="skip">Skip</button>${SND}
+<div class="wel"><img src="icon.svg" alt=""><p>Welcome to</p><h1>${WORD}</h1><b style="left:16%;top:22%"></b><b style="right:14%;top:30%;animation-delay:.5s"></b><b style="left:22%;bottom:24%;animation-delay:1s"></b><b style="right:20%;bottom:18%;animation-delay:.3s"></b></div><div class="cap"></div>
 <div class="stg"><div class="fp">
 <div class="hd"><div class="mn"><small>OFF</small><i class="sw"></i></div><div class="gr">${GEAR}</div>
 <div class="sl"><span class="tr"><b class="t1">Sound on</b><b class="t2">Muted</b><i class="kn"><svg class="sp" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="xm" viewBox="0 0 24 24" ${SPK} style="display:none"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></div></div>
@@ -147,17 +168,12 @@ function start() {
     g.fillStyle = "#ff4fa338";
     for (const e of S.H) if (e.a) g.fillRect(X(e.t), 0, W * STEP / WIN + 1, H);
     if (!vol) {
-      const a = Y(S.pmax), b = Y(S.pmin);
-      g.fillStyle = "#28e0d02a"; g.fillRect(0, a, W, b - a);
-      g.strokeStyle = "#28e0d080"; g.lineWidth = d; g.setLineDash([3 * d, 5 * d]);
-      for (const y of [a, b]) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-      g.setLineDash([]);
       let p = null;
       for (const e of S.H) {
         if (e.hz == null) { p = null; continue; }
         const x = X(e.t), y = Y(e.hz), c = hue(e.hz), inr = e.hz >= S.pmin && e.hz <= S.pmax;
         g.strokeStyle = c;
-        if (p) for (const [w, al] of [[8, .2], [3, 1]]) { g.globalAlpha = (inr ? 1 : .35) * al; g.lineWidth = w * d; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(x, y); g.stroke(); }
+        if (p) { g.globalAlpha = inr ? 1 : .35; g.lineWidth = 2.6 * d; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(x, y); g.stroke(); }
         p = [x, y];
       }
       g.globalAlpha = 1; return;
@@ -190,7 +206,7 @@ function start() {
     $(".st").innerHTML = S.sil ? '<span class="pl">ALERT (silent)</span>' : S.al ? '<span class="pl r">Crying!</span>' : S.on ? "Listening..." : "Off";
     alEl.classList.toggle("on", !!S.al);
     sl.classList.toggle("mu", S.mk > .5); tr.style.setProperty("--k", S.mk);
-    $(".xm").style.display = S.mk > .5 ? "block" : "none";
+    $(".sl .xm").style.display = S.mk > .5 ? "block" : "none";
     $(".lvl").style.width = (S.on ? S.lv * 100 : 0) + "%";
     $(".thr").style.left = S.line * 100 + "%";
     $(".lv").textContent = Math.round(30 + S.line * 70) + " dB";
@@ -263,9 +279,18 @@ function start() {
   const SETUP = [{ on: 0, line: .7 }, { on: 1, line: .78 }, { on: 1, line: .92, pmin: .12, pmax: .88 }, { on: 1, line: .4, pmin: .3, pmax: .75 }, { on: 1, line: .4 }];
 
   function finish() { try { localStorage.setItem("tutDone", "1"); } catch (e) {} stop(); }
+  const M = () => window.TutorialMusic, snd = $(".snd"), wel = $(".wel");
+  const sndUi = () => snd.classList.toggle("off", !(M() && M().isOn()));
+  let wt = 0, wt2 = 0;
+  function begin() { clearTimeout(wt); clearTimeout(wt2); if (cur >= 0) return; el.classList.remove("w"); go(0); }
+  function welcome() {
+    cur = -1; el.classList.add("w");
+    wt = setTimeout(() => wel.classList.add("wo"), 3300 * sp); wt2 = setTimeout(begin, 3800 * sp);
+  }
   function go(n) {
     if (n >= N) return finish();
     cur = n; const id = ++tok;
+    if (n > 0) try { M() && M().ding(); } catch (e) {}
     Object.assign(S, { cry: 0, cv: 0, al: 0, sil: 0, latch: 0, above: 0, mk: 0, pmin: .15, pmax: .85, lv: 0, H: [] }, SETUP[n]);
     if (S.on) prefill(performance.now());
     el.classList.toggle("f", n === N - 1);
@@ -279,12 +304,14 @@ function start() {
     })();
   }
 
-  const onClick = e => { if (e.target.closest(".skip")) return finish(); if (e.target.closest(".start")) return finish(); if (cur < N - 1) go(cur + 1); };
+  const onClick = e => { if (e.target.closest(".snd")) { try { M() && M().toggle(); } catch (x) {} return sndUi(); } if (e.target.closest(".skip")) return finish(); if (cur < 0) return begin(); if (e.target.closest(".start")) return finish(); if (cur < N - 1) go(cur + 1); };
   const onKey = e => { if (e.key === "Escape") finish(); };
   let rt = 0; const onResize = () => { clearTimeout(rt); rt = setTimeout(() => alive && go(cur), 250); };
   el.addEventListener("click", onClick); addEventListener("keydown", onKey); addEventListener("resize", onResize);
-  kill = () => { alive = 0; tok++; cancelAnimationFrame(raf); clearTimeout(rt); removeEventListener("keydown", onKey); removeEventListener("resize", onResize); el.remove(); css.remove(); };
-  put(); raf = requestAnimationFrame(frame); go(0);
+  kill = () => { alive = 0; tok++; clearTimeout(wt); clearTimeout(wt2); try { M() && M().stop(); } catch (e) {} cancelAnimationFrame(raf); clearTimeout(rt); removeEventListener("keydown", onKey); removeEventListener("resize", onResize); el.remove(); css.remove(); };
+  put(); raf = requestAnimationFrame(frame);
+  try { M() && M().start(); } catch (e) {}
+  sndUi(); welcome();
 }
 
 window.Tutorial = { start, stop };
