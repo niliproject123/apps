@@ -740,7 +740,8 @@ async function callServer(input, { images = [], onText, signal, kind = "chat" } 
   const messages = await Promise.all((typeof input === "string" ? [{ role: "user", content: input }] : input).map(async t => t.imgs ? { role: t.role, content: t.content, images: await Promise.all(t.imgs.map(b64)) } : t));
   const body = JSON.stringify({ kind, model: modelOf(), messages, images: await Promise.all([...images].map(b64)) });
   let r, text = "";
-  try { r = await fetch("/api/ai", { method: "POST", headers: { "content-type": "application/json" }, body, signal }); }
+  let vid = ""; try { vid = localStorage.getItem("limud-v") || ""; } catch {}
+  try { r = await fetch("/api/ai", { method: "POST", headers: { "content-type": "application/json", "x-vid": vid }, body, signal }); }
   catch { throw { code: signal?.aborted ? "cancelled" : "offline" }; }
   if (!r.ok) { let code = "failed"; try { code = (await r.json()).error || code; } catch {} throw { code }; }
   const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";

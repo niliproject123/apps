@@ -102,7 +102,8 @@ function readBody(req: http.IncomingMessage): Promise<string> {
 const STATS_DIR = env.STATS_DIR || env.RAILWAY_VOLUME_MOUNT_PATH || "/data";
 const STATS_FILE = path.join(STATS_DIR, "stats.json");
 const STATS_KEY = env.STATS_KEY || "";
-type Day = { visitors: string[]; loads: number; ai: Record<string, number>; errors: number };
+type Tok = { n: number; i: number; o: number; cr: number; cw: number; w: number }; // requests, input, output, cache-read, cache-write tokens, web searches
+type Day = { visitors: string[]; loads: number; ai: Record<string, number>; errors: number; tok?: Record<string, Tok>; users?: Record<string, Record<string, Tok>> };
 type Stats = { since: string; visitors: string[]; days: Record<string, Day> };
 let stats: Stats = { since: new Date().toISOString(), visitors: [], days: {} };
 let statsOk = false, statsDirty = false;
@@ -120,10 +121,28 @@ function countVisit(id: string) {
   }
   statsDirty = true;
 }
-function countAI(kind: string, model: string, ok: boolean) {
+const newTok = (): Tok => ({ n: 0, i: 0, o: 0, cr: 0, cw: 0, w: 0 });
+const addTok = (t: Tok, u: Tok) => { t.n += u.n; t.i += u.i; t.o += u.o; t.cr += u.cr; t.cw += u.cw; t.w += u.w; };
+const tokTotal = (t: Tok) => t.i + t.o + t.cr + t.cw;
+/** Counts one request. `u` = tokens used (summed over the call's rounds), `vid` = the browser's random id (anonymous). */
+function countAI(kind: string, model: string, ok: boolean, u?: Tok, vid = "") {
   const d = today(), k = `${kind}:${model.replace(/^claude-/, "")}`;
-  d.ai[k] = (d.ai[k] || 0) + 1; if (!ok) d.errors++; statsDirty = true;
+  d.ai[k] = (d.ai[k] || 0) + 1; if (!ok) d.errors++;
+  if (u) {
+    addTok((d.tok ||= {})[k] ||= newTok(), u);
+    if (/^[a-z0-9]{6,32}$/.test(vid)) addTok(((d.users ||= {})[vid] ||= {})[k] ||= newTok(), u); // per "kind:model", so each user's cost can be priced
+  }
+  statsDirty = true;
 }
+/* ---------- price estimate (USD per million tokens; web searches per 1000). Estimate only: Haiku's long-prompt (>100K) rate is not applied. ---------- */
+const WEB_PER_1000 = Number(env.WEB_SEARCH_PER_1000 || 10);
+const PRICE: Record<string, { i: number; o: number }> = { opus: { i: 4, o: 20 }, sonnet: { i: 2, o: 10 }, haiku: { i: 0.1, o: 0.5 } };
+/** Estimated dollars for tokens used on a "kind:model" key (cache read = 0.1x input, 5-minute cache write = 1.25x input). */
+function costOf(key: string, t: Tok): number {
+  const p = PRICE[key.split(":")[1]?.split("-")[0] ?? "opus"] ?? PRICE.opus;
+  return (t.i * p.i + t.o * p.o + t.cr * p.i * 0.1 + t.cw * p.i * 1.25) / 1e6 + t.w * WEB_PER_1000 / 1000;
+}
+const dayCost = (d: Day) => Object.entries(d.tok ?? {}).reduce((n, [k, t]) => n + costOf(k, t), 0);
 function saveStats() {
   if (!statsDirty) return; statsDirty = false;
   try { fs.mkdirSync(STATS_DIR, { recursive: true }); fs.writeFileSync(STATS_FILE + ".tmp", JSON.stringify(stats)); fs.renameSync(STATS_FILE + ".tmp", STATS_FILE); statsOk = true; }
@@ -132,11 +151,36 @@ function saveStats() {
 setInterval(saveStats, 15_000).unref();
 for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { saveStats(); process.exit(0); });
 
+/** Everything the stats page and /stats.json show: tokens and estimated cost per type+model, and per anonymous visitor (the random browser id, shown only as a rank). */
+function analyze() {
+  const byKey: Record<string, Tok> = {}, byUser: Record<string, Record<string, Tok>> = {}, userDays: Record<string, number> = {};
+  for (const d of Object.values(stats.days)) {
+    for (const [k, t] of Object.entries(d.tok ?? {})) addTok(byKey[k] ||= newTok(), t);
+    for (const [v, keys] of Object.entries(d.users ?? {})) { userDays[v] = (userDays[v] || 0) + 1; for (const [k, t] of Object.entries(keys)) addTok((byUser[v] ||= {})[k] ||= newTok(), t); }
+  }
+  const grand = newTok(); for (const t of Object.values(byKey)) addTok(grand, t);
+  const users = Object.entries(byUser).map(([v, keys]) => {
+    const all = newTok(), k: Record<string, Tok> = {}; let cost = 0;
+    for (const [key, t] of Object.entries(keys)) { addTok(all, t); addTok(k[key.split(":")[0]] ||= newTok(), t); cost += costOf(key, t); }
+    return { v, k, all, cost, total: tokTotal(all) };
+  }).sort((a, b) => b.cost - a.cost);
+  const grandTotal = users.reduce((n, u) => n + u.total, 0) || 1, costAll = Object.entries(byKey).reduce((n, [k, t]) => n + costOf(k, t), 0) || 0;
+  const topN = Math.max(1, Math.ceil(users.length / 10)), topShare = users.slice(0, topN).reduce((n, u) => n + u.cost, 0) / (users.reduce((n, u) => n + u.cost, 0) || 1);
+  const sorted = users.map(u => u.cost).sort((a, b) => a - b), median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0; // median cost per user
+  const buckets: [string, number, number][] = [["בקשה אחת", 1, 1], ["2–5", 2, 5], ["6–20", 6, 20], ["21+", 21, 1e9]];
+  const tokToday = Object.values(today().tok ?? {}).reduce((n, t) => n + tokTotal(t), 0);
+  return { byKey, users, userDays, grand, grandTotal, topN, topShare, median, buckets, tokToday, costAll, costToday: dayCost(today()) };
+}
+
 function statsPage(): string {
   const days = Object.keys(stats.days).sort().reverse().slice(0, 60);
   const sum = (d: Day) => Object.values(d.ai).reduce((a, b) => a + b, 0);
   const tot = Object.values(stats.days).reduce((t, d) => ({ loads: t.loads + d.loads, ai: t.ai + sum(d) }), { loads: 0, ai: 0 });
   const cell = (d: Day) => Object.entries(d.ai).sort().map(([k, n]) => `${k.replace("transcribe", "תמלול").replace("chat", "שאלה")} ${n}`).join("<br>") || "–";
+  const fmt = (n: number) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(n);
+  const heb = (k: string) => k.replace("transcribe", "תמלול").replace("chat", "שאלה");
+  const { byKey, users, userDays, grand, grandTotal, topN, topShare, median, buckets, tokToday, costAll, costToday } = analyze();
+  const usd = (n: number) => "$" + (n >= 100 ? n.toFixed(0) : n >= 1 ? n.toFixed(2) : n.toFixed(3));
   const esc = (x: string) => x.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
   return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Limud · סטטיסטיקה</title>
 <style>:root{--bg:#F3F5F8;--s:#fff;--ink:#131A25;--mut:#5B6576;--line:#D7DDE6;--acc:#1C4D9E}
@@ -144,15 +188,29 @@ function statsPage(): string {
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:16px}
 .k{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0 18px}
 .k div{background:var(--s);border:1px solid var(--line);border-radius:14px;padding:12px}.k b{display:block;font-size:28px;color:var(--acc)}
-table{width:100%;border-collapse:collapse;background:var(--s);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:14px}
+h2{font-size:17px;margin:20px 0 8px}table{width:100%;border-collapse:collapse;background:var(--s);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:14px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}th{color:var(--mut);font-weight:600}
 td.n{font-variant-numeric:tabular-nums}p{color:var(--mut);font-size:13px}</style></head><body>
 <h1 style="margin:0">Limud · סטטיסטיקה</h1>
 ${statsOk ? "" : `<p style="color:#B3261E"><b>לא נשמר לדיסק:</b> התיקייה ${esc(STATS_DIR)} לא זמינה, הספירה תתאפס בפריסה הבאה. בדוק שה-Volume מחובר בנתיב הזה.</p>`}
-<div class="k"><div><b>${stats.visitors.length}</b>מבקרים (סה״כ)</div><div><b>${tot.loads}</b>טעינות של האפליקציה</div><div><b>${tot.ai}</b>בקשות ל-Claude</div><div><b>${today().visitors.length}</b>מבקרים היום</div></div>
-<table><tr><th>יום</th><th>מבקרים</th><th>טעינות</th><th>בקשות ל-Claude</th><th>שגיאות</th></tr>
-${days.map(k => { const d = stats.days[k]; return `<tr><td>${k}</td><td class="n">${d.visitors.length}</td><td class="n">${d.loads}</td><td class="n">${sum(d)}<br><span style="color:var(--mut)">${cell(d)}</span></td><td class="n">${d.errors}</td></tr>`; }).join("")}
-</table><p>סופר מאז ${esc(stats.since.slice(0, 10))}. מבקר = דפדפן אחד (מזהה אקראי בטלפון, בלי שם ובלי כתובת). ימים לפי שעון ישראל.</p></body></html>`;
+<div class="k"><div><b>${stats.visitors.length}</b>מבקרים (סה״כ)</div><div><b>${tot.loads}</b>טעינות של האפליקציה</div><div><b>${tot.ai}</b>בקשות ל-Claude</div><div><b>${today().visitors.length}</b>מבקרים היום</div><div><b>${fmt(tokTotal(grand))}</b>טוקנים (סה״כ)</div><div><b>${fmt(tokToday)}</b>טוקנים היום</div><div><b>${usd(costAll)}</b>עלות משוערת (סה״כ)</div><div><b>${usd(costToday)}</b>עלות משוערת היום</div><div><b>${users.length}</b>משתמשים ב-AI</div></div>
+<h2>טוקנים לפי סוג</h2>
+<table><tr><th>סוג · מודל</th><th>בקשות</th><th>קלט</th><th>פלט</th><th>מטמון (קריאה)</th><th>מטמון (כתיבה)</th><th>חיפושי רשת</th><th>עלות</th></tr>
+${Object.entries(byKey).sort().map(([k, t]) => `<tr><td>${heb(k)}</td><td class="n">${t.n}</td><td class="n">${fmt(t.i)}</td><td class="n">${fmt(t.o)}</td><td class="n">${fmt(t.cr)}</td><td class="n">${fmt(t.cw)}</td><td class="n">${t.w}</td><td class="n">${usd(costOf(k, t))}</td></tr>`).join("") || `<tr><td colspan="8">עדיין אין נתונים</td></tr>`}
+</table>
+<h2>פילוח לפי משתמש (אנונימי)</h2>
+<p>חציון: ${usd(median)} למשתמש · ${topN} המשתמשים הכבדים (10%) אחראים ל-${(topShare * 100).toFixed(0)}% מהעלות.</p>
+<table><tr><th>כמות בקשות למשתמש</th><th>משתמשים</th><th>טוקנים</th><th>עלות</th></tr>
+${buckets.map(([name, lo, hi]) => { const g = users.filter(u => u.all.n >= lo && u.all.n <= hi); return `<tr><td>${name}</td><td class="n">${g.length}</td><td class="n">${fmt(g.reduce((n, u) => n + u.total, 0))}</td><td class="n">${usd(g.reduce((n, u) => n + u.cost, 0))}</td></tr>`; }).join("")}
+</table>
+<h2>המשתמשים הכבדים</h2>
+<table><tr><th>#</th><th>תמלולים</th><th>שאלות</th><th>טוקנים</th><th>עלות</th><th>חלק</th><th>ימים</th></tr>
+${users.slice(0, 20).map((u, i) => `<tr><td>${i + 1}</td><td class="n">${u.k.transcribe?.n ?? 0}<br><span style="color:var(--mut)">${fmt(u.k.transcribe ? tokTotal(u.k.transcribe) : 0)}</span></td><td class="n">${u.k.chat?.n ?? 0}<br><span style="color:var(--mut)">${fmt(u.k.chat ? tokTotal(u.k.chat) : 0)}</span></td><td class="n">${fmt(u.total)}</td><td class="n">${usd(u.cost)}</td><td class="n">${(u.cost / (costAll || 1) * 100).toFixed(0)}%</td><td class="n">${userDays[u.v]}</td></tr>`).join("") || `<tr><td colspan="7">עדיין אין נתונים</td></tr>`}
+</table>
+<h2>לפי יום</h2>
+<table><tr><th>יום</th><th>מבקרים</th><th>טעינות</th><th>בקשות ל-Claude</th><th>טוקנים</th><th>עלות</th><th>שגיאות</th></tr>
+${days.map(k => { const d = stats.days[k]; return `<tr><td>${k}</td><td class="n">${d.visitors.length}</td><td class="n">${d.loads}</td><td class="n">${sum(d)}<br><span style="color:var(--mut)">${cell(d)}</span></td><td class="n">${fmt(Object.values(d.tok ?? {}).reduce((n, t) => n + tokTotal(t), 0))}</td><td class="n">${usd(dayCost(d))}</td><td class="n">${d.errors}</td></tr>`; }).join("")}
+</table><p>סופר מאז ${esc(stats.since.slice(0, 10))} (טוקנים: מאז הוספת המעקב; בקשה שבוטלה באמצע לא נספרת בטוקנים). טוקנים = קלט + פלט + מטמון. העלות היא הערכה לפי מחירון ציבורי (קלט/פלט/מטמון/חיפוש רשת), לא חשבונית. מבקר = דפדפן אחד (מזהה אקראי בטלפון, בלי שם ובלי כתובת). ימים לפי שעון ישראל.</p></body></html>`;
 }
 
 type Turn = { role: "user" | "assistant"; content: string; images?: unknown };
@@ -218,6 +276,7 @@ async function ai(req: http.IncomingMessage, res: http.ServerResponse) {
   res.on("close", () => { if (!res.writableEnded) ctl.abort(); });
   res.writeHead(200, { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" });
   const send = (o: unknown) => res.write(JSON.stringify(o) + "\n");
+  const vid = String(req.headers["x-vid"] ?? ""), used: Tok = { ...newTok(), n: 1 }; // tokens of this call, all rounds
   try {
     const haiku = parsed.model.startsWith("claude-haiku");
     // questions may search the web and open pages (Anthropic runs both tools); transcription stays offline
@@ -243,7 +302,12 @@ async function ai(req: http.IncomingMessage, res: http.ServerResponse) {
         prev = ev.content_block.type;
       });
       stream.on("text", d => { sent = true; send({ d }); });
-      try { msg = await stream.finalMessage(); }
+      try {
+        msg = await stream.finalMessage();
+        const us = msg.usage; // what the API billed for this round
+        used.i += us.input_tokens || 0; used.o += us.output_tokens || 0; used.cr += us.cache_read_input_tokens || 0; used.cw += us.cache_creation_input_tokens || 0;
+        used.w += us.server_tool_use?.web_search_requests || 0;
+      }
       catch (e) { // web tools turned off for the organization (Console > Privacy): answer without them rather than fail
         if (useTools && round === 0 && !sent && e instanceof Anthropic.BadRequestError) { console.error("web tools rejected, answering without:", e.message); useTools = false; round--; continue; }
         throw e;
@@ -258,9 +322,9 @@ async function ai(req: http.IncomingMessage, res: http.ServerResponse) {
     if (sources.size && msg.stop_reason !== "refusal") send({ d: "\n\n**מקורות:**\n\n" + [...sources].slice(0, 8).map(([u, t]) => `- ${t.replace(/\s+/g, " ").slice(0, 120)} ${u}`).join("\n") });
     if (msg.stop_reason === "refusal") send({ error: "refused" });
     else send({ done: true, truncated: msg.stop_reason === "max_tokens" });
-    countAI(parsed.kind, parsed.model, msg.stop_reason !== "refusal");
+    countAI(parsed.kind, parsed.model, msg.stop_reason !== "refusal", used, vid);
   } catch (e) {
-    countAI(parsed.kind, parsed.model, false);
+    countAI(parsed.kind, parsed.model, false, used, vid);
     if (!ctl.signal.aborted) { console.error("claude:", e instanceof Error ? e.message : e); send({ error: errorCode(e) }); }
   }
   res.end();
@@ -273,6 +337,23 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/api/health") return json(res, 200, { ok: true, v: APP_VERSION });
     if (url.pathname === "/api/version") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end(JSON.stringify({ v: APP_VERSION })); }
     if (url.pathname === "/api/hit") { countVisit(String(url.searchParams.get("v") ?? "")); res.writeHead(204, { "cache-control": "no-store" }); return res.end(); }
+    if (url.pathname === "/stats.json") { // the daily check reads this: tokens, estimated cost and the per-user distribution, nothing personal
+      if (STATS_KEY && url.searchParams.get("key") !== STATS_KEY) return json(res, 404, { error: "not_found" });
+      const a = analyze(), keys = Object.keys(stats.days).sort(), r2 = (n: number) => Math.round(n * 1000) / 1000;
+      const cost = (pred: (k: string) => boolean) => r2(keys.filter(pred).reduce((n, k) => n + dayCost(stats.days[k]), 0));
+      const now = dayKey(), y = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(Date.now() - 86400_000));
+      const week = new Set(Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(Date.now() - i * 86400_000))));
+      return json(res, 200, {
+        version: APP_VERSION, since: stats.since, statsSaved: statsOk, today: now,
+        cost_usd: { today: r2(a.costToday), yesterday: cost(k => k === y), last7days: cost(k => week.has(k)), month_to_date: cost(k => k.startsWith(now.slice(0, 7))), all_time: r2(a.costAll) },
+        tokens: { all_time: tokTotal(a.grand), today: a.tokToday },
+        by_type_model: Object.fromEntries(Object.entries(a.byKey).map(([k, t]) => [k, { ...t, cost_usd: r2(costOf(k, t)) }])),
+        visitors: { total: stats.visitors.length, today: today().visitors.length, loads_today: today().loads, errors_today: today().errors },
+        ai_users: { count: a.users.length, median_cost_usd: r2(a.median), top10pct_share_of_cost: r2(a.topShare), top5_cost_usd: a.users.slice(0, 5).map(u => r2(u.cost)),
+          by_requests: Object.fromEntries(a.buckets.map(([n, lo, hi]) => { const g = a.users.filter(u => u.all.n >= lo && u.all.n <= hi); return [n, { users: g.length, cost_usd: r2(g.reduce((s, u) => s + u.cost, 0)) }]; })) },
+        per_day: Object.fromEntries(keys.slice(-35).map(k => [k, { cost_usd: r2(dayCost(stats.days[k])), visitors: stats.days[k].visitors.length, requests: Object.values(stats.days[k].ai).reduce((a, b) => a + b, 0) }])),
+      });
+    }
     if (url.pathname === "/stats") {
       if (STATS_KEY && url.searchParams.get("key") !== STATS_KEY) return json(res, 404, { error: "not_found" });
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" });
