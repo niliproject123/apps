@@ -48,8 +48,12 @@ body.locked #silent{opacity:.45}
 body.talarm #small{color:#fff!important;background:var(--bad);border-radius:12px;padding:4px 10px;display:inline-block;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{background:#7a0016}}
 
-.status{text-align:center}
-#small{font-size:20px;color:var(--muted);min-height:28px}
+.status{text-align:center;display:flex;align-items:center;gap:8px;min-height:36px}
+#small{flex:1;font-size:20px;color:var(--muted);min-height:28px}
+#backBtn{display:none;flex:none;height:34px;padding:0 14px;border-radius:17px;background:#3a2a7a;border:1px solid #8b5cff88;color:#fff;font-size:15px;font-weight:800;align-items:center;gap:6px}
+#backBtn svg{width:16px;height:16px}
+body.cfg #backBtn{display:flex}
+body.cfg #cfgBtn{display:none}
 body.heard #small{color:var(--warn)}
 
 .card{flex:1 1 auto;background:linear-gradient(160deg,#ffffff18,#ffffff08);border:1px solid #ffffff1f;box-shadow:0 12px 40px #0006;border-radius:26px;padding:12px 16px;display:flex;flex-direction:column;gap:16px}
@@ -163,7 +167,6 @@ body.ios .novib{display:none}
 .ver{color:var(--muted);font-size:13px;text-align:center}
 #cfgBtn{flex:none;height:56px;border-radius:20px;background:#ffffff14;border:1px solid #ffffff1f;color:#fff;font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px}
 #cfgBtn svg{width:22px;height:22px}
-body.cfg #cfgBtn{background:#3a2a7a;border-color:#8b5cff88}
 body:not(.cfg) .g1>.lab,body:not(.cfg) #meter,body:not(.cfg) .g2,body:not(.cfg) .srow{display:none}
 body:not(.cfg) #gv{max-height:none;margin:0;min-height:240px}
 @media (max-width:380px){.gear{width:40px}#main{width:58px}header{gap:6px}#silent .tr b{font-size:13px}#silent .t1 .w{display:none}}
@@ -191,7 +194,7 @@ body:not(.on) #offMsg{display:flex}
     <button id="silent" role="switch" aria-checked="false" aria-label="השתקה"><span class="tr"><b class="t1">צליל<span class="w"> פועל</span></b><b class="t2">מושתק</b><i class="kn"><svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="mu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></button>
   </header>
   <div class="status">
-    <div id="small"></div>
+    <button id="backBtn"></button><div id="small"></div>
   </div>
   <div id="gapB" hidden></div>
   <div class="card">
@@ -342,8 +345,9 @@ function view() {
   $("#volumeV").textContent = `${cfg.volume} / 10`;
   document.querySelectorAll("input[type=range]").forEach(r => { r.value = cfg[r.dataset.k]; r.style.setProperty("--p", (r.value - r.min) / (r.max - r.min) * 100 + "%"); });
   document.querySelectorAll(".seg").forEach(s => s.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(cfg[s.dataset.k]) === b.dataset.v)));
+  const BACKI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/></svg>';
   const GEARI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
-  $("#cfgBtn").innerHTML = B.classList.contains("cfg") ? "חזרה לגרף" : GEARI + "הגדרות";
+  $("#cfgBtn").innerHTML = GEARI + "הגדרות"; $("#backBtn").innerHTML = BACKI + "גרף";
   graphs();
   drawWlog();
   $("#log").innerHTML = log.map(e => `<div><b>${e.type === "lost" ? "הניטור נעצר" : "התראה"}</b><span>${day(e.t)}${clock(e.t)}${e.dur ? " · צלצל " + mmss(e.dur) : ""}</span></div>`).join("") || `<div><span>אין התראות עדיין</span></div>`;
@@ -727,7 +731,7 @@ function slider(el, key, get) {
 slider($("#main"), "main", () => on);
 $("#stop").onclick = stopAlarm;
 $("#omBtn").onclick = () => flip.main(true);
-$("#cfgBtn").onclick = () => { B.classList.toggle("cfg"); view(); };
+$("#cfgBtn").onclick = $("#backBtn").onclick = () => { B.classList.toggle("cfg"); view(); };
 $("#toTest").onclick = () => { cfg.test = true; save(); stopAlarm(); };
 slider($("#silent"), "silent", () => cfg.test);
 $("#help").onclick = () => { try { window.Tutorial && Tutorial.start(); } catch {} };

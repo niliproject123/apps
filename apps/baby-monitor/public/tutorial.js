@@ -41,7 +41,12 @@ const CSS = `
 #tut .sl.mu .kn .xm{display:block}
 #tut .sl.mu .tr::before{background:linear-gradient(90deg,#ffd76a,#ff9f43);box-shadow:0 0 18px #ffc94dcc}
 #tut .sl.mu .t2{opacity:1;color:#3a2200}
-#tut .stt{flex:none;height:26px;text-align:center;font-size:16px;color:#a89bd6}
+#tut .stt{flex:none;height:28px;display:flex;align-items:center;gap:8px;font-size:16px;color:#a89bd6}
+#tut .stt .st{flex:1;text-align:center}
+#tut .bkb{display:none;flex:none;height:26px;padding:0 12px!important;border-radius:13px;background:#3a2a7a!important;border:1px solid #8b5cff88!important;color:#fff;font-size:13px;font-weight:800;align-items:center;gap:5px}
+#tut .bkb svg{width:14px;height:14px}
+#tut .fp.cf .bkb{display:flex}
+#tut .fp.cf .cfb{display:none}
 #tut .pl{display:inline-block;padding:2px 12px;border-radius:12px;font-weight:800;font-size:14px;color:#fff;background:#ff3d7f}
 #tut .pl.r{animation:tblink 1s steps(1) infinite}
 @keyframes tblink{50%{background:#7a0016}}
@@ -107,7 +112,6 @@ const CSS = `
 #tut .omb{min-width:180px;height:54px;border-radius:27px;background:linear-gradient(90deg,#28e0d0,#3df5a0)!important;color:#06142b;font-size:22px;font-weight:900;box-shadow:0 8px 28px #3df5a066}
 #tut .cfb{flex:none;height:50px;border-radius:18px;background:#ffffff14!important;border:1px solid #ffffff1f!important;color:#fff;font-size:19px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:9px}
 #tut .cfb svg{width:22px;height:22px}
-#tut .fp.cf .cfb{background:#3a2a7a!important;border-color:#8b5cff88!important}
 #tut .cb{position:absolute;left:10px;top:64px;z-index:2;width:92px;height:92px;opacity:0;transform:scale(.6);transition:opacity .15s,transform .15s;pointer-events:none}
 #tut .cb.on{opacity:1;transform:none}
 #tut .cb.on svg{animation:tcry .28s ease-in-out infinite}
@@ -177,11 +181,11 @@ const letters = t => [...t].map((c, i) => `<span style="--i:${i}">${c === " " ? 
 const WORD = letters("מוניטור תינוק"), READY = letters("אתם מוכנים!");
 const SND = `<button class="snd" aria-label="מוזיקה"><svg class="sp" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="xm" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></button>`;
 const HTML = `<div class="top"><div class="dots"></div></div><button class="skip">דלג</button>${SND}
-<div class="wel"><img src="icon.svg" alt=""><p>ברוכים הבאים</p><h1>${WORD}</h1><b style="left:16%;top:22%"></b><b style="right:14%;top:30%;animation-delay:.5s"></b><b style="left:22%;bottom:24%;animation-delay:1s"></b><b style="right:20%;bottom:18%;animation-delay:.3s"></b></div><div class="cap"></div>
+<div class="wel"><img src="/icon.svg" alt=""><p>ברוכים הבאים</p><h1>${WORD}</h1><b style="left:16%;top:22%"></b><b style="right:14%;top:30%;animation-delay:.5s"></b><b style="left:22%;bottom:24%;animation-delay:1s"></b><b style="right:20%;bottom:18%;animation-delay:.3s"></b></div><div class="cap"></div>
 <div class="stg"><div class="fp">
 <div class="hd"><div class="mn"><small>כבוי</small><i class="sw"></i></div><div class="gr">${GEAR}</div>
 <div class="sl"><span class="tr"><b class="t1">צליל פועל</b><b class="t2">מושתק</b><i class="kn"><svg class="sp" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="xm" viewBox="0 0 24 24" ${SPK} style="display:none"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></div></div>
-<div class="stt"><span class="st"></span></div>
+<div class="stt"><button class="bkb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/></svg>גרף</button><span class="st"></span></div>
 <div class="cd"><div class="om"><div class="pw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></div><b>כבוי</b><button class="omb">הפעלה</button></div><div class="cb"><svg viewBox="0 0 100 100"><path class="sa" d="M14 40q-8 14 0 28"/><path class="sa sb" d="M5 34q-13 20 0 40"/><path class="sa" d="M86 40q8 14 0 28"/><path class="sa sb" d="M95 34q13 20 0 40"/><circle cx="50" cy="54" r="30" fill="#ffd9b8" stroke="#d99a7c" stroke-width="2"/><path d="M44 25q4-12 12 0" fill="none" stroke="#7a4a2a" stroke-width="3" stroke-linecap="round"/><path d="M33 44l11 5-11 5M67 44l-11 5 11 5" fill="none" stroke="#5a3a2a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="30" cy="62" r="5" fill="#ff9fb8" opacity=".6"/><circle cx="70" cy="62" r="5" fill="#ff9fb8" opacity=".6"/><ellipse cx="50" cy="70" rx="10" ry="9" fill="#7a1a2a"/><ellipse cx="50" cy="75" rx="6" ry="3.5" fill="#ff7a8a"/><path class="td" d="M33 56q-4 6 0 8q4-2 0-8z"/><path class="td" style="animation-delay:.3s" d="M67 56q-4 6 0 8q4-2 0-8z"/></svg></div>
 <div class="gs g1"><div class="lb"><span>סף התראה</span><b class="lv"></b></div><div class="mt"><i class="lvl"></i><u class="thr"><em></em></u></div><canvas class="gv"></canvas></div>
 <div class="gs g2"><div class="lb c"><span>טון</span><b class="pv"></b></div><div class="pbar"><s class="bd"></s><u class="h1"><em></em></u><u class="h2"><em></em></u></div><canvas class="gp"></canvas></div>
@@ -191,7 +195,7 @@ const HTML = `<div class="top"><div class="dots"></div></div><button class="skip
 <button class="cfb">${GEAR}<span>הגדרות</span></button>
 <div class="al"><div><svg class="spk" viewBox="0 0 28 24"><path class="b" d="M11 5 6 9H3v6h3l5 4z"/><path class="a1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="a2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="a3" d="M21.5 2.5a13 13 0 0 1 0 19"/></svg><h2>התינוק בוכה</h2><p>התראה!</p></div><button class="stop">עצור</button></div>
 </div></div>
-<div class="scn"><div class="intro"><h2></h2></div><div class="ttl"><h2></h2></div><div class="house"></div></div><div class="rdy"><img src="icon.svg" alt=""><h2>${READY}</h2><button class="start">התחלה</button></div>
+<div class="scn"><div class="intro"><h2></h2></div><div class="ttl"><h2></h2></div><div class="house"></div></div><div class="rdy"><img src="/icon.svg" alt=""><h2>${READY}</h2><button class="start">התחלה</button></div>
 <div class="pzb">מושהה</div><div class="nav"><button class="bk" aria-label="הקודם"><svg viewBox="0 0 24 24" ${SPK}><path d="m9 5 7 7-7 7"/></svg>הקודם</button><button class="pp" aria-label="השהיה"><svg class="ps" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg><svg class="pl2" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg></button><button class="nx" aria-label="הבא">הבא<svg viewBox="0 0 24 24" ${SPK}><path d="m15 5-7 7 7 7"/></svg></button></div>
 <div class="hand">${HAND}</div>`;
 const WIN = 8000, STEP = 90, N = 5;
@@ -298,7 +302,6 @@ function start() {
     alEl.classList.toggle("on", !!S.al);
     if (S.al && cap.style.display !== "none") cap.style.display = "none";
     $(".fp").classList.toggle("cf", !!S.cfg); $(".om").style.display = S.on ? "none" : "flex"; $(".cb").classList.toggle("on", S.cry > .5 && !!S.on && !S.al);
-    { const t = S.cfg ? "חזרה לגרף" : "הגדרות", sp = $(".cfb span"); if (sp.textContent !== t) sp.textContent = t; }
     sl.classList.toggle("mu", S.mk > .5); tr.style.setProperty("--k", S.mk);
     $(".sl .xm").style.display = S.mk > .5 ? "block" : "none";
     $(".lvl").style.width = (S.on ? S.lv * 100 : 0) + "%";
@@ -408,7 +411,7 @@ function start() {
       say("צליל פועל");
       await h.drag($(".kn"), 1, 0, 900, v => S.mk = v); await h.w(500);
       say("חזרה לגרף");
-      await h.tap($(".cfb"), () => { S.cfg = 0; }); await h.w(1800);
+      await h.tap($(".bkb"), () => { S.cfg = 0; }); await h.w(1800);
     },
     async h => { await h.w(1); }, // ready
   ];

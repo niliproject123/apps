@@ -13,7 +13,7 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { "content-type": "application/json" });
     return res.end(JSON.stringify({ ok: true, v: version }));
   }
-  const file = normalize(join(root, path === "/" ? "index.html" : path));
+  const file = normalize(join(root, path === "/" ? "index.html" : path === "/eng" || path === "/eng/" ? "eng/index.html" : path));
   if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }
   try {
     let body = await readFile(file);
