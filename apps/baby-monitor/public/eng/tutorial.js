@@ -29,18 +29,13 @@ const CSS = `
 #tut.on .sw::after{transform:translateX(18px)}
 #tut .gr{width:46px;height:46px;flex:none;border-radius:15px;background:#ffffff14;border:1px solid #ffffff1f;display:flex;align-items:center;justify-content:center}
 #tut .gr svg{width:22px;height:22px}
-#tut .sl{flex:1;min-width:0;height:46px;border-radius:15px;background:#ffffff14;border:1px solid #ffffff1f;padding:0 6px;display:flex;align-items:center}
-#tut .tr{position:relative;width:100%;height:34px;border-radius:17px;background:#ffffff1c;--k:0}
-#tut .tr::before{content:"";position:absolute;inset:0;border-radius:17px;background:linear-gradient(90deg,#28e0d0,#8b5cff);box-shadow:0 0 16px #8b5cff77;transition:opacity .25s}
-#tut .tr b{position:absolute;top:0;bottom:0;display:flex;align-items:center;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;max-width:calc(100% - 84px);transition:opacity .2s}
-#tut .t1{left:42px;color:#fff}
-#tut .t2{right:42px;color:#8f86b4;opacity:0}
-#tut .kn{position:absolute;top:3px;left:calc(3px + (100% - 34px)*var(--k));width:28px;height:28px;border-radius:50%;background:#fff;color:#2a3350;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0005}
-#tut .kn svg{width:17px;height:17px}
-#tut .kn .xm,#tut .sl.mu .kn .sp,#tut .sl.mu .t1{display:none}
-#tut .sl.mu .kn .xm{display:block}
-#tut .sl.mu .tr::before{background:linear-gradient(90deg,#ffd76a,#ff9f43);box-shadow:0 0 18px #ffc94dcc}
-#tut .sl.mu .t2{opacity:1;color:#3a2200}
+#tut .sb{flex:1;min-width:0;height:46px;display:flex;align-items:center;justify-content:space-evenly}
+#tut .mb{width:40px;height:40px;border-radius:50%;background:#ffffff14;border:1px solid #ffffff22;color:#a89bd6;display:flex;align-items:center;justify-content:center;transition:background .15s,color .15s,box-shadow .15s}
+#tut .mb svg{width:20px;height:20px}
+#tut .mb.sel{color:#fff;border-color:transparent}
+#tut .mb[data-m=sound].sel{background:linear-gradient(135deg,#28e0d0,#8b5cff);box-shadow:0 0 16px #8b5cff77}
+#tut .mb[data-m=vib].sel{background:linear-gradient(135deg,#ff4fa3,#8b5cff);box-shadow:0 0 16px #ff4fa388}
+#tut .mb[data-m=mute].sel{background:linear-gradient(135deg,#ffd76a,#ff9f43);color:#3a2200;box-shadow:0 0 18px #ffc94dcc}
 #tut .stt{flex:none;height:28px;display:flex;align-items:center;gap:8px;font-size:16px;color:#a89bd6}
 #tut .stt .st{flex:1;text-align:center}
 #tut .bkb{display:none;flex:none;height:26px;padding:0 12px!important;border-radius:13px;background:#3a2a7a!important;border:1px solid #8b5cff88!important;color:#fff;font-size:13px;font-weight:800;align-items:center;gap:5px}
@@ -184,7 +179,7 @@ const HTML = `<div class="top"><div class="dots"></div></div><button class="skip
 <div class="wel"><img src="/icon.svg" alt=""><p>Welcome</p><h1>${WORD}</h1><b style="left:16%;top:22%"></b><b style="right:14%;top:30%;animation-delay:.5s"></b><b style="left:22%;bottom:24%;animation-delay:1s"></b><b style="right:20%;bottom:18%;animation-delay:.3s"></b></div><div class="cap"></div>
 <div class="stg"><div class="fp">
 <div class="hd"><div class="mn"><small>OFF</small><i class="sw"></i></div><div class="gr">${GEAR}</div>
-<div class="sl"><span class="tr"><b class="t1">Sound on</b><b class="t2">Muted</b><i class="kn"><svg class="sp" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="xm" viewBox="0 0 24 24" ${SPK} style="display:none"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></div></div>
+<div class="sb"><i class="mb" data-m="mute" data-v="2"><svg viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i><i class="mb" data-m="vib" data-v="1"><svg viewBox="0 0 24 24" ${SPK}><rect x="8" y="3.5" width="8" height="17" rx="2"/><path d="M4.5 8v8M2 10.5v3M19.5 8v8M22 10.5v3"/></svg></i><i class="mb" data-m="sound" data-v="0"><svg viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></i></div></div>
 <div class="stt"><button class="bkb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back</button><span class="st"></span></div>
 <div class="cd"><div class="om"><div class="pw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></div><b>Off</b><button class="omb">Turn on</button></div><div class="cb"><svg viewBox="0 0 100 100"><path class="sa" d="M14 40q-8 14 0 28"/><path class="sa sb" d="M5 34q-13 20 0 40"/><path class="sa" d="M86 40q8 14 0 28"/><path class="sa sb" d="M95 34q13 20 0 40"/><circle cx="50" cy="54" r="30" fill="#ffd9b8" stroke="#d99a7c" stroke-width="2"/><path d="M44 25q4-12 12 0" fill="none" stroke="#7a4a2a" stroke-width="3" stroke-linecap="round"/><path d="M33 44l11 5-11 5M67 44l-11 5 11 5" fill="none" stroke="#5a3a2a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="30" cy="62" r="5" fill="#ff9fb8" opacity=".6"/><circle cx="70" cy="62" r="5" fill="#ff9fb8" opacity=".6"/><ellipse cx="50" cy="70" rx="10" ry="9" fill="#7a1a2a"/><ellipse cx="50" cy="75" rx="6" ry="3.5" fill="#ff7a8a"/><path class="td" d="M33 56q-4 6 0 8q4-2 0-8z"/><path class="td" style="animation-delay:.3s" d="M67 56q-4 6 0 8q4-2 0-8z"/></svg></div>
 <div class="gs g1"><div class="lb"><span>Alarm line</span><b class="lv"></b></div><div class="mt"><i class="lvl"></i><u class="thr"><em></em></u></div><canvas class="gv"></canvas></div>
@@ -211,9 +206,9 @@ function start() {
   const el = document.createElement("div"); el.id = "tut"; el.innerHTML = HTML;
   document.head.appendChild(css); document.body.appendChild(el);
   const $ = s => el.querySelector(s);
-  const hand = $(".hand"), cap = $(".cap"), dots = $(".dots"), sl = $(".sl"), tr = $(".tr"), alEl = $(".al");
+  const hand = $(".hand"), cap = $(".cap"), dots = $(".dots"), alEl = $(".al");
   dots.innerHTML = "<i></i>".repeat(N);
-  const S = { cfg: 0, lr: -1e9, on: 0, line: .5, pmin: .15, pmax: .85, mk: 0, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, cf: 2 / 9, wf: 2 / 59, tr: [], wo: 0, H: [], last: 0, lv: 0 };
+  const S = { cfg: 0, lr: -1e9, on: 0, line: .5, pmin: .15, pmax: .85, sm: 0, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, cf: 2 / 9, wf: 2 / 59, tr: [], wo: 0, H: [], last: 0, lv: 0 };
   const CNT = () => Math.round(1 + S.cf * 9), WINS = () => Math.round(1 + S.wf * 59);
   let paused = 0, pAt = 0, pOff = 0, musicWas = 0;
   const vnow = () => (paused ? pAt : performance.now()) - pOff;
@@ -238,7 +233,7 @@ function start() {
     if (!over) S.latch = 0;
     if (rise) S.tr.push(t);
     S.tr = S.tr.filter(x => t - x <= WINS() * 1000);
-    if (S.tr.length >= CNT() && !S.latch && !S.al && !S.sil) { S.tr = []; if (S.mk > .5) S.sil = 1; else S.al = 1; }
+    if (S.tr.length >= CNT() && !S.latch && !S.al && !S.sil) { S.tr = []; if (S.sm) S.sil = 1; else S.al = 1; }
     S.H.push({ t, v, hz, a: S.al || S.sil ? 1 : 0, trig: rise });
     S.lv = v;
   }
@@ -297,13 +292,12 @@ function start() {
     if (S.on) { if (T - S.last > 1000) S.last = T - STEP; while (T - S.last >= STEP) { S.last += STEP; sample(S.last); } }
     el.classList.toggle("on", !!S.on); el.classList.toggle("al", !!S.al);
     $(".mn small").textContent = S.on ? "ON" : "OFF";
-    const sth = S.sil ? `<span class="pl"><svg viewBox="0 0 24 24" ${SPK} style="width:14px;height:14px;vertical-align:-2px;margin-inline-end:5px"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>Alarm (silent)</span>` : S.al ? `<span class="pl r"><svg viewBox="0 0 24 24" ${SPK} style="width:14px;height:14px;vertical-align:-2px;margin-inline-end:5px"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>Crying!</span>` : S.on ? "Listening..." : "Off";
+    const sth = S.sil ? `<span class="pl"><svg viewBox="0 0 24 24" ${SPK} style="width:14px;height:14px;vertical-align:-2px;margin-inline-end:5px"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>${S.sm === 1 ? "Alarm (vibrate)" : "Alarm (silent)"}</span>` : S.al ? `<span class="pl r"><svg viewBox="0 0 24 24" ${SPK} style="width:14px;height:14px;vertical-align:-2px;margin-inline-end:5px"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>Crying!</span>` : S.on ? "Listening..." : "Off";
     if (sth !== lastSt) $(".st").innerHTML = lastSt = sth;
     alEl.classList.toggle("on", !!S.al);
     if (S.al && cap.style.display !== "none") cap.style.display = "none";
     $(".fp").classList.toggle("cf", !!S.cfg); $(".om").style.display = S.on ? "none" : "flex"; $(".cb").classList.toggle("on", S.cry > .5 && !!S.on && !S.al);
-    sl.classList.toggle("mu", S.mk > .5); tr.style.setProperty("--k", S.mk);
-    $(".sl .xm").style.display = S.mk > .5 ? "block" : "none";
+    el.querySelectorAll(".mb").forEach(b => b.classList.toggle("sel", +b.dataset.v === S.sm));
     $(".lvl").style.width = (S.on ? S.lv * 100 : 0) + "%";
     $(".thr").style.left = S.line * 100 + "%";
     $(".lv").textContent = Math.round(30 + S.line * 70) + " dB";
@@ -406,10 +400,12 @@ function start() {
       await h.drag($(".kc em"), S.cf, 4 / 9, 900, v => S.cf = v);
       say("Within how many seconds");
       await h.drag($(".kw em"), S.wf, 12 / 59, 900, v => S.wf = v);
-      await h.w(400); say("Muted: no sound");
-      await h.drag($(".kn"), 0, 1, 900, v => S.mk = v); await h.w(1000);
-      say("Sound on");
-      await h.drag($(".kn"), 1, 0, 900, v => S.mk = v); await h.w(500);
+      await h.w(400); say("Mute");
+      await h.tap($('.mb[data-m="mute"]'), () => { S.sm = 2; }); await h.w(900);
+      say("Vibrate");
+      await h.tap($('.mb[data-m="vib"]'), () => { S.sm = 1; }); await h.w(900);
+      say("Sound");
+      await h.tap($('.mb[data-m="sound"]'), () => { S.sm = 0; }); await h.w(700);
       say("Back to graph");
       await h.tap($(".bkb"), () => { S.cfg = 0; }); await h.w(1800);
     },
@@ -439,7 +435,7 @@ function start() {
     el.querySelectorAll(".zm").forEach(z => { z.style.transition = "opacity .5s"; z.style.opacity = 0; setTimeout(() => z.remove(), 550); });
     { const sc = $(".scn"); sc.style.transform = sc.style.opacity = ""; }
     if (n > 0) try { M() && M().ding(); } catch (e) {}
-    Object.assign(S, { cfg: 0, lr: -1e9, line: .5, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, wo: 0, tr: [], cf: 2 / 9, wf: 2 / 59, mk: 0, pmin: .15, pmax: .85, lv: 0, H: [] }, SETUP[n]);
+    Object.assign(S, { cfg: 0, lr: -1e9, line: .5, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, wo: 0, tr: [], cf: 2 / 9, wf: 2 / 59, sm: 0, pmin: .15, pmax: .85, lv: 0, H: [] }, SETUP[n]);
     if (S.on) prefill(vnow());
     const demo = n === 2; $(".scn").classList.remove("it", "tt"); $(".stg").style.cssText = ""; $(".scn").style.opacity = ""; el.classList.remove("zmo");
     el.classList.toggle("sc", n < 2 || n === 3); el.classList.toggle("rd", n === N - 1);
