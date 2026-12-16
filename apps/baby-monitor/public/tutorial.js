@@ -178,7 +178,7 @@ const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="#f3eeff" stroke-width
 const SPK = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const HAND = '<svg viewBox="0 0 64 84"><g stroke="#d99a7c" stroke-width="2" stroke-linejoin="round" fill="#ffe3cf"><rect x="10" y="36" width="46" height="46" rx="18"/><ellipse cx="9" cy="54" rx="7" ry="11" transform="rotate(-18 9 54)"/><rect x="16" y="3" width="14" height="50" rx="7"/></g><rect x="17.5" y="34" width="11" height="14" fill="#ffe3cf"/><path d="M36 44v9M44 44v9" stroke="#d99a7c" stroke-width="2" stroke-linecap="round"/></svg>';
 const letters = t => [...t].map((c, i) => `<span style="--i:${i}">${c === " " ? "&nbsp;" : c}</span>`).join("");
-const WORD = letters("מוניטור תינוק"), READY = letters("אתם מוכנים!");
+const WORD = letters("התראת תינוק"), READY = letters("אתם מוכנים!");
 const SND = `<button class="snd" aria-label="מוזיקה"><svg class="sp" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="xm" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></button>`;
 const HTML = `<div class="top"><div class="dots"></div></div><button class="skip">דלג</button>${SND}
 <div class="wel"><img src="/icon.svg" alt=""><p>ברוכים הבאים</p><h1>${WORD}</h1><b style="left:16%;top:22%"></b><b style="right:14%;top:30%;animation-delay:.5s"></b><b style="left:22%;bottom:24%;animation-delay:1s"></b><b style="right:20%;bottom:18%;animation-delay:.3s"></b></div><div class="cap"></div>

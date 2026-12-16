@@ -1,6 +1,6 @@
 {
-  "name": "מוניטור תינוק",
-  "short_name": "מוניטור תינוק",
+  "name": "התראת תינוק",
+  "short_name": "התראת תינוק",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
