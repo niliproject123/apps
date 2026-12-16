@@ -96,6 +96,26 @@ const CSS = `
 #tut .rg .rf{position:absolute;left:0;top:10px;height:10px;border-radius:5px;background:linear-gradient(90deg,#28e0d0,#8b5cff);width:0}
 #tut .rg u{position:absolute;top:0;bottom:0;width:0;text-decoration:none}
 #tut .rg u em{position:absolute;left:-14px;top:1px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 2px 10px #0008,0 0 12px #8b5cff88}
+#tut.zmo .stg{display:block!important;position:absolute;left:0;right:0;margin:0 auto;z-index:6;flex:none}
+#tut .cd{position:relative}
+#tut .fp:not(.cf) :is(.lb,.mt,.g2,.cr){display:none}
+#tut .fp:not(.cf) .gs>canvas{margin:0;flex:1 1 0}
+#tut .om{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:16px;border-radius:22px;background:linear-gradient(#150a38e6,#150a38f5)}
+#tut .om .pw{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#ffffff14;border:2px solid #3df5a0;color:#3df5a0;box-shadow:0 0 28px #3df5a077}
+#tut .om .pw svg{width:32px;height:32px}
+#tut .om b{font-size:28px;font-weight:900;line-height:1.1}
+#tut .omb{min-width:180px;height:54px;border-radius:27px;background:linear-gradient(90deg,#28e0d0,#3df5a0)!important;color:#06142b;font-size:22px;font-weight:900;box-shadow:0 8px 28px #3df5a066}
+#tut .cfb{flex:none;height:50px;border-radius:18px;background:#ffffff14!important;border:1px solid #ffffff1f!important;color:#fff;font-size:19px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:9px}
+#tut .cfb svg{width:22px;height:22px}
+#tut .fp.cf .cfb{background:#3a2a7a!important;border-color:#8b5cff88!important}
+#tut .cb{position:absolute;left:10px;top:64px;z-index:2;width:92px;height:92px;opacity:0;transform:scale(.6);transition:opacity .15s,transform .15s;pointer-events:none}
+#tut .cb.on{opacity:1;transform:none}
+#tut .cb.on svg{animation:tcry .28s ease-in-out infinite}
+@keyframes tcry{50%{transform:translateY(-2px) rotate(2deg)}}
+#tut .cb .sa{fill:none;stroke:#ff4fa3;stroke-width:3;stroke-linecap:round;animation:tarc .7s ease-out infinite}
+#tut .cb .sb{animation-delay:.25s}
+#tut .cb .td{fill:#5cc8ff;animation:ttear .7s ease-in infinite}
+@keyframes ttear{0%{transform:translateY(-4px);opacity:0}30%{opacity:1}100%{transform:translateY(16px);opacity:0}}
 #tut .intro{display:none;flex:1 1 0;width:100%;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:0 10px}
 #tut .scn.it .intro{display:flex}
 #tut .scn.it .house{display:none}
@@ -162,18 +182,19 @@ const HTML = `<div class="top"><div class="dots"></div></div><button class="skip
 <div class="hd"><div class="mn"><small>כבוי</small><i class="sw"></i></div><div class="gr">${GEAR}</div>
 <div class="sl"><span class="tr"><b class="t1">צליל פועל</b><b class="t2">מושתק</b><i class="kn"><svg class="sp" viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="xm" viewBox="0 0 24 24" ${SPK} style="display:none"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i></span></div></div>
 <div class="stt"><span class="st"></span></div>
-<div class="cd">
-<div class="gs"><div class="lb"><span>סף התראה</span><b class="lv"></b></div><div class="mt"><i class="lvl"></i><u class="thr"><em></em></u></div><canvas class="gv"></canvas></div>
-<div class="gs"><div class="lb c"><span>טון</span><b class="pv"></b></div><div class="pbar"><s class="bd"></s><u class="h1"><em></em></u><u class="h2"><em></em></u></div><canvas class="gp"></canvas></div>
+<div class="cd"><div class="om"><div class="pw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></div><b>כבוי</b><button class="omb">הפעלה</button></div><div class="cb"><svg viewBox="0 0 100 100"><path class="sa" d="M14 40q-8 14 0 28"/><path class="sa sb" d="M5 34q-13 20 0 40"/><path class="sa" d="M86 40q8 14 0 28"/><path class="sa sb" d="M95 34q13 20 0 40"/><circle cx="50" cy="54" r="30" fill="#ffd9b8" stroke="#d99a7c" stroke-width="2"/><path d="M44 25q4-12 12 0" fill="none" stroke="#7a4a2a" stroke-width="3" stroke-linecap="round"/><path d="M33 44l11 5-11 5M67 44l-11 5 11 5" fill="none" stroke="#5a3a2a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="30" cy="62" r="5" fill="#ff9fb8" opacity=".6"/><circle cx="70" cy="62" r="5" fill="#ff9fb8" opacity=".6"/><ellipse cx="50" cy="70" rx="10" ry="9" fill="#7a1a2a"/><ellipse cx="50" cy="75" rx="6" ry="3.5" fill="#ff7a8a"/><path class="td" d="M33 56q-4 6 0 8q4-2 0-8z"/><path class="td" style="animation-delay:.3s" d="M67 56q-4 6 0 8q4-2 0-8z"/></svg></div>
+<div class="gs g1"><div class="lb"><span>סף התראה</span><b class="lv"></b></div><div class="mt"><i class="lvl"></i><u class="thr"><em></em></u></div><canvas class="gv"></canvas></div>
+<div class="gs g2"><div class="lb c"><span>טון</span><b class="pv"></b></div><div class="pbar"><s class="bd"></s><u class="h1"><em></em></u><u class="h2"><em></em></u></div><canvas class="gp"></canvas></div>
 <div class="cr"><div class="lbx"><span>ספירה</span><b class="cv"></b></div><div class="rg"><i class="rf rfc"></i><u class="kc"><em></em></u></div></div>
 <div class="cr"><div class="lbx"><span>חלון</span><b class="wv"></b></div><div class="rg"><i class="rf rfw"></i><u class="kw"><em></em></u></div></div>
 </div>
+<button class="cfb">${GEAR}<span>הגדרות</span></button>
 <div class="al"><div><svg class="spk" viewBox="0 0 28 24"><path class="b" d="M11 5 6 9H3v6h3l5 4z"/><path class="a1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="a2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="a3" d="M21.5 2.5a13 13 0 0 1 0 19"/></svg><h2>התינוק בוכה</h2><p>התראה!</p></div><button class="stop">עצור</button></div>
 </div></div>
 <div class="scn"><div class="intro"><h2></h2></div><div class="ttl"><h2></h2></div><div class="house"></div></div><div class="rdy"><img src="icon.svg" alt=""><h2>${READY}</h2><button class="start">התחלה</button></div>
 <div class="pzb">מושהה</div><div class="nav"><button class="bk" aria-label="הקודם"><svg viewBox="0 0 24 24" ${SPK}><path d="m9 5 7 7-7 7"/></svg>הקודם</button><button class="pp" aria-label="השהיה"><svg class="ps" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg><svg class="pl2" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg></button><button class="nx" aria-label="הבא">הבא<svg viewBox="0 0 24 24" ${SPK}><path d="m15 5-7 7 7 7"/></svg></button></div>
 <div class="hand">${HAND}</div>`;
-const WIN = 12000, STEP = 90, N = 4;
+const WIN = 8000, STEP = 90, N = 5;
 const rm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sp = rm ? .45 : 1;
 let kill = null;
@@ -188,7 +209,7 @@ function start() {
   const $ = s => el.querySelector(s);
   const hand = $(".hand"), cap = $(".cap"), dots = $(".dots"), sl = $(".sl"), tr = $(".tr"), alEl = $(".al");
   dots.innerHTML = "<i></i>".repeat(N);
-  const S = { on: 0, line: .7, pmin: .15, pmax: .85, mk: 0, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, cf: .556, wf: .153, tr: [], wo: 0, H: [], last: 0, lv: 0 };
+  const S = { cfg: 0, lr: -1e9, on: 0, line: .5, pmin: .15, pmax: .85, mk: 0, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, cf: 2 / 9, wf: 2 / 59, tr: [], wo: 0, H: [], last: 0, lv: 0 };
   const CNT = () => Math.round(1 + S.cf * 9), WINS = () => Math.round(1 + S.wf * 59);
   let paused = 0, pAt = 0, pOff = 0, musicWas = 0;
   const vnow = () => (paused ? pAt : performance.now()) - pOff;
@@ -209,7 +230,7 @@ function start() {
     S.cv += (S.cry - S.cv) * .22;
     const n = rnd() - .5, v = clamp(.1 + n * .06 + S.cv * (.58 + .1 * Math.sin(t / 110) + n * .12), .02, 1);
     const hz = S.cv > .25 ? clamp(.55 + .22 * Math.sin(t / 430) + .08 * Math.sin(t / 130) + n * .04, .03, .97) : null;
-    const over = v > S.line, rise = over && !S.wo; S.wo = over;
+    const over = v > S.line, rise = over && !S.wo && t - S.lr > 450; S.wo = over; if (rise) S.lr = t;
     if (!over) S.latch = 0;
     if (rise) S.tr.push(t);
     S.tr = S.tr.filter(x => t - x <= WINS() * 1000);
@@ -225,8 +246,8 @@ function start() {
 
   // ---- drawing ----
   function draw(cv, vol, T) {
-    const r = cv.getBoundingClientRect(); if (!r.height) return;
-    const d = devicePixelRatio || 1, W = Math.round(r.width * d), H = Math.round(r.height * d);
+    const cw = cv.clientWidth, ch = cv.clientHeight; if (!ch) return;
+    const d = devicePixelRatio || 1, W = Math.round(cw * d), H = Math.round(ch * d);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const g = cv.getContext("2d"), X = t => W - (T - t) / WIN * W, Y = v => H - 3 * d - v * (H - 6 * d);
     g.clearRect(0, 0, W, H); g.lineJoin = g.lineCap = "round";
@@ -261,7 +282,7 @@ function start() {
     g.beginPath(); g.moveTo(0, ly); g.lineTo(W, ly); g.stroke(); g.setLineDash([]);
     g.fillStyle = "#fff";
     for (const e of S.H) if (e.trig) { g.beginPath(); g.arc(X(e.t), ly, 4.5 * d, 0, 7); g.fill(); g.stroke(); }
-    g.font = `700 ${12 * d}px system-ui,sans-serif`; g.textAlign = "right"; g.fillStyle = S.tr.length >= CNT() ? "#ff4fa3" : "#b58cff"; g.fillText(`${S.tr.length} / ${CNT()}`, W - 8 * d, 16 * d);
+    const big = !S.cfg, fs = big ? 26 : 12; g.font = `800 ${fs * d}px system-ui,sans-serif`; g.textAlign = "right"; g.fillStyle = S.tr.length >= CNT() ? "#ff4fa3" : "#b58cff"; g.fillText(`${S.tr.length} / ${CNT()}`, W - 10 * d, (big ? 62 : fs + 6) * d);
   }
 
   // ---- per-frame UI ----
@@ -275,6 +296,9 @@ function start() {
     const sth = S.sil ? `<span class="pl"><svg viewBox="0 0 24 24" ${SPK} style="width:14px;height:14px;vertical-align:-2px;margin-inline-end:5px"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>התראה (שקטה)</span>` : S.al ? `<span class="pl r"><svg viewBox="0 0 24 24" ${SPK} style="width:14px;height:14px;vertical-align:-2px;margin-inline-end:5px"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>בוכה!</span>` : S.on ? "מאזין..." : "כבוי";
     if (sth !== lastSt) $(".st").innerHTML = lastSt = sth;
     alEl.classList.toggle("on", !!S.al);
+    if (S.al && cap.style.display !== "none") cap.style.display = "none";
+    $(".fp").classList.toggle("cf", !!S.cfg); $(".om").style.display = S.on ? "none" : "flex"; $(".cb").classList.toggle("on", S.cry > .5 && !!S.on && !S.al);
+    { const t = S.cfg ? "חזרה לגרף" : "הגדרות", sp = $(".cfb span"); if (sp.textContent !== t) sp.textContent = t; }
     sl.classList.toggle("mu", S.mk > .5); tr.style.setProperty("--k", S.mk);
     $(".sl .xm").style.display = S.mk > .5 ? "block" : "none";
     $(".lvl").style.width = (S.on ? S.lv * 100 : 0) + "%";
@@ -321,15 +345,22 @@ function start() {
 
   // ---- the steps ----
   const words = t => { let i = 0; return t.split(" ").map(w => "<em>" + [...w].map(c => `<span style="--i:${i++}">${c}</span>`).join("") + "</em>").join(" "); };
-  const zoomIn = async h => { // the phone on the nightstand grows until it fills the screen
+  const zoomIn = async h => { // FLIP: the real app grows out of the phone on the nightstand; the scene itself is never scaled
     const ph = $(".house .nt-phone rect"); if (!ph) return;
-    const r = ph.getBoundingClientRect(), scn = $(".scn"), sr = scn.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
-    const z = document.createElement("div"); z.className = "zm"; z.innerHTML = '<img src="icon.svg" alt="" style="position:absolute;left:50%;top:50%;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:26px;box-shadow:0 0 40px #8b5cffaa;opacity:0">'; el.appendChild(z); const zi = z.firstChild;
-    scn.style.transformOrigin = `${r.left + r.width / 2 - sr.left}px ${r.top + r.height / 2 - sr.top}px`;
-    await h.tw(1400, k => {
-      scn.style.transform = `scale(${1 + k * 2.5})`; scn.style.opacity = String(1 - k * .85);
-      zi.style.opacity = String(Math.max(0, (k - .55) * 2.2)); z.style.cssText = `left:${r.left * (1 - k)}px;top:${r.top * (1 - k)}px;width:${r.width + (vw - r.width) * k}px;height:${r.height + (vh - r.height) * k}px;border-radius:${Math.max(0, 7 * (1 - k))}px;border-width:${3 * (1 - k)}px`;
+    const r = ph.getBoundingClientRect(), scn = $(".scn"), stg = $(".stg");
+    const tb = $(".top").getBoundingClientRect().bottom, nt = $(".nav").getBoundingClientRect().top;
+    el.classList.add("zmo"); stg.style.cssText = `top:${tb}px;height:${nt - tb}px;transform-origin:0 0;opacity:0`;
+    const f = $(".fp").getBoundingClientRect(), sr = stg.getBoundingClientRect();
+    const s0 = Math.min(r.width / f.width, r.height / f.height), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const ox = f.left + f.width / 2 - sr.left, oy = f.top + f.height / 2 - sr.top;
+    stg.style.transformOrigin = `${ox}px ${oy}px`;
+    const dx = cx - (f.left + f.width / 2), dy = cy - (f.top + f.height / 2);
+    await h.tw(1600, k => {
+      const z = Math.pow(s0, 1 - k);
+      stg.style.opacity = String(Math.min(1, k * 6)); stg.style.transform = `translate(${dx * (1 - k)}px,${dy * (1 - k)}px) scale(${z})`;
+      scn.style.opacity = String(1 - clamp((k - .2) / .8, 0, 1));
     });
+    el.classList.remove("zmo", "sc"); stg.style.cssText = ""; scn.style.opacity = "";
   };
   const scene = (fn, ms, title, zoom) => async h => {
     const hs = $(".house"), scn = $(".scn"); hs.innerHTML = "";
@@ -337,37 +368,51 @@ function start() {
     await h.w(2600); scn.classList.remove("it");
     try { if (typeof window[fn] !== "function") throw 0; window[fn](hs); } catch (e) { hs.innerHTML = '<div class="ph0">scene</div>'; }
     await h.w(ms);
-    if (zoom) { $(".ttl h2").innerHTML = words("הגדרה"); scn.classList.add("tt"); await h.w(2200); await zoomIn(h); scn.classList.remove("tt"); }
+    if (zoom) await zoomIn(h);
   };
   const say = t => { cap.innerHTML = `<span>${t}</span>`; cap.style.display = "block"; place(); };
   const SEQ = [
     scene("drawHouse", 6500, "התראה מרחוק כשהתינוק בוכה"),
     scene("drawNight", 16500, "האכלה תוך שינה", 1),
-    async h => { // setup: one continuous take on the same graphs, ends with the alert
-      const burst = async (n, on = 650, off = 450) => { for (let i = 0; i < n && !S.al; i++) { S.cry = 1; await h.w(on); S.cry = 0; await h.w(off); } };
-      await h.w(500); say("מפעילים");
-      await h.tap($(".mn"), () => { S.on = 1; prefill(vnow()); S.H = []; });
-      await h.w(800); say("מעל הסף = התראה");
-      await h.drag($(".thr em"), .78, .42, 1100, v => S.line = v);
-      await burst(1); await h.w(300);
+    async h => { // demo: ONE big volume graph; three crossings of the line = alert
+      const burst = async (n, on = 550, off = 650) => { for (let i = 0; i < n && !S.al; i++) { S.cry = 1; await h.w(on); S.cry = 0; await h.w(off); } };
+      await h.w(700); say("מפעילים");
+      await h.tap($(".omb"), () => { S.on = 1; prefill(vnow()); S.H = []; });
+      hand.style.opacity = 0; { const q = $(".stt").getBoundingClientRect(); hx = innerWidth / 2; hy = q.top - 60; put(); }
+      await h.w(1400); say("3 פעמים מעל הסף = התראה"); await h.w(900);
+      await burst(3); await h.until(() => S.al); cap.style.display = "none"; await h.w(2400);
+       hand.style.opacity = 1; hand.classList.remove("zi"); void hand.offsetWidth; hand.classList.add("zi");
+      await h.tap($(".stop"), () => { S.al = 0; S.latch = 1; S.sil = 0; }); await h.w(900);
+      hand.style.opacity = 0; await h.w(500);
+    },
+    async h => { // settings: title card, then expand configuration and tweak everything
+      const scn = $(".scn"); $(".house").innerHTML = ""; $(".intro h2").innerHTML = words("הגדרות"); scn.classList.add("it");
+      await h.w(2400); scn.classList.remove("it"); el.classList.remove("sc");
+      const burst = async (n, on = 550, off = 650) => { for (let i = 0; i < n; i++) { S.cry = 1; await h.w(on); S.cry = 0; await h.w(off); } };
+      hx = innerWidth * .5; hy = innerHeight * .6; hand.style.opacity = 1; hand.classList.remove("zi"); void hand.offsetWidth; hand.classList.add("zi"); put();
+      await h.w(600); say("פותחים הגדרות");
+      await h.tap($(".cfb"), () => { S.cfg = 1; }); await h.w(900);
+      say("סף ההתראה");
+      await h.drag($(".thr em"), .5, .3, 1100, v => S.line = v);
+      await burst(1); await h.w(200);
       say("רק הטונים האלה נספרים");
       await h.drag($(".h1 em"), .12, .38, 900, v => S.pmin = v);
       await h.drag($(".h2 em"), .88, .68, 900, v => S.pmax = v);
-      await burst(1); await h.w(300);
-      say("3 פעמים ב-3 שניות = התראה");
-      await h.drag($(".kc em"), S.cf, 2 / 9, 900, v => S.cf = v);
-      await h.drag($(".kw em"), S.wf, 2 / 59, 900, v => S.wf = v);
-      await h.w(500); say("מושתק: בלי צליל");
-      await h.drag($(".kn"), 0, 1, 900, v => S.mk = v); await h.w(1100);
+      await burst(1); await h.w(200);
+      say("כמה פעמים");
+      await h.drag($(".kc em"), S.cf, 4 / 9, 900, v => S.cf = v);
+      say("בתוך כמה שניות");
+      await h.drag($(".kw em"), S.wf, 12 / 59, 900, v => S.wf = v);
+      await h.w(400); say("מושתק: בלי צליל");
+      await h.drag($(".kn"), 0, 1, 900, v => S.mk = v); await h.w(1000);
       say("צליל פועל");
       await h.drag($(".kn"), 1, 0, 900, v => S.mk = v); await h.w(500);
-      cap.style.display = "none"; hand.style.opacity = 0;
-      for (let i = 0; i < 6 && !S.al; i++) await burst(3, 500, 350);
-      S.cry = 0; await h.until(() => S.al); await h.w(4500);
+      say("חזרה לגרף");
+      await h.tap($(".cfb"), () => { S.cfg = 0; }); await h.w(1800);
     },
     async h => { await h.w(1); }, // ready
   ];
-  const SETUP = [{ on: 0 }, { on: 0 }, { on: 0, line: .7 }, { on: 0 }];
+  const SETUP = [{ on: 0 }, { on: 0 }, { on: 0 }, { on: 1 }, { on: 0 }];
 
   function setPause(v) {
     v = v ? 1 : 0; if (v === paused) return;
@@ -391,10 +436,10 @@ function start() {
     el.querySelectorAll(".zm").forEach(z => { z.style.transition = "opacity .5s"; z.style.opacity = 0; setTimeout(() => z.remove(), 550); });
     { const sc = $(".scn"); sc.style.transform = sc.style.opacity = ""; }
     if (n > 0) try { M() && M().ding(); } catch (e) {}
-    Object.assign(S, { cry: 0, cv: 0, al: 0, sil: 0, latch: 0, wo: 0, tr: [], cf: .556, wf: .153, mk: 0, pmin: .15, pmax: .85, lv: 0, H: [] }, SETUP[n]);
+    Object.assign(S, { cfg: 0, lr: -1e9, line: .5, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, wo: 0, tr: [], cf: 2 / 9, wf: 2 / 59, mk: 0, pmin: .15, pmax: .85, lv: 0, H: [] }, SETUP[n]);
     if (S.on) prefill(vnow());
-    const demo = n === 2; $(".scn").classList.remove("it", "tt");
-    el.classList.toggle("sc", n < 2); el.classList.toggle("rd", n === N - 1);
+    const demo = n === 2; $(".scn").classList.remove("it", "tt"); $(".stg").style.cssText = ""; $(".scn").style.opacity = ""; el.classList.remove("zmo");
+    el.classList.toggle("sc", n < 2 || n === 3); el.classList.toggle("rd", n === N - 1);
     hand.style.opacity = demo ? 1 : 0;
     [...dots.children].forEach((d, i) => d.className = i === n ? "on" : i < n ? "d" : "");
     cap.innerHTML = ""; cap.style.display = "none";
