@@ -284,7 +284,7 @@ const fixCfg = c => { c.after = snap(c.after); c.interval = snap(c.interval); c.
 if (cfg.scale !== 2) { cfg.scale = 2; cfg.line = DEF.line; }
 cfg = fixCfg({ ...DEF, ...cfg });
 
-let lastBuzz = 0, lastTickT = 0, hidAt = 0, silent0 = 0, ctx, stream, an, buf, pa, pbuf, hz = 0, lastHz = 0, lastHzT = 0, loop, wake, beepT, subT, master;
+let lastTickT = 0, hidAt = 0, silent0 = 0, ctx, stream, an, buf, pa, pbuf, hz = 0, lastHz = 0, lastHzT = 0, loop, wake, beepT, subT, master;
 let wd, lastLoud = 0, hold = 0, resumeAt = 0, trigs = [], hist = [], ht = Date.now(), shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
 
 const clock = t => new Date(t).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
@@ -471,8 +471,7 @@ function tick() {
   const idleTxt = "";
   status(due && cfg.test ? `${cfg.vo ? "התראה (רטט)" : "התראה (שקטה)"}${hzt}` : count ? (n ? `מעל הסף \u2066${n} / ${cfg.cnt}\u2069${hzt}` : idleTxt) : crying ? `בכי \u2066${Math.min((now - ep.start) / 1000, cfg.after).toFixed(1)} / ${cfg.after.toFixed(1)}\u2069 שניות${hzt}` : idleTxt);
   rec({ t: now, lv, hz, loud, a: due, trig: onset, hit });
-  if (due && cfg.test && cfg.vo && now - lastBuzz > 1500) { lastBuzz = now; navigator.vibrate?.([400, 100, 400]); }
-  if (due && !cfg.test) ring("התינוק בוכה", "alert");
+  if (due && (!cfg.test || cfg.vo)) ring("התינוק בוכה", "alert");
 }
 
 function rec(e) {
@@ -603,7 +602,11 @@ function ring(title, type) {
   sub();
   clearInterval(subT); clearInterval(beepT);
   subT = setInterval(sub, 1000);
-  if (cfg.test) return;
+  const tag = $("#alarm .tag"); tag.textContent = cfg.vo ? "רטט" : "שקט";
+  if (cfg.test) { // silent modes: mute does nothing more; vibrate keeps buzzing until the alert is stopped
+    if (cfg.vo) { const buzz = () => navigator.vibrate?.([600, 150, 600, 150, 600]); buzz(); beepT = setInterval(buzz, 1800); }
+    return;
+  }
   ctx = ctx || new AudioContext();
   ctx.resume();
   const g = cfg.volume / 10;
