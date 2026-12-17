@@ -19,18 +19,19 @@ const CSS = `
 @keyframes tshim{to{background-position:0 0,-300% 0}}
 #tut .stg{flex:1 1 0;min-height:0;width:100%;max-width:444px;padding:0 12px 14px}
 #tut .fp{position:relative;height:100%;border-radius:30px;overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:12px;background:radial-gradient(120% 70% at 20% 0,#3a1670 0,#190b44 45%,#0a0a26 100%);border:1px solid #ffffff2a;box-shadow:0 18px 60px #000a,0 0 0 4px #ffffff0a}
-#tut .hd{display:flex;gap:9px;align-items:center;flex:none}
-#tut .mn{width:78px;height:46px;border-radius:15px;background:#ffffff14!important;border:1px solid #ffffff1f!important;color:#a89bd6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:color .2s}
+#tut .hd{display:flex;gap:7px;align-items:center;flex:none;direction:ltr}
+#tut .mn{width:68px;height:46px;border-radius:15px;background:#ffffff14!important;border:1px solid #ffffff1f!important;color:#a89bd6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:color .2s}
 #tut .mn small{font-size:11px;font-weight:800;letter-spacing:.06em;line-height:1}
 #tut .sw{position:relative;width:40px;height:22px;border-radius:11px;background:#ffffff26;transition:background .2s,box-shadow .2s}
 #tut .sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
 #tut.on .mn{color:#3df5a0}
 #tut.on .sw{background:linear-gradient(90deg,#1fe08f,#3df5a0);box-shadow:0 0 16px #3df5a0aa}
 #tut.on .sw::after{transform:translateX(18px)}
-#tut .gr{width:46px;height:46px;flex:none;border-radius:15px;background:#ffffff14;border:1px solid #ffffff1f;display:flex;align-items:center;justify-content:center}
+#tut .gr{width:42px;height:46px;flex:none;border-radius:15px;background:#ffffff14;border:1px solid #ffffff1f;display:flex;align-items:center;justify-content:center}
 #tut .gr svg{width:22px;height:22px}
-#tut .sb{flex:1;min-width:0;height:46px;display:flex;align-items:center;justify-content:space-evenly}
-#tut .mb{width:40px;height:40px;border-radius:50%;background:#ffffff14;border:1px solid #ffffff22;color:#a89bd6;display:flex;align-items:center;justify-content:center;transition:background .15s,color .15s,box-shadow .15s}
+#tut .gr.hp{font-size:22px;font-weight:800;color:#28e0d0}
+#tut .sb{flex:1;min-width:0;height:46px;box-sizing:border-box;padding:0 4px;border-radius:23px;border:1px solid #ffffff26;background:#ffffff0d;display:flex;align-items:center;justify-content:space-evenly}
+#tut .mb{width:36px;height:36px;border-radius:50%;background:#ffffff14;border:1px solid #ffffff22;color:#a89bd6;display:flex;align-items:center;justify-content:center;transition:background .15s,color .15s,box-shadow .15s}
 #tut .mb svg{width:20px;height:20px}
 #tut .mb.sel{color:#fff;border-color:transparent}
 #tut .mb[data-m=sound].sel{background:linear-gradient(135deg,#28e0d0,#8b5cff);box-shadow:0 0 16px #8b5cff77}
@@ -178,8 +179,7 @@ const SND = `<button class="snd" aria-label="מוזיקה"><svg class="sp" viewB
 const HTML = `<div class="top"><div class="dots"></div></div><button class="skip">דלג</button>${SND}
 <div class="wel"><img src="/icon.svg" alt=""><p>ברוכים הבאים</p><h1>${WORD}</h1><b style="left:16%;top:22%"></b><b style="right:14%;top:30%;animation-delay:.5s"></b><b style="left:22%;bottom:24%;animation-delay:1s"></b><b style="right:20%;bottom:18%;animation-delay:.3s"></b></div><div class="cap"></div>
 <div class="stg"><div class="fp">
-<div class="hd"><div class="mn"><small>כבוי</small><i class="sw"></i></div><div class="gr">${GEAR}</div>
-<div class="sb"><i class="mb" data-m="mute" data-v="2"><svg viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i><i class="mb" data-m="vib" data-v="1"><svg viewBox="0 0 24 24" ${SPK}><rect x="8" y="3.5" width="8" height="17" rx="2"/><path d="M4.5 8v8M2 10.5v3M19.5 8v8M22 10.5v3"/></svg></i><i class="mb" data-m="sound" data-v="0"><svg viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></i></div></div>
+<div class="hd"><div class="mn"><small>כבוי</small><i class="sw"></i></div><div class="sb"><i class="mb" data-m="mute" data-v="2"><svg viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg></i><i class="mb" data-m="vib" data-v="1"><svg viewBox="0 0 24 24" ${SPK}><rect x="8" y="3.5" width="8" height="17" rx="2"/><path d="M4.5 8v8M2 10.5v3M19.5 8v8M22 10.5v3"/></svg></i><i class="mb" data-m="sound" data-v="0"><svg viewBox="0 0 24 24" ${SPK}><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></i></div><div class="gr">${GEAR}</div><div class="gr hp">?</div></div>
 <div class="stt"><button class="bkb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>חזרה</button><span class="st"></span></div>
 <div class="cd"><div class="om"><div class="pw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></div><b>כבוי</b><button class="omb">הפעלה</button></div><div class="cb"><svg viewBox="0 0 100 100"><path class="sa" d="M14 40q-8 14 0 28"/><path class="sa sb" d="M5 34q-13 20 0 40"/><path class="sa" d="M86 40q8 14 0 28"/><path class="sa sb" d="M95 34q13 20 0 40"/><circle cx="50" cy="54" r="30" fill="#ffd9b8" stroke="#d99a7c" stroke-width="2"/><path d="M44 25q4-12 12 0" fill="none" stroke="#7a4a2a" stroke-width="3" stroke-linecap="round"/><path d="M33 44l11 5-11 5M67 44l-11 5 11 5" fill="none" stroke="#5a3a2a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="30" cy="62" r="5" fill="#ff9fb8" opacity=".6"/><circle cx="70" cy="62" r="5" fill="#ff9fb8" opacity=".6"/><ellipse cx="50" cy="70" rx="10" ry="9" fill="#7a1a2a"/><ellipse cx="50" cy="75" rx="6" ry="3.5" fill="#ff7a8a"/><path class="td" d="M33 56q-4 6 0 8q4-2 0-8z"/><path class="td" style="animation-delay:.3s" d="M67 56q-4 6 0 8q4-2 0-8z"/></svg></div>
 <div class="gs g1"><div class="lb"><span>סף התראה</span><b class="lv"></b></div><div class="mt"><i class="lvl"></i><u class="thr"><em></em></u></div><canvas class="gv"></canvas></div>
