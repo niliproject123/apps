@@ -110,6 +110,7 @@ body.test #alarm .tag{display:inline-block}
 #toTest small{font-size:15px;font-weight:600;opacity:.85}
 #stop{width:100%;height:38vh;border-radius:40px;background:#fff;color:#a00018;font-size:72px;font-weight:900;box-shadow:0 10px 40px #0007}
 
+#vtag{position:fixed;top:max(2px,env(safe-area-inset-top));right:8px;font-size:10px;line-height:1;color:#ffffff66;direction:ltr;pointer-events:none;z-index:5}
 #dim{position:fixed;inset:0;background:#000;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#3c4560;font-size:20px;text-align:center}
 body.dim #dim{display:flex}
 #dim b{font-size:64px;color:#1d5b39}
@@ -169,6 +170,7 @@ body:not(.on) #offMsg{display:flex}
 </style>
 </head>
 <body>
+<div id="vtag">v__VERSION__</div>
 <div id="app">
   <header>
     <button id="main" role="switch" aria-checked="false" aria-label="האזנה"><small>כבוי</small><i class="sw"></i></button>

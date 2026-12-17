@@ -17,7 +17,7 @@ http.createServer(async (req, res) => {
   if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }
   try {
     let body = await readFile(file);
-    if (file.endsWith("index.html")) body = body.toString().replace("__VERSION__", version);
+    if (file.endsWith("index.html")) body = body.toString().replaceAll("__VERSION__", version);
     res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", "cache-control": "no-cache" });
     res.end(body);
   } catch {
