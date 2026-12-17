@@ -56,7 +56,7 @@ body.heard #small{color:var(--warn)}
 .gsec{flex:1 1 0;display:flex;flex-direction:column}
 .gsec>*{flex:none}
 .gsec>.hist{flex:1 1 0}
-.hist{flex:1 1 0;min-height:48px;max-height:160px;width:calc(100% - 8px);margin:20px 4px 0;border-radius:18px;background:#0a0624aa;display:block}
+.hist{flex:1 1 0;min-height:48px;width:calc(100% - 8px);margin:20px 4px 0;border-radius:18px;background:#0a0624aa;display:block}
 .srow{display:grid;grid-template-columns:minmax(0,1fr) 55%;align-items:center;gap:12px}
 .srow .lab{flex-direction:column;align-items:flex-start;gap:0;margin:0;white-space:nowrap}
 .srow input{width:100%;min-width:0}
@@ -432,7 +432,7 @@ function tick() {
   const due = count ? n >= cfg.cnt : (crying && now - ep.start >= cfg.after * 1000) || now < hold;
   B.classList.toggle("talarm", due && cfg.test);
   const idleTxt = "";
-  status(due && cfg.test ? `${cfg.vo ? "התראה (רטט)" : "התראה (שקטה)"}` : count ? (n ? `מעל הסף \u2066${n} / ${cfg.cnt}\u2069` : idleTxt) : crying ? `בכי \u2066${Math.min((now - ep.start) / 1000, cfg.after).toFixed(1)} / ${cfg.after.toFixed(1)}\u2069 שניות` : idleTxt);
+  status(due && cfg.test ? `${cfg.vo ? "התראה (רטט)" : "התראה (שקטה)"}` : count ? idleTxt : crying ? `בכי \u2066${Math.min((now - ep.start) / 1000, cfg.after).toFixed(1)} / ${cfg.after.toFixed(1)}\u2069 שניות` : idleTxt);
   rec({ t: now, lv, loud, a: due, trig: onset, hit });
   if (due && (!cfg.test || cfg.vo)) ring("התינוק בוכה", "alert");
 }
