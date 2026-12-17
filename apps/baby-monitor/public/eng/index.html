@@ -63,19 +63,6 @@ body.heard #small{color:var(--warn)}
 .lab{display:flex;justify-content:space-between;align-items:center;font-size:18px;margin-bottom:10px}
 .lab b{font-size:22px;color:var(--blue)}
 .lab.red b{color:var(--pink);margin-left:6px}
-.lab.blue b{color:var(--blue);margin-left:6px}
-#pf{height:40px;padding:0 14px;border-radius:12px;background:#ffffff14;font-size:15px;font-weight:700;color:var(--muted)}
-#pf[aria-pressed=true]{background:#3a2a7a;color:var(--blue)}
-#pbar{position:relative;height:36px;border-radius:12px;background:#ffffff10;margin:0 4px;touch-action:pan-y}
-#band{position:absolute;top:0;bottom:0;background:#28e0d040;text-decoration:none}
-body.pfoff #band{background:#ffffff14}
-#pnow{position:absolute;top:3px;bottom:3px;width:6px;margin-left:-3px;border-radius:3px;background:#fff;display:none}
-#pnowV{font-style:normal;position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);font-size:13px;font-weight:700;color:#fff;white-space:nowrap}
-body.haspitch #pnow{display:block}
-.ph{position:absolute;top:0;bottom:0;width:0;text-decoration:none}
-.ph em{position:absolute;left:-14px;top:calc(50% - 14px);width:28px;height:28px;border-radius:50%;background:var(--blue);border:3px solid var(--bg)}
-.card.locked .ph em{background:#3f5a85}
-.card.locked #pf{opacity:.5}
 #lock{height:40px;padding:0 14px;border-radius:12px;background:#ffffff14;font-size:15px;font-weight:700;display:flex;align-items:center;gap:6px;color:var(--muted)}
 #lock[aria-pressed=true]{background:#4a3500;color:var(--warn)}
 #lock svg{width:18px;height:18px}
@@ -158,10 +145,10 @@ body.ios .novib{display:none}
 .ver{color:var(--muted);font-size:13px;text-align:center}
 #cfgBtn{flex:none;height:56px;border-radius:20px;background:#ffffff14;border:1px solid #ffffff1f;color:#fff;font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px}
 #cfgBtn svg{width:22px;height:22px}
-body:not(.cfg) .g1>.lab,body:not(.cfg) #meter,body:not(.cfg) .g2,body:not(.cfg) .srow{display:none}
+body:not(.cfg) .g1>.lab,body:not(.cfg) #meter,body:not(.cfg) .srow{display:none}
 body:not(.cfg) #gv{max-height:none;margin:0;min-height:240px}
 @media (max-width:380px){.gear{width:40px}#main{width:58px}header{gap:6px}#silent .mb{width:38px;height:38px}#silent .mb svg{width:20px;height:20px}}
-canvas,input[type=range],#meter,#pbar,#silent,#main .sw{direction:ltr}
+canvas,input[type=range],#meter,#silent,#main .sw{direction:ltr}
 .card{position:relative}
 #offMsg{display:none;position:absolute;inset:0;z-index:6;border-radius:inherit;align-items:center;justify-content:center;background:linear-gradient(#150a38d9,#150a38f2);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);pointer-events:none;padding:20px;text-align:center}
 body:not(.on) #offMsg{display:flex}
@@ -173,7 +160,7 @@ body:not(.on) #offMsg{display:flex}
 #offMsg span{font-size:20px;color:#d9ccff;line-height:1.3}
 #omBtn{pointer-events:auto;min-width:200px;height:60px;border-radius:30px;background:linear-gradient(90deg,#28e0d0,#3df5a0);color:#06142b;font-size:24px;font-weight:900;box-shadow:0 8px 28px #3df5a066}
 @media (prefers-reduced-motion:reduce){#offMsg .pw{animation:none}}
-@media (max-height:700px){.card{gap:8px;padding:8px 14px}.lab{margin-bottom:6px}#meter{height:44px}#pbar{height:32px}#app{gap:8px}.gear{height:48px}#silent .mb{width:42px;height:42px}#main{height:42px}.hist{margin-top:18px;min-height:38px}.card{border-radius:18px}#app{padding-bottom:10px}#small{font-size:17px;min-height:24px}.srow input{height:36px}}
+@media (max-height:700px){.card{gap:8px;padding:8px 14px}.lab{margin-bottom:6px}#meter{height:44px}#app{gap:8px}.gear{height:48px}#silent .mb{width:42px;height:42px}#main{height:42px}.hist{margin-top:18px;min-height:38px}.card{border-radius:18px}#app{padding-bottom:10px}#small{font-size:17px;min-height:24px}.srow input{height:36px}}
 @media (max-width:340px){header{gap:4px}.gear{width:36px}#main{width:54px}#silent{padding:3px 4px;gap:2px}#silent .mb{width:34px;height:34px}#silent .mb svg{width:18px;height:18px}}
 .g1{position:relative}
 #gk{position:absolute;left:0;top:0;width:38px;height:38px;margin:-19px 0 0 0;padding:0;border-radius:50%;background:var(--pink);border:4px solid var(--bg);box-shadow:0 0 14px #ff4fa3aa;color:#fff;display:none;align-items:center;justify-content:center;touch-action:none;z-index:2;cursor:grab}
@@ -200,11 +187,6 @@ body:not(.on) #offMsg{display:flex}
       <div id="meter"><i id="lvl"></i><s id="room"><small>Room</small></s><u id="thr"><em></em></u></div>
       <canvas class="hist" id="gv"></canvas>
       <button id="gk" aria-label="Alarm line, drag up or down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M7 9l5-5 5 5M7 15l5 5 5-5"/></svg></button>
-    </div>
-    <div class="gsec g2">
-      <div class="lab blue"><span>Pitch <b id="pitchV"></b></span><button id="pf" class="pill" aria-pressed="false"></button></div>
-      <div id="pbar"><s id="band"></s><i id="pnow"><small id="pnowV"></small></i><u class="ph" data-h="pmin"><em></em></u><u class="ph" data-h="pmax"><em></em></u></div>
-      <canvas class="hist" id="gp"></canvas>
     </div>
     <div class="srow tm">
       <div class="lab"><span>Crying time</span><b id="afterV"></b></div>
@@ -235,7 +217,7 @@ body:not(.on) #offMsg{display:flex}
 
 <div id="sheet"><div class="in">
   <header class="shead"><h1>Advanced settings</h1><button id="done">Done</button></header>
-  <div class="row"><div class="lab"><span>Saved settings</span></div><p>Saves the alarm line, pitch range and filter, crying time, volume, vibration and dark screen. Tap one to use it.</p>
+  <div class="row"><div class="lab"><span>Saved settings</span></div><p>Saves the alarm line, crying time, volume, vibration and dark screen. Tap one to use it.</p>
     <div id="presets"></div>
     <div class="psave"><input id="pname" maxlength="20" placeholder="Name, e.g. Night"><button id="psave">Save</button></div>
   </div>
@@ -263,9 +245,8 @@ const $ = s => document.querySelector(s);
 const B = document.body;
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 B.classList.toggle("ios", IOS);
-const DEF = { scale: 2, line: 5, after: 5, interval: 0, mode: "count", cnt: 3, win: 3, lock: false, pitch: false, pmin: 250, pmax: 800, volume: 10, vib: true, vo: false, test: false, dim: true };
+const DEF = { scale: 2, line: 5, after: 5, interval: 0, mode: "count", cnt: 3, win: 3, lock: false, volume: 10, vib: true, vo: false, test: false, dim: true };
 const LO = -80, SPAN = 80;
-const pp = f => Math.max(0, Math.min(100, Math.log(f / 100) / Math.log(15) * 100));
 const lineDb = n => LO + (n - 1) / 9 * SPAN;
 const pos = d => Math.max(0, Math.min(100, (d - LO) / SPAN * 100));
 const RATIO = .35, GAP = 3000;
@@ -280,18 +261,18 @@ let cfg = store("cfg2") || {
 };
 delete cfg.quiet;
 const snap = v => Math.round(Math.max(0, Math.min(5, Number(v) || 0)) / .2) * 2 / 10;
-const fixCfg = c => { c.after = snap(c.after); c.interval = snap(c.interval); c.mode = c.mode === "count" ? "count" : "time"; c.cnt = Math.round(Math.max(1, Math.min(10, Number(c.cnt) || 3))); c.win = Math.round(Math.max(1, Math.min(60, Number(c.win) || 10))); return c; };
+const fixCfg = c => { c.after = snap(c.after); c.interval = snap(c.interval); c.mode = c.mode === "count" ? "count" : "time"; c.cnt = Math.round(Math.max(1, Math.min(10, Number(c.cnt) || 3))); c.win = Math.round(Math.max(1, Math.min(60, Number(c.win) || 10))); delete c.pitch; delete c.pmin; delete c.pmax; return c; };
 if (cfg.scale !== 2) { cfg.scale = 2; cfg.line = DEF.line; }
 cfg = fixCfg({ ...DEF, ...cfg });
 
-let lastTickT = 0, hidAt = 0, silent0 = 0, ctx, stream, an, buf, pa, pbuf, hz = 0, lastHz = 0, lastHzT = 0, loop, wake, beepT, subT, master;
+let lastTickT = 0, hidAt = 0, silent0 = 0, ctx, stream, an, buf, loop, wake, beepT, subT, master;
 let wd, lastLoud = 0, hold = 0, resumeAt = 0, trigs = [], hist = [], ht = Date.now(), shown = LO, levels = [], room = null, on = false, ep = null, alarmAt = 0, lastTouch = 0;
 
 const clock = t => new Date(t).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
 const day = t => new Date(t).toDateString() === new Date().toDateString() ? "" : new Date(t).toLocaleDateString("en-US", { weekday: "short" }) + " ";
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const save = () => store("cfg2", cfg);
-const KEYS = ["line", "after", "interval", "mode", "cnt", "win", "pitch", "pmin", "pmax", "volume", "vib", "dim"];
+const KEYS = ["line", "after", "interval", "mode", "cnt", "win", "volume", "vib", "dim"];
 let presets = store("presets") || {};
 for (const n in presets) fixCfg(presets[n]);
 const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -299,7 +280,7 @@ const current = () => Object.keys(presets).find(n => KEYS.every(k => presets[n][
 const idle = () => "";
 
 const timing = c => { const f = fixCfg({ ...c }); return f.mode === "count" ? [`Count ${f.cnt} in ${f.win} sec`] : [`Crying ${f.after.toFixed(1)} sec`, `Interval ${f.interval.toFixed(1)} sec`]; };
-const sum = c => [`Line ${Number(c.line).toFixed(1)}`, `Pitch ${c.pmin}–${c.pmax} Hz ${c.pitch ? "on" : "off"}`, ...timing(c), `Volume ${c.volume}`, `Vibration ${c.vib ? "on" : "off"}`, `Dark ${c.dim ? "on" : "off"}`].join(" · ");
+const sum = c => [`Line ${Number(c.line).toFixed(1)}`, ...timing(c), `Volume ${c.volume}`, `Vibration ${c.vib ? "on" : "off"}`, `Dark ${c.dim ? "on" : "off"}`].join(" · ");
 
 function drawPresets() {
   const cur = current();
@@ -312,7 +293,7 @@ function view() {
   B.classList.toggle("test", cfg.test);
   $("#main small").textContent = on ? "On" : "Off";
   $("#main").setAttribute("aria-checked", on);
-  if (!on) { B.classList.remove("heard", "dim", "haspitch", "talarm"); $("#lvl").style.width = 0; $("#small").textContent = idle() || (IOS && !navigator.standalone ? "Tip: Share → Add to Home Screen" : ""); }
+  if (!on) { B.classList.remove("heard", "dim", "talarm"); $("#lvl").style.width = 0; $("#small").textContent = idle() || (IOS && !navigator.standalone ? "Tip: Share → Add to Home Screen" : ""); }
   $("#thr").style.left = pos(lineDb(cfg.line)) + "%";
   $("#lineV").textContent = "";
   $("#afterV").textContent = `${cfg.after.toFixed(1)} sec`;
@@ -328,13 +309,6 @@ function view() {
   $("#cntV").textContent = `${cfg.cnt} ${cfg.cnt === 1 ? "time" : "times"}`;
   $("#winV").textContent = `${cfg.win} sec`;
   B.classList.toggle("m-count", cfg.mode === "count");
-  B.classList.toggle("pfoff", !cfg.pitch);
-  $("#pitchV").textContent = "";
-  $("#pf").setAttribute("aria-pressed", cfg.pitch);
-  $("#pf").textContent = cfg.pitch ? "Filter on" : "Filter off";
-  $("#band").style.left = pp(cfg.pmin) + "%";
-  $("#band").style.right = 100 - pp(cfg.pmax) + "%";
-  document.querySelectorAll(".ph").forEach(h => h.style.left = pp(cfg[h.dataset.h]) + "%");
   document.querySelectorAll(".card input").forEach(i => i.disabled = cfg.lock);
   $("#volumeV").textContent = `${cfg.volume} / 10`;
   document.querySelectorAll("input[type=range]").forEach(r => { r.value = cfg[r.dataset.k]; r.style.setProperty("--p", (r.value - r.min) / (r.max - r.min) * 100 + "%"); });
@@ -362,10 +336,6 @@ async function turnOn() {
   const src = ctx.createMediaStreamSource(stream);
   src.connect(hp).connect(lp).connect(an);
   buf = new Float32Array(an.fftSize);
-  pa = ctx.createAnalyser();
-  pa.fftSize = 2048;
-  src.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1500 })).connect(pa);
-  pbuf = new Float32Array(pa.fftSize);
   const tr = stream.getAudioTracks()[0];
   tr.onended = micLost;
   tr.onmute = () => banner("The phone paused the microphone.");
@@ -432,8 +402,7 @@ function tick() {
   if (silent0 >= 50) banner("");
   silent0 = 0;
   if (ringing) {
-    const z = pitch();
-    rec({ t: now, lv, hz: z, loud: lv > lineDb(cfg.line) && (!cfg.pitch || (z >= cfg.pmin && z <= cfg.pmax)), a: 1 });
+    rec({ t: now, lv, loud: lv > lineDb(cfg.line), a: 1 });
     return;
   }
   levels.push(lv);
@@ -443,12 +412,7 @@ function tick() {
     $("#room").style.left = pos(room) + "%";
     $("#room").classList.add("ok");
   }
-  hz = pitch();
-  if (hz) { lastHz = hz; lastHzT = now; }
-  const showHz = now - lastHzT < 700;
-  B.classList.toggle("haspitch", showHz);
-  if (showHz) { $("#pnow").style.left = pp(lastHz) + "%"; $("#pnowV").textContent = Math.round(lastHz) + " Hz"; }
-  const loud = now >= resumeAt && lv > lineDb(cfg.line) && (!cfg.pitch || (hz >= cfg.pmin && hz <= cfg.pmax));
+  const loud = now >= resumeAt && lv > lineDb(cfg.line);
   shown = Math.max(lv, shown - 1.5);
   $("#lvl").style.width = pos(shown) + "%";
   B.classList.toggle("heard", loud);
@@ -467,10 +431,9 @@ function tick() {
   if (hit) hold = now + 3000;
   const due = count ? n >= cfg.cnt : (crying && now - ep.start >= cfg.after * 1000) || now < hold;
   B.classList.toggle("talarm", due && cfg.test);
-  const hzt = hz ? ` · ${Math.round(hz)} Hz` : "";
   const idleTxt = "";
-  status(due && cfg.test ? `${cfg.vo ? "Alarm (vibrate)" : "Alarm (silent)"}${hzt}` : count ? (n ? `Over the line ${n} / ${cfg.cnt}${hzt}` : idleTxt) : crying ? `Crying ${Math.min((now - ep.start) / 1000, cfg.after).toFixed(1)} / ${cfg.after.toFixed(1)} sec${hzt}` : idleTxt);
-  rec({ t: now, lv, hz, loud, a: due, trig: onset, hit });
+  status(due && cfg.test ? `${cfg.vo ? "Alarm (vibrate)" : "Alarm (silent)"}` : count ? (n ? `Over the line ${n} / ${cfg.cnt}` : idleTxt) : crying ? `Crying ${Math.min((now - ep.start) / 1000, cfg.after).toFixed(1)} / ${cfg.after.toFixed(1)} sec` : idleTxt);
+  rec({ t: now, lv, loud, a: due, trig: onset, hit });
   if (due && (!cfg.test || cfg.vo)) ring("Baby is crying", "alert");
 }
 
@@ -480,20 +443,13 @@ function rec(e) {
   graphs();
 }
 
-const hue = hz => {
-  const k = Math.max(0, Math.min(1, (pp(hz) - 30) / 55));
-  const A = [40, 224, 208], M = [139, 92, 255], P = [255, 79, 163];
-  const mix = (x, y, t) => x.map((v, i) => Math.round(v + (y[i] - v) * t));
-  return `rgb(${(k < .5 ? mix(A, M, k * 2) : mix(M, P, (k - .5) * 2)).join(",")})`;
-};
-
 function graphs() {
-  for (const cv of [$("#gv"), $("#gp")]) {
+  for (const cv of [$("#gv")]) {
     const r = cv.getBoundingClientRect();
     if (!r.height) { if (cv.id === "gv") $("#gk").style.display = "none"; continue; }
     const d = devicePixelRatio || 1, W = Math.round(r.width * d), H = Math.round(r.height * d);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    const g = cv.getContext("2d"), vol = cv.id === "gv"; g.direction = "ltr";
+    const g = cv.getContext("2d"); g.direction = "ltr";
     const X = t => W - (ht - t) / 60000 * W, Yp = v => H - 3 * d - v / 100 * (H - 6 * d), cw = Math.max(1, W / 600 + 1);
     g.clearRect(0, 0, W, H);
     g.lineJoin = "round"; g.lineCap = "round";
@@ -501,95 +457,59 @@ function graphs() {
     if (cm) { g.fillStyle = "#b58cff22"; g.fillRect(bx, 0, W - bx, H); g.fillStyle = "#b58cffaa"; g.fillRect(bx - d, 0, 2 * d, H); }
     g.fillStyle = "#ff4fa338";
     for (const e of hist) if (e.a) g.fillRect(X(e.t), 0, cw, H);
-    if (vol && !cm && cfg.interval > 0) {
+    if (!cm && cfg.interval > 0) {
       g.lineWidth = 2 * d;
       const w = cfg.interval / 60 * W, y = 9 * d, br = (x0, x1, c) => { g.strokeStyle = c; g.beginPath(); g.moveTo(x0, y - 4 * d); g.lineTo(x0, y + 4 * d); g.moveTo(x0, y); g.lineTo(x1, y); g.moveTo(x1, y - 4 * d); g.lineTo(x1, y + 4 * d); g.stroke(); };
       br(6 * d, 6 * d + w, "#b58cff88");
       for (const e of hist) if (e.trig) br(X(e.t) - w, X(e.t), e.hit ? "#ff4fa3" : "#b58cff");
     }
-    if (vol) {
-      const runs = []; let cur = null;
-      for (const e of hist) {
-        if (e.lv === undefined) { cur = null; continue; }
-        if (!cur) runs.push(cur = []);
-        cur.push([X(e.t), Yp(pos(e.lv))]);
-      }
-      const fg = g.createLinearGradient(0, 0, 0, H);
-      fg.addColorStop(0, "rgba(255,79,163,.85)"); fg.addColorStop(.5, "rgba(139,92,255,.55)"); fg.addColorStop(1, "rgba(40,224,208,.08)");
-      const lg = g.createLinearGradient(0, 0, 0, H);
-      lg.addColorStop(0, "#ff7ac0"); lg.addColorStop(.5, "#b58cff"); lg.addColorStop(1, "#28e0d0");
-      g.fillStyle = fg;
+    const runs = []; let cur = null;
+    for (const e of hist) {
+      if (e.lv === undefined) { cur = null; continue; }
+      if (!cur) runs.push(cur = []);
+      cur.push([X(e.t), Yp(pos(e.lv))]);
+    }
+    const fg = g.createLinearGradient(0, 0, 0, H);
+    fg.addColorStop(0, "rgba(255,79,163,.85)"); fg.addColorStop(.5, "rgba(139,92,255,.55)"); fg.addColorStop(1, "rgba(40,224,208,.08)");
+    const lg = g.createLinearGradient(0, 0, 0, H);
+    lg.addColorStop(0, "#ff7ac0"); lg.addColorStop(.5, "#b58cff"); lg.addColorStop(1, "#28e0d0");
+    g.fillStyle = fg;
+    for (const run of runs) {
+      if (run.length < 2) continue;
+      g.beginPath(); g.moveTo(run[0][0], H);
+      for (const [x, y] of run) g.lineTo(x, y);
+      g.lineTo(run[run.length - 1][0], H); g.closePath(); g.fill();
+    }
+    g.strokeStyle = lg;
+    for (const [w, al] of [[7, .18], [2.6, 1]]) {
+      g.globalAlpha = al; g.lineWidth = w * d;
       for (const run of runs) {
         if (run.length < 2) continue;
-        g.beginPath(); g.moveTo(run[0][0], H);
+        g.beginPath(); g.moveTo(run[0][0], run[0][1]);
         for (const [x, y] of run) g.lineTo(x, y);
-        g.lineTo(run[run.length - 1][0], H); g.closePath(); g.fill();
+        g.stroke();
       }
-      g.strokeStyle = lg;
-      for (const [w, al] of [[7, .18], [2.6, 1]]) {
-        g.globalAlpha = al; g.lineWidth = w * d;
-        for (const run of runs) {
-          if (run.length < 2) continue;
-          g.beginPath(); g.moveTo(run[0][0], run[0][1]);
-          for (const [x, y] of run) g.lineTo(x, y);
-          g.stroke();
-        }
-      }
-      g.globalAlpha = 1;
-      const ly = Yp(pos(lineDb(cfg.line)));
-      const gk = $("#gk"); gk.style.display = "flex"; gk.style.top = (cv.offsetTop + ly / d) + "px"; gk.style.left = (cv.offsetLeft + 4) + "px";
-      g.strokeStyle = "#ff4fa3"; g.lineWidth = 2 * d; g.setLineDash([7 * d, 6 * d]);
-      g.beginPath(); g.moveTo(0, ly); g.lineTo(W, ly); g.stroke(); g.setLineDash([]);
-      let k = 0;
-      for (const e of hist) if (e.trig) {
-        const inw = !cm || ht - e.t <= cfg.win * 1000; if (cm && inw) k++;
-        g.globalAlpha = inw ? 1 : .45; g.fillStyle = "#fff"; g.strokeStyle = "#ff4fa3"; g.lineWidth = 2 * d;
-        g.beginPath(); g.arc(X(e.t), ly, 4.5 * d, 0, 7); g.fill(); g.stroke();
-      }
-      g.globalAlpha = 1;
-      if (cm) {
-        g.font = `700 ${12 * d}px system-ui,sans-serif`; g.fillStyle = k >= cfg.cnt ? "#ff4fa3" : "#b58cff"; const out = bx > 48 * d; g.textAlign = out ? "right" : "left";
-        const tx = out ? bx - 6 * d : bx + 6 * d; g.fillText(`${k} / ${cfg.cnt}`, tx, 14 * d);
-        g.font = `600 ${11 * d}px system-ui,sans-serif`; g.fillStyle = "#b58cffcc"; g.fillText(cfg.win === 1 ? "1 second" : `${cfg.win} seconds`, tx, 28 * d);
-      }
-    } else {
-      const lineH = (hz, c) => { const y = Yp(pp(hz)); g.strokeStyle = c; g.lineWidth = 2 * d; g.setLineDash([7 * d, 6 * d]); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); };
-      const lc = cfg.pitch ? "#28e0d0" : "#28e0d055"; lineH(cfg.pmin, lc); lineH(cfg.pmax, lc);
-      let prev = null;
-      for (const e of hist) {
-        if (!e.hz) { prev = null; continue; }
-        const x = X(e.t), y = Yp(pp(e.hz)), c = hue(e.hz);
-        const inr = e.hz >= cfg.pmin && e.hz <= cfg.pmax;
-        g.strokeStyle = c; g.fillStyle = c;
-        if (prev && e.t - prev[2] < 400) {
-          {
-            g.globalAlpha = inr ? 1 : .35; g.lineWidth = 2.6 * d;
-            g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(x, y); g.stroke();
-          }
-        } else { g.globalAlpha = inr ? 1 : .35; g.beginPath(); g.arc(x, y, 2.5 * d, 0, 7); g.fill(); }
-        prev = [x, y, e.t];
-      }
-      g.globalAlpha = 1;
+    }
+    g.globalAlpha = 1;
+    const ly = Yp(pos(lineDb(cfg.line)));
+    const gk = $("#gk"); gk.style.display = "flex"; gk.style.top = (cv.offsetTop + ly / d) + "px"; gk.style.left = (cv.offsetLeft + 4) + "px";
+    g.strokeStyle = "#ff4fa3"; g.lineWidth = 2 * d; g.setLineDash([7 * d, 6 * d]);
+    g.beginPath(); g.moveTo(0, ly); g.lineTo(W, ly); g.stroke(); g.setLineDash([]);
+    let k = 0;
+    for (const e of hist) if (e.trig) {
+      const inw = !cm || ht - e.t <= cfg.win * 1000; if (cm && inw) k++;
+      g.globalAlpha = inw ? 1 : .45; g.fillStyle = "#fff"; g.strokeStyle = "#ff4fa3"; g.lineWidth = 2 * d;
+      g.beginPath(); g.arc(X(e.t), ly, 4.5 * d, 0, 7); g.fill(); g.stroke();
+    }
+    g.globalAlpha = 1;
+    if (cm) {
+      g.font = `700 ${12 * d}px system-ui,sans-serif`; g.fillStyle = k >= cfg.cnt ? "#ff4fa3" : "#b58cff"; const out = bx > 48 * d; g.textAlign = out ? "right" : "left";
+      const tx = out ? bx - 6 * d : bx + 6 * d; g.fillText(`${k} / ${cfg.cnt}`, tx, 14 * d);
+      g.font = `600 ${11 * d}px system-ui,sans-serif`; g.fillStyle = "#b58cffcc"; g.fillText(cfg.win === 1 ? "1 second" : `${cfg.win} seconds`, tx, 28 * d);
     }
     g.font = `600 ${11 * d}px system-ui,sans-serif`; g.fillStyle = "#ffffff80";
     g.textAlign = "left"; g.fillText("1 min", 6 * d, H - 5 * d);
   }
-}
-
-function pitch() {
-  pa.getFloatTimeDomainData(pbuf);
-  const sr = ctx.sampleRate, n = pbuf.length;
-  const corr = L => {
-    let c = 0, a = 0, b = 0;
-    for (let i = 0; i + L < n; i++) { c += pbuf[i] * pbuf[i + L]; a += pbuf[i] * pbuf[i]; b += pbuf[i + L] * pbuf[i + L]; }
-    return c / Math.sqrt(a * b + 1e-12);
-  };
-  const min = Math.floor(sr / 1500);
-  let best = 0, lag = 0;
-  for (let L = min; L <= Math.ceil(sr / 100); L++) { const r = corr(L); if (r > best) { best = r; lag = L; } }
-  if (best < .5) return 0;
-  for (const k of [3, 2]) { const L = Math.round(lag / k); if (L >= min && corr(L) > best * .85) { lag = L; break; } }
-  return sr / lag;
 }
 
 function ring(title, type) {
@@ -679,25 +599,6 @@ document.querySelectorAll(".seg").forEach(s => s.onclick = e => {
   cfg[s.dataset.k] = b.dataset.v === "true" ? true : b.dataset.v === "false" ? false : b.dataset.v;
   save(); view();
 });
-const pbar = $("#pbar");
-let ph = null;
-pbar.onpointerdown = e => {
-  if (cfg.lock) return;
-  const d = h => Math.abs(e.clientX - $(`.ph[data-h=${h}]`).getBoundingClientRect().left);
-  const h = d("pmin") <= d("pmax") ? "pmin" : "pmax";
-  if (d(h) > 32) return;
-  ph = h;
-  pbar.setPointerCapture(e.pointerId);
-};
-pbar.onpointermove = e => {
-  if (!ph || !pbar.hasPointerCapture(e.pointerId)) return;
-  const r = pbar.getBoundingClientRect();
-  const f = Math.round(100 * 15 ** Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) / 10) * 10;
-  cfg[ph] = ph === "pmin" ? Math.min(f, cfg.pmax - 50) : Math.max(f, cfg.pmin + 50);
-  view();
-};
-pbar.onpointerup = () => { ph = null; save(); };
-$("#pf").onclick = () => { if (cfg.lock) return; cfg.pitch = !cfg.pitch; save(); view(); };
 $("#lock").onclick = () => { cfg.lock = !cfg.lock; save(); view(); };
 const flip = {
   main: v => v !== on && (on ? turnOff() : turnOn())

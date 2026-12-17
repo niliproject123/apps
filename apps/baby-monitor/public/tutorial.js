@@ -51,20 +51,16 @@ const CSS = `
 #tut .gs>*{flex:none}
 #tut .lb{display:flex;justify-content:space-between;align-items:center;font-size:15px;margin-bottom:7px}
 #tut .lb b{color:#ff4fa3;font-size:17px}
-#tut .lv,#tut .pv{direction:ltr;unicode-bidi:isolate}
+#tut .lv{direction:ltr;unicode-bidi:isolate}
 #tut .lb.c b{color:#28e0d0}
 #tut .gs>canvas{flex:1 1 0;min-height:30px;width:calc(100% - 8px);margin:12px 4px 0;border-radius:14px;background:#0a0624aa;display:block}
-#tut .mt,#tut .pbar{position:relative;margin:0 4px;border-radius:13px;background:#ffffff14}
+#tut .mt{position:relative;margin:0 4px;border-radius:13px;background:#ffffff14}
 #tut .mt{height:42px}
-#tut .pbar{height:34px;background:#ffffff10}
 #tut .lvl{position:absolute;inset:0 auto 0 0;width:0;border-radius:13px;background:linear-gradient(90deg,#28e0d0,#8b5cff 60%,#ff4fa3);box-shadow:0 0 16px #8b5cff88;transition:width .08s}
 #tut.al .lvl{box-shadow:0 0 24px #ff4fa3cc}
 #tut .thr{position:absolute;top:-6px;bottom:-6px;width:0;text-decoration:none}
 #tut .thr::before{content:"";position:absolute;top:0;bottom:0;left:-3px;width:6px;border-radius:3px;background:#ff4fa3;box-shadow:0 0 10px #ff4fa3}
 #tut .thr em{position:absolute;left:-17px;top:calc(50% - 17px);width:34px;height:34px;border-radius:50%;background:#ff4fa3;border:4px solid #150a38;box-shadow:0 0 14px #ff4fa3aa}
-#tut .bd{position:absolute;top:0;bottom:0;background:#28e0d044;text-decoration:none;border-radius:8px}
-#tut .h1,#tut .h2{position:absolute;top:0;bottom:0;width:0;text-decoration:none}
-#tut .pbar em{position:absolute;left:-14px;top:calc(50% - 14px);width:28px;height:28px;border-radius:50%;background:#28e0d0;border:3px solid #150a38;box-shadow:0 0 12px #28e0d088}
 #tut .al{position:absolute;inset:0;z-index:3;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:9% 7% 7%;text-align:center;background:#ff3d7f;animation:tflash 1s steps(1) infinite}
 #tut .al.on{display:flex}
 @keyframes tflash{50%{background:#5a0010}}
@@ -99,7 +95,7 @@ const CSS = `
 #tut .rg u em{position:absolute;left:-14px;top:1px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 2px 10px #0008,0 0 12px #8b5cff88}
 #tut.zmo .stg{display:block!important;position:absolute;left:0;right:0;margin:0 auto;z-index:6;flex:none}
 #tut .cd{position:relative}
-#tut .fp:not(.cf) :is(.lb,.mt,.g2,.cr){display:none}
+#tut .fp:not(.cf) :is(.lb,.mt,.cr){display:none}
 #tut .fp:not(.cf) .gs>canvas{margin:0;flex:1 1 0}
 #tut .om{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:16px;border-radius:22px;background:linear-gradient(#150a38e6,#150a38f5)}
 #tut .om .pw{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#ffffff14;border:2px solid #3df5a0;color:#3df5a0;box-shadow:0 0 28px #3df5a077}
@@ -183,7 +179,6 @@ const HTML = `<div class="top"><div class="dots"></div></div><button class="skip
 <div class="stt"><button class="bkb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>חזרה</button><span class="st"></span></div>
 <div class="cd"><div class="om"><div class="pw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></div><b>כבוי</b><button class="omb">הפעלה</button></div><div class="cb"><svg viewBox="0 0 100 100"><path class="sa" d="M14 40q-8 14 0 28"/><path class="sa sb" d="M5 34q-13 20 0 40"/><path class="sa" d="M86 40q8 14 0 28"/><path class="sa sb" d="M95 34q13 20 0 40"/><circle cx="50" cy="54" r="30" fill="#ffd9b8" stroke="#d99a7c" stroke-width="2"/><path d="M44 25q4-12 12 0" fill="none" stroke="#7a4a2a" stroke-width="3" stroke-linecap="round"/><path d="M33 44l11 5-11 5M67 44l-11 5 11 5" fill="none" stroke="#5a3a2a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="30" cy="62" r="5" fill="#ff9fb8" opacity=".6"/><circle cx="70" cy="62" r="5" fill="#ff9fb8" opacity=".6"/><ellipse cx="50" cy="70" rx="10" ry="9" fill="#7a1a2a"/><ellipse cx="50" cy="75" rx="6" ry="3.5" fill="#ff7a8a"/><path class="td" d="M33 56q-4 6 0 8q4-2 0-8z"/><path class="td" style="animation-delay:.3s" d="M67 56q-4 6 0 8q4-2 0-8z"/></svg></div>
 <div class="gs g1"><div class="lb"><span>סף התראה</span><b class="lv"></b></div><div class="mt"><i class="lvl"></i><u class="thr"><em></em></u></div><canvas class="gv"></canvas></div>
-<div class="gs g2"><div class="lb c"><span>טון</span><b class="pv"></b></div><div class="pbar"><s class="bd"></s><u class="h1"><em></em></u><u class="h2"><em></em></u></div><canvas class="gp"></canvas></div>
 <div class="cr"><div class="lbx"><span>ספירה</span><b class="cv"></b></div><div class="rg"><i class="rf rfc"></i><u class="kc"><em></em></u></div></div>
 <div class="cr"><div class="lbx"><span>חלון</span><b class="wv"></b></div><div class="rg"><i class="rf rfw"></i><u class="kw"><em></em></u></div></div>
 </div>
@@ -208,7 +203,7 @@ function start() {
   const $ = s => el.querySelector(s);
   const hand = $(".hand"), cap = $(".cap"), dots = $(".dots"), alEl = $(".al");
   dots.innerHTML = "<i></i>".repeat(N);
-  const S = { cfg: 0, lr: -1e9, on: 0, line: .5, pmin: .15, pmax: .85, sm: 0, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, cf: 2 / 9, wf: 2 / 59, tr: [], wo: 0, H: [], last: 0, lv: 0 };
+  const S = { cfg: 0, lr: -1e9, on: 0, line: .5, sm: 0, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, cf: 2 / 9, wf: 2 / 59, tr: [], wo: 0, H: [], last: 0, lv: 0 };
   const CNT = () => Math.round(1 + S.cf * 9), WINS = () => Math.round(1 + S.wf * 59);
   let paused = 0, pAt = 0, pOff = 0, musicWas = 0;
   const vnow = () => (paused ? pAt : performance.now()) - pOff;
@@ -222,29 +217,27 @@ function start() {
   };
   const put = () => { hand.style.transform = `translate(${hx}px,${hy}px)`; place(); };
   const ctr = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-  const hue = k => { const A = [40, 224, 208], M = [139, 92, 255], P = [255, 79, 163], m = (x, y, t) => x.map((v, i) => Math.round(v + (y[i] - v) * t)); return `rgb(${(k < .5 ? m(A, M, k * 2) : m(M, P, (k - .5) * 2)).join(",")})`; };
 
   // ---- fake data ----
   function sample(t) {
     S.cv += (S.cry - S.cv) * .22;
     const n = rnd() - .5, v = clamp(.1 + n * .06 + S.cv * (.58 + .1 * Math.sin(t / 110) + n * .12), .02, 1);
-    const hz = S.cv > .25 ? clamp(.55 + .22 * Math.sin(t / 430) + .08 * Math.sin(t / 130) + n * .04, .03, .97) : null;
     const over = v > S.line, rise = over && !S.wo && t - S.lr > 450; S.wo = over; if (rise) S.lr = t;
     if (!over) S.latch = 0;
     if (rise) S.tr.push(t);
     S.tr = S.tr.filter(x => t - x <= WINS() * 1000);
     if (S.tr.length >= CNT() && !S.latch && !S.al && !S.sil) { S.tr = []; if (S.sm) S.sil = 1; else S.al = 1; }
-    S.H.push({ t, v, hz, a: S.al || S.sil ? 1 : 0, trig: rise });
+    S.H.push({ t, v, a: S.al || S.sil ? 1 : 0, trig: rise });
     S.lv = v;
   }
   function prefill(T) {
     S.H = []; S.cv = 0;
-    for (let t = T - WIN; t < T; t += STEP) { const n = rnd() - .5; S.H.push({ t, v: .1 + n * .06, hz: null, a: 0, trig: false }); }
+    for (let t = T - WIN; t < T; t += STEP) { const n = rnd() - .5; S.H.push({ t, v: .1 + n * .06, a: 0, trig: false }); }
     S.last = T;
   }
 
   // ---- drawing ----
-  function draw(cv, vol, T) {
+  function draw(cv, T) {
     const cw = cv.clientWidth, ch = cv.clientHeight; if (!ch) return;
     const d = devicePixelRatio || 1, W = Math.round(cw * d), H = Math.round(ch * d);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
@@ -252,20 +245,6 @@ function start() {
     g.clearRect(0, 0, W, H); g.lineJoin = g.lineCap = "round";
     g.fillStyle = "#ff4fa338";
     for (const e of S.H) if (e.a) g.fillRect(X(e.t), 0, W * STEP / WIN + 1, H);
-    if (!vol) {
-      g.strokeStyle = "#28e0d0"; g.lineWidth = 2 * d; g.setLineDash([7 * d, 6 * d]);
-      for (const f of [S.pmin, S.pmax]) { g.beginPath(); g.moveTo(0, Y(f)); g.lineTo(W, Y(f)); g.stroke(); }
-      g.setLineDash([]);
-      let p = null;
-      for (const e of S.H) {
-        if (e.hz == null) { p = null; continue; }
-        const x = X(e.t), y = Y(e.hz), c = hue(e.hz), inr = e.hz >= S.pmin && e.hz <= S.pmax;
-        g.strokeStyle = c;
-        if (p) { g.globalAlpha = inr ? 1 : .35; g.lineWidth = 2.6 * d; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(x, y); g.stroke(); }
-        p = [x, y];
-      }
-      g.globalAlpha = 1; return;
-    }
     const pts = S.H.map(e => [X(e.t), Y(e.v)]);
     if (pts.length > 1) {
       const fg = g.createLinearGradient(0, 0, 0, H), lg = g.createLinearGradient(0, 0, 0, H);
@@ -303,13 +282,9 @@ function start() {
     $(".lvl").style.width = (S.on ? S.lv * 100 : 0) + "%";
     $(".thr").style.left = S.line * 100 + "%";
     $(".lv").textContent = Math.round(30 + S.line * 70) + " dB";
-    $(".bd").style.cssText = `left:${S.pmin * 100}%;width:${(S.pmax - S.pmin) * 100}%`;
-    $(".h1").style.left = S.pmin * 100 + "%"; $(".h2").style.left = S.pmax * 100 + "%";
-    const hzf = f => Math.round((200 + f * 800) / 10) * 10;
-    $(".pv").textContent = hzf(S.pmin) + "-" + hzf(S.pmax) + " Hz";
     $(".cv").textContent = CNT() + (CNT() === 1 ? " פעם" : " פעמים"); $(".wv").textContent = WINS() + " שניות";
     $(".kc").style.left = $(".rfc").style.width = S.cf * 100 + "%"; $(".kw").style.left = $(".rfw").style.width = S.wf * 100 + "%";
-    draw($(".gv"), true, T); draw($(".gp"), false, T);
+    draw($(".gv"), T);
   }
 
   // ---- animation helpers (stale-safe: reject when step changed) ----
@@ -394,10 +369,6 @@ function start() {
       say("סף ההתראה");
       await h.drag($(".thr em"), .5, .3, 1100, v => S.line = v);
       await burst(1); await h.w(200);
-      say("רק הטונים האלה נספרים");
-      await h.drag($(".h1 em"), .12, .38, 900, v => S.pmin = v);
-      await h.drag($(".h2 em"), .88, .68, 900, v => S.pmax = v);
-      await burst(1); await h.w(200);
       say("כמה פעמים");
       await h.drag($(".kc em"), S.cf, 4 / 9, 900, v => S.cf = v);
       say("בתוך כמה שניות");
@@ -437,7 +408,7 @@ function start() {
     el.querySelectorAll(".zm").forEach(z => { z.style.transition = "opacity .5s"; z.style.opacity = 0; setTimeout(() => z.remove(), 550); });
     { const sc = $(".scn"); sc.style.transform = sc.style.opacity = ""; }
     if (n > 0) try { M() && M().ding(); } catch (e) {}
-    Object.assign(S, { cfg: 0, lr: -1e9, line: .5, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, wo: 0, tr: [], cf: 2 / 9, wf: 2 / 59, sm: 0, pmin: .15, pmax: .85, lv: 0, H: [] }, SETUP[n]);
+    Object.assign(S, { cfg: 0, lr: -1e9, line: .5, cry: 0, cv: 0, al: 0, sil: 0, latch: 0, wo: 0, tr: [], cf: 2 / 9, wf: 2 / 59, sm: 0, lv: 0, H: [] }, SETUP[n]);
     if (S.on) prefill(vnow());
     const demo = n === 2; $(".scn").classList.remove("it", "tt"); $(".stg").style.cssText = ""; $(".scn").style.opacity = ""; el.classList.remove("zmo");
     el.classList.toggle("sc", n < 2 || n === 3); el.classList.toggle("rd", n === N - 1);
