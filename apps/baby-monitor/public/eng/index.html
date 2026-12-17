@@ -550,7 +550,8 @@ function graphs() {
       g.globalAlpha = 1;
       if (cm) {
         g.font = `700 ${12 * d}px system-ui,sans-serif`; g.fillStyle = k >= cfg.cnt ? "#ff4fa3" : "#b58cff"; const out = bx > 48 * d; g.textAlign = out ? "right" : "left";
-        g.fillText(`${k} / ${cfg.cnt} · ${cfg.win}s`, out ? bx - 6 * d : bx + 6 * d, 14 * d);
+        const tx = out ? bx - 6 * d : bx + 6 * d; g.fillText(`${k} / ${cfg.cnt}`, tx, 14 * d);
+        g.font = `600 ${11 * d}px system-ui,sans-serif`; g.fillStyle = "#b58cffcc"; g.fillText(cfg.win === 1 ? "1 second" : `${cfg.win} seconds`, tx, 28 * d);
       }
     } else {
       const lineH = (hz, c) => { const y = Yp(pp(hz)); g.strokeStyle = c; g.lineWidth = 2 * d; g.setLineDash([7 * d, 6 * d]); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); };
@@ -572,7 +573,7 @@ function graphs() {
       g.globalAlpha = 1;
     }
     g.font = `600 ${11 * d}px system-ui,sans-serif`; g.fillStyle = "#ffffff80";
-    g.textAlign = "left"; g.fillText("60s", 6 * d, H - 5 * d);
+    g.textAlign = "left"; g.fillText("1 min", 6 * d, H - 5 * d);
   }
 }
 
