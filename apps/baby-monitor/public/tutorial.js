@@ -279,6 +279,8 @@ function start() {
     const ly = Y(S.line);
     g.strokeStyle = "#ff4fa3"; g.lineWidth = 2 * d; g.setLineDash([7 * d, 6 * d]);
     g.beginPath(); g.moveTo(0, ly); g.lineTo(W, ly); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.arc(20 * d, ly, 13 * d, 0, 7); g.fillStyle = "#ff4fa3"; g.fill(); g.lineWidth = 3.5 * d; g.strokeStyle = "#190b44"; g.stroke();
+    g.strokeStyle = "#fff"; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(20 * d, ly - 6 * d); g.lineTo(20 * d, ly + 6 * d); g.moveTo(16.5 * d, ly - 2.5 * d); g.lineTo(20 * d, ly - 6 * d); g.lineTo(23.5 * d, ly - 2.5 * d); g.moveTo(16.5 * d, ly + 2.5 * d); g.lineTo(20 * d, ly + 6 * d); g.lineTo(23.5 * d, ly + 2.5 * d); g.stroke();
     g.fillStyle = "#fff";
     for (const e of S.H) if (e.trig) { g.beginPath(); g.arc(X(e.t), ly, 4.5 * d, 0, 7); g.fill(); g.stroke(); }
     const big = !S.cfg, fs = big ? 26 : 12; g.font = `800 ${fs * d}px system-ui,sans-serif`; g.textAlign = "right"; g.fillStyle = S.tr.length >= CNT() ? "#ff4fa3" : "#b58cff"; g.fillText(`${S.tr.length} / ${CNT()}`, W - 10 * d, (big ? 62 : fs + 6) * d);

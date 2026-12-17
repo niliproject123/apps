@@ -175,6 +175,10 @@ body:not(.on) #offMsg{display:flex}
 @media (prefers-reduced-motion:reduce){#offMsg .pw{animation:none}}
 @media (max-height:700px){.card{gap:8px;padding:8px 14px}.lab{margin-bottom:6px}#meter{height:44px}#pbar{height:32px}#app{gap:8px}.gear{height:48px}#silent .mb{width:42px;height:42px}#main{height:42px}.hist{margin-top:18px;min-height:38px}.card{border-radius:18px}#app{padding-bottom:10px}#small{font-size:17px;min-height:24px}.srow input{height:36px}}
 @media (max-width:340px){header{gap:4px}.gear{width:36px}#main{width:54px}#silent{padding:3px 4px;gap:2px}#silent .mb{width:34px;height:34px}#silent .mb svg{width:18px;height:18px}}
+.g1{position:relative}
+#gk{position:absolute;left:0;top:0;width:38px;height:38px;margin:-19px 0 0 0;padding:0;border-radius:50%;background:var(--pink);border:4px solid var(--bg);box-shadow:0 0 14px #ff4fa3aa;color:#fff;display:none;align-items:center;justify-content:center;touch-action:none;z-index:2;cursor:grab}
+#gk svg{width:18px;height:18px}
+.card.locked #gk{background:#8a3a44;box-shadow:none}
 </style>
 </head>
 <body>
@@ -195,6 +199,7 @@ body:not(.on) #offMsg{display:flex}
       <div class="lab red"><span>Alarm line <b id="lineV"></b></span><button id="lock" aria-pressed="false"></button></div>
       <div id="meter"><i id="lvl"></i><s id="room"><small>Room</small></s><u id="thr"><em></em></u></div>
       <canvas class="hist" id="gv"></canvas>
+      <button id="gk" aria-label="Alarm line, drag up or down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M7 9l5-5 5 5M7 15l5 5 5-5"/></svg></button>
     </div>
     <div class="gsec g2">
       <div class="lab blue"><span>Pitch <b id="pitchV"></b></span><button id="pf" class="pill" aria-pressed="false"></button></div>
@@ -486,10 +491,10 @@ const hue = hz => {
 function graphs() {
   for (const cv of [$("#gv"), $("#gp")]) {
     const r = cv.getBoundingClientRect();
-    if (!r.height) continue;
+    if (!r.height) { if (cv.id === "gv") $("#gk").style.display = "none"; continue; }
     const d = devicePixelRatio || 1, W = Math.round(r.width * d), H = Math.round(r.height * d);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    const g = cv.getContext("2d"), vol = cv.id === "gv";
+    const g = cv.getContext("2d"), vol = cv.id === "gv"; g.direction = "ltr";
     const X = t => W - (ht - t) / 60000 * W, Yp = v => H - 3 * d - v / 100 * (H - 6 * d), cw = Math.max(1, W / 600 + 1);
     g.clearRect(0, 0, W, H);
     g.lineJoin = "round"; g.lineCap = "round";
@@ -533,6 +538,7 @@ function graphs() {
       }
       g.globalAlpha = 1;
       const ly = Yp(pos(lineDb(cfg.line)));
+      const gk = $("#gk"); gk.style.display = "flex"; gk.style.top = (cv.offsetTop + ly / d) + "px"; gk.style.left = (cv.offsetLeft + 4) + "px";
       g.strokeStyle = "#ff4fa3"; g.lineWidth = 2 * d; g.setLineDash([7 * d, 6 * d]);
       g.beginPath(); g.moveTo(0, ly); g.lineTo(W, ly); g.stroke(); g.setLineDash([]);
       let k = 0;
@@ -544,7 +550,7 @@ function graphs() {
       g.globalAlpha = 1;
       if (cm) {
         g.font = `700 ${12 * d}px system-ui,sans-serif`; g.fillStyle = k >= cfg.cnt ? "#ff4fa3" : "#b58cff"; const out = bx > 48 * d; g.textAlign = out ? "right" : "left";
-        g.fillText(`${k} / ${cfg.cnt}`, out ? bx - 6 * d : bx + 6 * d, 14 * d);
+        g.fillText(`${k} / ${cfg.cnt} · ${cfg.win}s`, out ? bx - 6 * d : bx + 6 * d, 14 * d);
       }
     } else {
       const lineH = (hz, c) => { const y = Yp(pp(hz)); g.strokeStyle = c; g.lineWidth = 2 * d; g.setLineDash([7 * d, 6 * d]); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); };
@@ -566,7 +572,7 @@ function graphs() {
       g.globalAlpha = 1;
     }
     g.font = `600 ${11 * d}px system-ui,sans-serif`; g.fillStyle = "#ffffff80";
-    g.textAlign = "left"; g.fillText("1 min", 6 * d, H - 5 * d);
+    g.textAlign = "left"; g.fillText("60s", 6 * d, H - 5 * d);
   }
 }
 
@@ -654,6 +660,15 @@ meter.onpointerdown = e => {
 };
 meter.onpointermove = e => { if (meter.hasPointerCapture(e.pointerId)) setLine(e); };
 meter.onpointerup = save;
+const gk = $("#gk");
+gk.onpointerdown = e => { if (cfg.lock) return; gk.setPointerCapture(e.pointerId); e.preventDefault(); };
+gk.onpointermove = e => {
+  if (!gk.hasPointerCapture(e.pointerId)) return;
+  const r = $("#gv").getBoundingClientRect(), v = Math.max(0, Math.min(100, (r.height - 3 - (e.clientY - r.top)) / (r.height - 6) * 100)), m = LO + v / 100 * SPAN;
+  cfg.line = Math.round(Math.max(1, Math.min(10, 1 + (m - LO) / SPAN * 9)) * 10) / 10;
+  view();
+};
+gk.onpointerup = gk.onpointercancel = save;
 document.querySelectorAll("input[type=range]").forEach(r => r.oninput = () => { cfg[r.dataset.k] = Number(r.value); save(); view(); });
 document.querySelectorAll(".seg").forEach(s => s.onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
