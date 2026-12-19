@@ -150,8 +150,9 @@ body.ios .novib{display:none}
 #cfgBtn{flex:none;height:56px;border-radius:20px;background:#ffffff14;border:1px solid #ffffff1f;color:#fff;font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px}
 #cfgBtn svg{width:22px;height:22px}
 body:not(.cfg) .g1>.lab,body:not(.cfg) #meter,body:not(.cfg) .srow{display:none}
-body:not(.cfg) #gv{max-height:none;margin:0;flex:none;min-height:100px;height:clamp(100px,calc(100vh - 220px),340px);height:clamp(100px,calc(100dvh - 220px),340px)}
-body:not(.cfg) .card{flex:none}body:not(.cfg) .gsec{flex:none}body:not(.cfg) #cfgBtn{margin-top:auto}
+body:not(.cfg) #app{height:100vh;height:100dvh;min-height:0}
+body:not(.cfg) .card,body:not(.cfg) .gsec{flex:1 1 0;min-height:0}
+body:not(.cfg) #gv{max-height:none;margin:0;flex:1 1 0;height:auto;min-height:60px}
 .hist{contain:size}
 @media (max-width:380px){.gear{width:40px}#main{width:58px}header{gap:6px}#silent .mb{width:38px;height:38px}#silent .mb svg{width:20px;height:20px}}
 canvas,input[type=range],#meter,#silent,#main .sw{direction:ltr}
